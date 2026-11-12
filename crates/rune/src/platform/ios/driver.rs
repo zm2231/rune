@@ -23,6 +23,7 @@ use crate::window::WindowHandle;
 use crate::{Key, KeyEvent};
 use crate::{ColorScheme, GesturePhase, Haptic, KeyModifierState, Mods, PhysicalInput, SystemAccent, TouchPhase};
 
+use super::caret_tap;
 use super::edit_actions::EditAction;
 use super::keys::MappedKey;
 use super::lifecycle;
@@ -134,6 +135,7 @@ pub(super) struct BoxedApp<S: 'static> {
     safe_area: [f32; 4],
     keyboard_inset: f32,
     incoming: Listeners,
+    caret_tap: caret_tap::State,
 }
 
 impl<S: 'static> BoxedApp<S> {
@@ -181,6 +183,7 @@ impl<S: 'static> BoxedApp<S> {
             safe_area: [0.0; 4],
             keyboard_inset: 0.0,
             incoming,
+            caret_tap: caret_tap::State::default(),
         })
     }
 
@@ -404,7 +407,21 @@ impl<S: 'static> IosApp for BoxedApp<S> {
     fn touch(&mut self, id: u64, phase: TouchPhase, x: f32, y: f32, time_secs: f64) {
         if let Some(host) = &mut self.host {
             let (x, y) = zoom::from_window(host.runtime().zoom(), x, y);
-            host.runtime_mut().touch(id, phase, x, y, time_secs);
+            let rt = host.runtime_mut();
+            let tap = match phase {
+                TouchPhase::Started => {
+                    let core = rt.core();
+                    let field = core
+                        .ime_text()
+                        .filter(|text| !rt.touching() && text.selection.is_empty() && core.on_focused_field(x, y));
+                    caret_tap::Event::Down { id, at: (x, y), field }
+                }
+                TouchPhase::Moved => caret_tap::Event::Moved { id, at: (x, y) },
+                TouchPhase::Ended => caret_tap::Event::Up { id },
+                TouchPhase::Cancelled => caret_tap::Event::Cancelled,
+            };
+            let _ = caret_tap::step(&mut self.caret_tap, tap);
+            rt.touch(id, phase, x, y, time_secs);
         }
     }
 
@@ -605,6 +622,12 @@ impl<S: 'static> IosApp for BoxedApp<S> {
         let _ = host.receive_clipboard();
         let _ = self.shared.drain_window(host.runtime_mut(), |_| {});
         let out = host.frame_at(at);
+        let core = host.runtime().core();
+        let frame = caret_tap::Event::Frame { now: core.ime_text(), menu: core.popup_menu().is_some() };
+        if caret_tap::step(&mut self.caret_tap, frame).into_iter().any(|e| e == caret_tap::Effect::OpenMenu) {
+            let (core, mut app) = host.runtime_mut().split_mut();
+            core.open_selection_text_menu(&mut app);
+        }
         if out.drew && !self.ready_notified {
             self.ready_notified = true;
             self.handle.set_ready(true);

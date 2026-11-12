@@ -1,0 +1,1 @@
+- **iOS: a tap at a text field's caret shows its menu.** A tap on the focused field that leaves the caret where it was shows the field's menu, as in any iOS text field, so an empty field offers Paste on a tap. A tap that moves the caret, a drag, a pinch or a menu already up shows nothing.

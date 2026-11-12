@@ -16,6 +16,7 @@ use std::sync::Arc;
 use crate::compose::Compositor;
 use crate::frame::compositor::{self, CompositorArgs};
 use crate::frame::clock::FrameClock;
+use crate::frame::surface_stats::{Pacing, SurfaceMeter, SurfaceStats};
 use crate::frame::host_step::{self, Acquire};
 use crate::platform::embed_frame::{self, EmbedSurface, EmbedSurfaceEvent, EmbedSurfaceHealth, FrameSummary};
 use crate::render::{Gpu, Renderer};
@@ -26,7 +27,7 @@ use crate::tooling::AppSpec;
 use crate::tooling::runtime_for;
 #[cfg(any(target_vendor = "apple", target_os = "android"))]
 use crate::tooling::runtime_for_configured;
-use crate::window::Missed;
+use crate::window::{Backoff, BackoffEvent, Missed};
 
 #[cfg(target_vendor = "apple")]
 static SHARED_GPU: OnceLock<Result<Arc<Gpu>, String>> = OnceLock::new();
@@ -153,6 +154,11 @@ struct LayerHostCore {
     clock: FrameClock,
     suspended: bool,
     surface_health: EmbedSurfaceHealth,
+    /// Whether the surface took its last configuration. One that didn't has no drawable to give.
+    configured: bool,
+    /// The wait after a frame that got no drawable.
+    backoff: Backoff,
+    meter: SurfaceMeter,
     #[cfg(target_os = "ios")]
     last_system_text_scale: f32,
 }
@@ -161,6 +167,7 @@ impl LayerHostCore {
     fn from_gpu_and_surface(
         gpu: Arc<Gpu>,
         surface: wgpu::Surface<'static>,
+        title: &str,
         viewport: (f32, f32),
         scale: f32,
     ) -> Result<(Self, (f32, f32), f32, Instant), String> {
@@ -185,6 +192,9 @@ impl LayerHostCore {
             clock: FrameClock::new(now),
             suspended: viewport.0 <= 0.0 || viewport.1 <= 0.0,
             surface_health: EmbedSurfaceHealth::default(),
+            configured: true,
+            backoff: Backoff::default(),
+            meter: SurfaceMeter::new(title, Arc::default()),
             #[cfg(target_os = "ios")]
             last_system_text_scale: crate::platform::text_scale::DEFAULT,
         };
@@ -194,6 +204,7 @@ impl LayerHostCore {
     #[cfg(target_vendor = "apple")]
     unsafe fn from_core_animation_layer(
         layer: *mut c_void,
+        title: &str,
         viewport: (f32, f32),
         scale: f32,
     ) -> Result<(Self, (f32, f32), f32, Instant), String> {
@@ -207,18 +218,19 @@ impl LayerHostCore {
                 .create_surface_unsafe(wgpu::SurfaceTargetUnsafe::CoreAnimationLayer(layer))
                 .map_err(|e| format!("create_surface_unsafe: {e}"))?
         };
-        Self::from_gpu_and_surface(gpu, surface, viewport, scale)
+        Self::from_gpu_and_surface(gpu, surface, title, viewport, scale)
     }
 
     #[cfg(target_os = "android")]
     unsafe fn from_native_window(
         native_window: *mut c_void,
+        title: &str,
         viewport: (f32, f32),
         scale: f32,
     ) -> Result<(Self, (f32, f32), f32, Instant), String> {
         // SAFETY: caller guarantees `native_window` is a valid `ANativeWindow*` outliving this surface until detached.
         let (gpu, surface) = unsafe { android_gpu_and_surface(native_window, false) }?;
-        Self::from_gpu_and_surface(gpu, surface, viewport, scale)
+        Self::from_gpu_and_surface(gpu, surface, title, viewport, scale)
 
     }
 
@@ -230,6 +242,7 @@ impl LayerHostCore {
         rt.set_pointer_lock_supported(false);
         rt.wall_start = Some(now);
         rt.frame.set_record_events(false);
+        rt.host.surface_stats = Some(self.meter.shared());
         let Some(attached) = &self.surface else { return };
         if rt.srgb_blend() == self.renderer.srgb_blend() {
             let target_format = crate::window::blend_target(attached.config.format, rt.srgb_blend());
@@ -264,6 +277,7 @@ impl LayerHostCore {
         let target_format = crate::window::blend_target(config.format, srgb_blend);
         crate::window::rebuild_renderer_core(&self.gpu.device, &mut self.renderer, target_format, rt);
         self.surface = Some(AttachedSurface { surface, config });
+        self.configured = true;
         self.surface_health.step(EmbedSurfaceEvent::Resized);
         self.suspended = viewport.0 <= 0.0 || viewport.1 <= 0.0;
         rt.set_viewport((px_w as f32 / scale, px_h as f32 / scale), scale);
@@ -317,21 +331,49 @@ impl LayerHostCore {
         let max_dim = self.gpu.device.limits().max_texture_dimension_2d.max(1);
         let px_w = ((viewport.0 * scale).round() as u32).clamp(1, max_dim);
         let px_h = ((viewport.1 * scale).round() as u32).clamp(1, max_dim);
+        let mut reconfigure = false;
         if let Some(attached) = &mut self.surface {
             self.suspended = false;
             self.surface_health.step(EmbedSurfaceEvent::Resized);
-            if attached.config.width != px_w || attached.config.height != px_h {
+            if attached.config.width != px_w || attached.config.height != px_h || !self.configured {
                 attached.config.width = px_w;
                 attached.config.height = px_h;
-                if let Err(error) = crate::window::configure(&attached.surface, &self.gpu, &attached.config) {
-                    eprintln!("rune: embedded layer surface refused its new size: {error}");
-                }
+                reconfigure = true;
             }
+        }
+        if reconfigure {
+            self.configure();
         }
         rt.set_viewport((px_w as f32 / scale, px_h as f32 / scale), scale);
     }
 
-    /// Acquires the next drawable, reconfiguring and retrying once on `Outdated`/`Lost`.
+    /// Configures the surface, saying so when the GPU refuses: the host then draws nothing
+    /// until a resize configures it again.
+    fn configure(&mut self) {
+        let Some(attached) = &self.surface else { return };
+        self.configured = match crate::window::configure(&attached.surface, &self.gpu, &attached.config) {
+            Ok(()) => true,
+            Err(error) => {
+                eprintln!("rune: an embedded surface refused its configuration: {error}");
+                false
+            }
+        };
+        let _ = self.backoff.step(BackoffEvent::Lapsed);
+    }
+
+    /// Seconds until the host should call `frame` again with nothing moving: the runtime's
+    /// next timer, or the retry of a frame that got no drawable, whichever is sooner.
+    fn wake_after(&self, rt: &RuntimeCore, now: Instant) -> Option<f64> {
+        sooner(embed_frame::wake_after_secs(rt), self.retry_after(now))
+    }
+
+    /// Seconds until a frame that got no drawable is tried again.
+    fn retry_after(&self, now: Instant) -> Option<f64> {
+        self.backoff.deadline().map(|at| at.saturating_duration_since(now).as_secs_f64())
+    }
+
+    /// The next drawable, as a window takes one: an outdated or lost surface is configured
+    /// again and tried once more, and one whose configuration didn't take is never asked.
     fn acquire(&mut self) -> Acquire<wgpu::SurfaceTexture> {
         let Some(attached) = &self.surface else {
             return Acquire::Missed(Missed::Unconfigured);
@@ -339,21 +381,32 @@ impl LayerHostCore {
         if attached.config.width == 0 || attached.config.height == 0 {
             return Acquire::Missed(Missed::Occluded);
         }
-        let mut retries = 1u8;
-        loop {
-            match attached.surface.get_current_texture() {
-                wgpu::CurrentSurfaceTexture::Success(f) | wgpu::CurrentSurfaceTexture::Suboptimal(f) => return Acquire::Ready(f),
-                wgpu::CurrentSurfaceTexture::Outdated | wgpu::CurrentSurfaceTexture::Lost => {
-                    if let Err(error) = crate::window::configure(&attached.surface, &self.gpu, &attached.config) {
-                        eprintln!("rune: embedded layer surface refused reconfiguration: {error}");
-                        return Acquire::Missed(Missed::Unconfigured);
-                    }
-                    if retries == 0 { return Acquire::Missed(Missed::Outdated); }
-                    retries -= 1;
-                }
-                _ => return Acquire::Missed(Missed::Timeout),
-            }
+        self.meter.redraw(true);
+        match crate::window::acquire_checked(&attached.surface, &self.gpu, &attached.config, self.configured, 1, &mut self.meter, true) {
+            Ok(frame) => Acquire::Ready(frame),
+            Err(missed) => Acquire::Missed(missed),
         }
+    }
+
+    /// A frame got no drawable at `now`. One the GPU refuses to configure rests until a resize;
+    /// every other miss waits, the host's display link pacing a timeout's retry. Returns whether
+    /// the surface now waits.
+    fn missed(&mut self, missed: Missed, now: Instant) -> bool {
+        self.meter.set_pacing(Pacing::Idle);
+        if missed == Missed::Unconfigured {
+            self.configured = false;
+            return true;
+        }
+        let _ = self.backoff.step(BackoffEvent::Missed { missed, paced: true, now });
+        self.backoff.deadline().is_some()
+    }
+
+    /// A frame presented: the waits start over, and the display link keeps pacing while
+    /// another frame follows.
+    fn presented(&mut self, ticking: bool) {
+        self.meter.presented();
+        let _ = self.backoff.step(BackoffEvent::Presented);
+        self.meter.set_pacing(if ticking { Pacing::DisplayLink } else { Pacing::Idle });
     }
 
     fn reblend(&mut self, rt: &mut RuntimeCore) -> bool {
@@ -390,6 +443,14 @@ impl LayerHostCore {
             self.renderer.warm_effects(&self.gpu.device);
         }
         crate::time::now()
+    }
+}
+
+/// The sooner of two waits, either of which may be unset.
+fn sooner(a: Option<f64>, b: Option<f64>) -> Option<f64> {
+    match (a, b) {
+        (Some(a), Some(b)) => Some(a.min(b)),
+        (a, b) => a.or(b),
     }
 }
 
@@ -442,7 +503,7 @@ impl<S: 'static> LayerHost<S> {
         config: Option<crate::app::RuntimeConfig<S>>,
     ) -> Result<Self, String> {
         // SAFETY: caller guarantees `layer` is a valid `CAMetalLayer` pointer until detached.
-        let (mut core, size, scale, now) = unsafe { LayerHostCore::from_core_animation_layer(layer, viewport, scale) }?;
+        let (mut core, size, scale, now) = unsafe { LayerHostCore::from_core_animation_layer(layer, spec.title, viewport, scale) }?;
         let host_wake = wake.clone();
         #[cfg(target_os = "ios")]
         let text_scale_wake = wake.clone();
@@ -515,7 +576,7 @@ impl<S: 'static> LayerHost<S> {
         config: Option<crate::app::RuntimeConfig<S>>,
     ) -> Result<Self, String> {
         // SAFETY: caller guarantees `native_window` is a valid `ANativeWindow*` until detached.
-        let (mut core, size, scale, now) = unsafe { LayerHostCore::from_native_window(native_window, viewport, scale) }?;
+        let (mut core, size, scale, now) = unsafe { LayerHostCore::from_native_window(native_window, spec.title, viewport, scale) }?;
         let host_wake = wake.clone();
         let mut rt = *runtime_for_configured(spec, Box::new(state), size, Env::new(dark, scale), wake, config);
         rt.set_touch_controls(true);
@@ -614,6 +675,12 @@ impl<S: 'static> LayerHost<S> {
         self.rt.take_haptics()
     }
 
+    /// What this surface asked for, drew and missed, as totals and per-second rates
+    /// ([`Runtime::surface_stats`] reads the same counts).
+    pub fn surface_stats(&self) -> SurfaceStats {
+        crate::frame::surface_stats::read(&self.core.meter.shared())
+    }
+
     /// Updates the viewport in points and display scale, reconfiguring the swapchain only when
     /// a surface is attached and its clamped device-pixel dimensions change.
     pub fn resize(&mut self, viewport: (f32, f32), scale: f32) {
@@ -651,6 +718,11 @@ impl<S: 'static> LayerHost<S> {
                 self.rt.set_system_text_scale(cached);
             }
         }
+        let now = crate::time::now();
+        if !self.core.suspended && self.core.backoff.waiting(now) {
+            return EmbedFrame { wake_after_secs: self.core.wake_after(self.rt.core(), now), ..EmbedFrame::default() };
+        }
+        let _ = self.core.backoff.step(BackoffEvent::Lapsed);
         let _ = self.receive_clipboard();
         let out: EmbedFrame = embed_frame::run_embed_frame_at(self, target).into();
         self.flush_clipboard();
@@ -659,6 +731,10 @@ impl<S: 'static> LayerHost<S> {
 
     /// Steps animations and layout to `Instant::now()` and presents one frame, following the
     /// shared `frame::host_step` order. Returns `drew: false` when suspended or detached.
+    ///
+    /// A frame that gets no drawable costs that frame, never the host: a covered surface is
+    /// tried again on a wait that doubles, an outdated one is configured again, and one the GPU
+    /// refuses to configure rests until a resize. `EmbedFrame::wake_after_secs` carries the wait.
     pub fn frame(&mut self) -> EmbedFrame { self.frame_inner(None) }
 
     /// Steps animations to display-link target `at` (`CADisplayLink.targetTimestamp`) and presents.
@@ -675,6 +751,9 @@ impl<S: 'static> EmbedSurface for LayerHost<S> {
     fn rt_srgb_blend(&self) -> bool { self.rt.core().srgb_blend() }
     fn reblend(&mut self) -> bool { self.core.reblend(self.rt.core_mut()) }
     fn acquire(&mut self) -> Acquire<wgpu::SurfaceTexture> { self.core.acquire() }
+    fn missed(&mut self, missed: Missed, now: Instant) -> bool { self.core.missed(missed, now) }
+    fn retry_after(&self, now: Instant) -> Option<f64> { self.core.retry_after(now) }
+    fn presented(&mut self, ticking: bool) { self.core.presented(ticking) }
     fn prepare(&mut self, drawable: wgpu::SurfaceTexture) -> PreparedEmbedFrame {
         self.core.prepare_draw(self.rt.core_mut(), drawable)
     }

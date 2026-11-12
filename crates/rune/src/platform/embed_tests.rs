@@ -32,7 +32,7 @@ fn layer_core() -> Option<(Retained<AnyObject>, super::LayerHostCore, (f32, f32)
     // SAFETY: `CAMetalLayer` is a QuartzCore class whose `+new` returns a retained instance.
     let layer: Retained<AnyObject> = unsafe { msg_send![AnyClass::get(c"CAMetalLayer").expect("QuartzCore"), new] };
     // SAFETY: `layer` is a valid retained `CAMetalLayer` the caller keeps alive past the core.
-    let made = unsafe { super::LayerHostCore::from_core_animation_layer(Retained::as_ptr(&layer) as *mut std::ffi::c_void, (120.0, 80.0), 2.0) };
+    let made = unsafe { super::LayerHostCore::from_core_animation_layer(Retained::as_ptr(&layer) as *mut std::ffi::c_void, "embed-test", (120.0, 80.0), 2.0) };
     let (core, size, scale, now) = made.ok()?;
     Some((layer, core, size, scale, now))
 }
@@ -92,6 +92,9 @@ fn layer_host_runs_compositor_with_tracked_marks() {
     let out = host.frame();
     assert!(out.drew);
     assert_eq!(seen.load(Ordering::Relaxed), 42);
+    let stats = host.surface_stats();
+    assert_eq!((stats.totals.redraws, stats.totals.presents, stats.totals.failed()), (1, 1, 0));
+    assert_eq!(host.runtime().surface_stats().map(|s| s.totals.presents), Some(1));
 }
 
 #[test]

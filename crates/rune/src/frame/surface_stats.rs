@@ -80,7 +80,7 @@ pub enum Pacing {
     /// Not drawing: idle, hidden or occluded.
     #[default]
     Idle,
-    /// A running display link (macOS).
+    /// A running display link: the window's on macOS, the host's for an embedded or iOS view.
     DisplayLink,
     /// Moving without vsync or a display link: a frame-interval timer paces it on macOS when no
     /// display link is running, or the surface opted out via `App::vsync(false)` on Windows/Linux.

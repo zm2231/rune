@@ -663,3 +663,35 @@ fn window_reattach_replays_every_environment_preference_including_keyboard_inset
         ]
     );
 }
+
+#[test]
+fn a_mouse_or_trackpad_reaches_the_app_only_while_the_view_draws_and_wakes_it() {
+    use super::pointer::{self, Pointer};
+    use crate::GesturePhase;
+
+    let mut s = State::default();
+    let hover = Event::Pointer(Pointer::Hover(Some((10.0, 20.0))));
+    assert!(collect(&mut s, hover.clone()).is_empty(), "no surface yet");
+    let _ = collect(
+        &mut s,
+        Event::WindowAttached { viewport: (1024.0, 1366.0), scale: 2.0, dark: true, safe_area: [0.0; 4] },
+    );
+    let _ = collect(&mut s, Event::FrameDone { animating: false, wake_after_secs: None });
+    assert_eq!(s.link, LinkState::Stopped);
+
+    assert_eq!(
+        collect(&mut s, hover),
+        vec![Effect::Pointer(Pointer::Hover(Some((10.0, 20.0)))), Effect::StartDisplayLink]
+    );
+    let scroll = Pointer::Scroll { phase: GesturePhase::Ended, at: (5.0, 6.0), moved: (0.0, f32::NAN), velocity: (0.0, 900.0) };
+    assert_eq!(
+        collect(&mut s, Event::Pointer(scroll)),
+        vec![Effect::Pointer(Pointer::Scroll { phase: GesturePhase::Ended, at: (5.0, 6.0), moved: (0.0, 0.0), velocity: (0.0, 900.0) })],
+        "a move UIKit gave as NaN is none"
+    );
+    assert!(collect(&mut s, Event::Pointer(Pointer::Secondary(f32::NAN, 1.0))).is_empty());
+
+    assert_eq!(pointer::phase_from_state(1), Some(GesturePhase::Began));
+    assert_eq!(pointer::phase_from_state(4), Some(GesturePhase::Ended), "a cancelled scroll ends");
+    assert_eq!(pointer::phase_from_state(5), None, "a failed recognizer carries nothing");
+}

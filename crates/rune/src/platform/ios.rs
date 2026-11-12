@@ -67,6 +67,7 @@ mod pacing_tests;
 pub(crate) mod picker;
 #[cfg(all(test, not(target_arch = "wasm32")))]
 mod picker_tests;
+pub(crate) mod pointer;
 #[cfg(target_os = "ios")]
 mod presses;
 #[cfg(test)]

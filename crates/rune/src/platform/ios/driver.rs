@@ -21,7 +21,7 @@ use crate::tooling::AppSpec;
 use crate::window::WindowHandle;
 #[cfg(feature = "accessibility")]
 use crate::{Key, KeyEvent};
-use crate::{ColorScheme, Haptic, KeyModifierState, Mods, PhysicalInput, SystemAccent, TouchPhase};
+use crate::{ColorScheme, GesturePhase, Haptic, KeyModifierState, Mods, PhysicalInput, SystemAccent, TouchPhase};
 
 use super::edit_actions::EditAction;
 use super::keys::MappedKey;
@@ -29,6 +29,7 @@ use super::lifecycle;
 
 
 use super::picker::{self, IosPickRequest};
+use super::pointer::Pointer;
 use super::text::session::{self as text_session, SessionSnapshot};
 use super::zoom;
 
@@ -73,6 +74,7 @@ pub(super) trait IosApp {
     fn scroll_to_top(&mut self) -> bool;
     fn will_terminate(&mut self);
     fn touch(&mut self, id: u64, phase: TouchPhase, x: f32, y: f32, time_secs: f64);
+    fn pointer(&mut self, pointer: Pointer);
     fn key(&mut self, key: MappedKey, pressed: bool, repeat: bool);
     fn modifiers_changed(&mut self, mods: Mods, modifier_state: KeyModifierState);
     fn keys_lost(&mut self);
@@ -403,6 +405,55 @@ impl<S: 'static> IosApp for BoxedApp<S> {
         if let Some(host) = &mut self.host {
             let (x, y) = zoom::from_window(host.runtime().zoom(), x, y);
             host.runtime_mut().touch(id, phase, x, y, time_secs);
+        }
+    }
+
+    fn pointer(&mut self, pointer: Pointer) {
+        let Some(host) = &mut self.host else {
+            return;
+        };
+        let k = host.runtime().zoom();
+        let rt = host.runtime_mut();
+        match pointer {
+            Pointer::Hover(at) => {
+                // A finger's touch is the pointer while it is down.
+                if rt.touching() {
+                    return;
+                }
+                match at {
+                    Some((x, y)) => {
+                        let (x, y) = zoom::from_window(k, x, y);
+                        rt.pointer_move(x, y);
+                    }
+                    None => rt.pointer_leave(),
+                }
+            }
+            Pointer::Scroll { phase, at, moved, velocity } => {
+                // A scroll moves the content as far on screen at any zoom, as a desktop wheel does.
+                let (x, y) = zoom::from_window(k, at.0, at.1);
+                let (dx, dy) = zoom::from_window(k, moved.0, moved.1);
+                let (vx, vy) = zoom::from_window(k, velocity.0, velocity.1);
+                match phase {
+                    GesturePhase::Began => {
+                        rt.wheel_began();
+                        rt.wheel_xy(x, y, dx, dy);
+                    }
+                    GesturePhase::Moved => rt.wheel_xy(x, y, dx, dy),
+                    GesturePhase::Ended => {
+                        rt.wheel_xy(x, y, dx, dy);
+                        rt.wheel_ended();
+                        // UIKit sends no momentum after the fingers lift: the runtime glides it.
+                        if vx != 0.0 || vy != 0.0 {
+                            rt.fling_xy(x, y, vx, vy);
+                        }
+                    }
+                }
+            }
+            Pointer::Secondary(x, y) => {
+                let (x, y) = zoom::from_window(k, x, y);
+                rt.secondary_down(x, y);
+                rt.secondary_up(x, y);
+            }
         }
     }
 

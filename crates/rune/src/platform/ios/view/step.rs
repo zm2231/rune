@@ -349,6 +349,10 @@ unsafe fn run_event(
                     let _input = crate::input::time::scope(Some(arrived));
                     inner.app.touch(id, phase, x, y, time_secs);
                 }
+                Effect::Pointer(pointer) => {
+                    crate::input::time::record_last(crate::time::now());
+                    inner.app.pointer(pointer);
+                }
                 Effect::StartDisplayLink => {
                     // SAFETY: main-thread display-link control.
                     unsafe { inner.display_link.set_paused(slot, false) };

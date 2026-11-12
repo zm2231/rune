@@ -13,6 +13,7 @@ use crate::{KeyModifierState, Mods, SystemAccent, TouchPhase};
 use super::insets;
 use super::keys::{self, HeldKeys, MappedKey, RawUiKey, RepeatEffect, RepeatEvent, RepeatState};
 use super::lifecycle;
+use super::pointer::Pointer;
 use super::touch::{self, TouchTracker};
 
 /// Attachment state of `RuneView`'s `CAMetalLayer` surface.
@@ -248,6 +249,8 @@ pub(crate) enum Event {
         y: f32,
         time_secs: f64,
     },
+    /// A mouse or trackpad on an iPad, in view points.
+    Pointer(Pointer),
     /// Hardware keyboard press began (`pressesBegan:withEvent:`).
     KeyDown(RawUiKey),
     /// Hardware keyboard press changed (`pressesChanged:withEvent:`).
@@ -293,6 +296,7 @@ pub(crate) enum Effect {
         y: f32,
         time_secs: f64,
     },
+    Pointer(Pointer),
     StartDisplayLink,
     StopDisplayLink,
     ScheduleWakeAfter {
@@ -652,6 +656,16 @@ pub(crate) fn step(state: &mut State, event: Event) -> Effects<Effect> {
                 y,
                 time_secs: touch::sanitize_timestamp(time_secs),
             });
+            ensure_link_running(state, &mut effects);
+        }
+        Event::Pointer(pointer) => {
+            if !matches!(state.surface, Surface::Attached { .. }) {
+                return effects;
+            }
+            let Some(pointer) = pointer.sanitized() else {
+                return effects;
+            };
+            effects.push(Effect::Pointer(pointer));
             ensure_link_running(state, &mut effects);
         }
         Event::KeyDown(raw) => {

@@ -25,7 +25,7 @@ use crate::platform::ios::text::undo;
 use crate::platform::ios::touch;
 
 use super::{
-    STATE_IVAR, cell_ptr, lifecycle, retain_live_view, selection, set_cell_ptr, step,
+    STATE_IVAR, cell_ptr, lifecycle, pointer, retain_live_view, selection, set_cell_ptr, step,
     step_view_retained, tint,
 };
 
@@ -95,6 +95,14 @@ pub(super) fn rune_view_class() -> &'static AnyClass {
                 sel!(touchesCancelled:withEvent:),
                 touches_cancelled
                     as extern "C" fn(*mut AnyObject, Sel, *mut AnyObject, *mut AnyObject),
+            );
+            builder.add_method(
+                sel!(runeHover:),
+                pointer::rune_hover as extern "C" fn(*mut AnyObject, Sel, *mut AnyObject),
+            );
+            builder.add_method(
+                sel!(runeScroll:),
+                pointer::rune_scroll as extern "C" fn(*mut AnyObject, Sel, *mut AnyObject),
             );
             presses::register_methods(builder);
             edit_actions::register_methods(builder);
@@ -343,14 +351,16 @@ extern "C" fn touches_began(
     this: *mut AnyObject,
     _cmd: Sel,
     touches: *mut AnyObject,
-    _event: *mut AnyObject,
+    event: *mut AnyObject,
 ) {
     // SAFETY: UIKit delivers `touchesBegan:withEvent:` on the main thread with a live `NSSet`.
     unsafe {
         if !this.is_null() && !text_responder_is_first(&*this) {
             presses::ensure_first_responder(this);
         }
-        forward_touches(this, touches);
+        if !pointer::secondary_click(this, touches, event) {
+            forward_touches(this, touches);
+        }
     }
 }
 

@@ -37,6 +37,7 @@ use super::text::session::{ActiveSession, SessionEffect, SessionId, SessionManag
 use super::text::undo::UndoGestureState;
 
 mod lifecycle;
+mod pointer;
 mod selection;
 mod step;
 mod tint;
@@ -327,6 +328,7 @@ pub(super) fn create_rune_view(mut app: Box<dyn IosApp>, frame: CGRect) -> Retai
         set_cell_ptr(&mut *view_ptr, cell);
         let _: () = msg_send![&*view, setMultipleTouchEnabled: true];
         let _: () = msg_send![&*view, setOpaque: true];
+        pointer::install(&view);
     }
     view
 }

@@ -49,9 +49,16 @@ pub(crate) struct IosTreeState {
     last_announcer: Option<String>,
     last_live: HashMap<u64, String>,
     last_focus: Option<NodeId>,
+    /// The app's points in the `UIView`'s: the view's zoom (`Cx::zoom`).
+    view: Affine,
 }
 
 impl IosTreeState {
+    /// Sets the view's zoom, which the next update's frames are scaled by.
+    pub(crate) fn set_zoom(&mut self, zoom: f32) {
+        self.view = Affine::scale(f64::from(zoom));
+    }
+
     /// Clears all mirrored tree state (used on deactivation or teardown).
     pub(crate) fn clear(&mut self) {
         self.root = None;
@@ -99,7 +106,7 @@ impl IosTreeState {
 
         let mut acc = WalkAcc::default();
         let ctx = WalkCtx {
-            transform: Affine::IDENTITY,
+            transform: self.view,
             clip: None,
             scroll: None,
             in_modal: false,

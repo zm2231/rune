@@ -80,6 +80,7 @@ pub(crate) mod touch;
 mod touch_tests;
 #[cfg(target_os = "ios")]
 mod view;
+pub(crate) mod zoom;
 
 #[cfg(target_os = "ios")]
 pub(crate) use host::run;

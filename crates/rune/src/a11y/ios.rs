@@ -295,6 +295,7 @@ impl IosAdapter {
         let Some(update) = self.link.update(rt) else {
             return IosSyncOutcome::default();
         };
+        self.tree.set_zoom(rt.zoom());
         let outcome = self.tree.apply_update(&update);
         IosSyncOutcome {
             changed: outcome.changed,
@@ -337,6 +338,7 @@ impl IosAdapter {
             match effect {
                 Effect::SyncNow => {
                     if let Some(update) = self.link.update(rt) {
+                        self.tree.set_zoom(rt.zoom());
                         let applied = self.tree.apply_update(&update);
                         out.changed |= applied.changed;
                         out.notifications.extend(applied.notifications);

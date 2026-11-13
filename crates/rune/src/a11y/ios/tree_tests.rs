@@ -115,3 +115,24 @@ fn cyclic_tree_updates_terminate_without_poisoning_interactive_descendant_cache(
     let node_b = state2.nodes.get(&b.0).unwrap();
     assert!(state2.has_interactive_descendant_cached(b.0, node_b, &mut cache));
 }
+
+#[test]
+fn a_zoomed_views_elements_are_framed_in_the_views_points() {
+    let (root, button) = (NodeId(100), NodeId(101));
+    let mut window = rect_node(Role::Window, None, vec![button], false);
+    window.set_transform(accesskit::Affine::scale(6.0));
+    let update = || TreeUpdate {
+        nodes: vec![(root, window.clone()), (button, rect_node(Role::Button, Some("Go"), vec![], true))],
+        tree: Some(TreeInfo::new(root)),
+        tree_id: TreeId::ROOT,
+        focus: root,
+    };
+    let mut state = IosTreeState::default();
+    let _ = state.apply_update(&update());
+    let f = state.element_by_node(button).unwrap().frame;
+    assert_eq!((f.width, f.height), (100.0, 24.0), "unzoomed, the tree's points are the view's");
+    state.set_zoom(2.0);
+    let _ = state.apply_update(&update());
+    let f = state.element_by_node(button).unwrap().frame;
+    assert_eq!((f.x, f.y, f.width, f.height), (0.0, 0.0, 200.0, 48.0));
+}

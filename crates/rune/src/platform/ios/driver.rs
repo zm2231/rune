@@ -30,6 +30,7 @@ use super::lifecycle;
 
 use super::picker::{self, IosPickRequest};
 use super::text::session::{self as text_session, SessionSnapshot};
+use super::zoom;
 
 #[inline]
 fn effective_dark(scheme: ColorScheme, system_dark: bool) -> bool {
@@ -400,6 +401,7 @@ impl<S: 'static> IosApp for BoxedApp<S> {
 
     fn touch(&mut self, id: u64, phase: TouchPhase, x: f32, y: f32, time_secs: f64) {
         if let Some(host) = &mut self.host {
+            let (x, y) = zoom::from_window(host.runtime().zoom(), x, y);
             host.runtime_mut().touch(id, phase, x, y, time_secs);
         }
     }
@@ -475,23 +477,24 @@ impl<S: 'static> IosApp for BoxedApp<S> {
     }
 
     fn touch_selection_snapshot(&self) -> Option<TouchSelectionSnapshot> {
-        self.host
-            .as_ref()?
-            .runtime()
-            .core()
-            .touch_selection_snapshot()
+        let rt = self.host.as_ref()?.runtime();
+        let mut snapshot = rt.core().touch_selection_snapshot()?;
+        zoom::selection_to_window(rt.zoom(), &mut snapshot);
+        Some(snapshot)
     }
 
     fn touch_handle_grab(&mut self, handle: Handle, x: f32, y: f32) -> bool {
-        self.host
-            .as_mut()
-            .is_some_and(|h| h.runtime_mut().core_mut().touch_handle_grab(handle, x, y))
+        self.host.as_mut().is_some_and(|h| {
+            let (x, y) = zoom::from_window(h.runtime().zoom(), x, y);
+            h.runtime_mut().core_mut().touch_handle_grab(handle, x, y)
+        })
     }
 
     fn touch_handle_drag(&mut self, x: f32, y: f32) -> bool {
         let Some(host) = self.host.as_mut() else {
             return false;
         };
+        let (x, y) = zoom::from_window(host.runtime().zoom(), x, y);
         let (core, mut app) = host.runtime_mut().split_mut();
         core.touch_handle_drag(&mut app, x, y)
     }
@@ -503,7 +506,10 @@ impl<S: 'static> IosApp for BoxedApp<S> {
     }
 
     fn take_text_menu(&mut self) -> Option<PopupShow> {
-        self.host.as_mut()?.runtime_mut().core_mut().take_text_menu()
+        let rt = self.host.as_mut()?.runtime_mut();
+        let mut show = rt.core_mut().take_text_menu()?;
+        zoom::menu_to_window(rt.zoom(), &mut show);
+        Some(show)
     }
 
     fn open_selection_text_menu(&mut self) -> bool {
@@ -523,8 +529,10 @@ impl<S: 'static> IosApp for BoxedApp<S> {
     }
 
     fn sample_text_session(&mut self) -> Option<SessionSnapshot> {
-        let host = self.host.as_mut()?;
-        Some(text_session::sample_runtime(host.runtime_mut().core_mut()))
+        let rt = self.host.as_mut()?.runtime_mut();
+        let mut session = text_session::sample_runtime(rt.core_mut());
+        zoom::session_to_window(rt.zoom(), &mut session);
+        Some(session)
     }
 
     fn queue_keyboard_edit(&mut self, target: KeyboardTarget, edit: KeyboardEdit) {

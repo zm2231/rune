@@ -22,6 +22,9 @@ mod aria_tests;
 mod auto_complete_tests;
 #[cfg(test)]
 mod checked_tests;
+pub(crate) mod covered;
+#[cfg(test)]
+mod covered_tests;
 #[cfg(test)]
 mod current_tests;
 #[cfg(test)]

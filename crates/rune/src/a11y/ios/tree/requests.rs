@@ -3,7 +3,7 @@
 
 use accesskit::{Action, ActionData, ActionRequest, NodeId, ScrollUnit, TreeId};
 
-use super::super::scroll_direction_to_action;
+use super::super::{SHOW_MENU, paging, scroll_direction_to_action};
 use super::IosTreeState;
 
 impl IosTreeState {
@@ -63,10 +63,19 @@ impl IosTreeState {
     /// Builds the AccessKit [`ActionRequest`] for one `UIAccessibilityCustomAction`.
     pub(crate) fn custom_action_request(&self, id: NodeId, action_id: i32) -> Option<ActionRequest> {
         let node = self.nodes.get(&id.0)?;
-        if node.is_disabled() || !node.supports_action(Action::CustomAction) {
+        if node.is_disabled() {
             return None;
         }
-        if !node.custom_actions().iter().any(|a| a.id == action_id) {
+        let own = node.supports_action(Action::CustomAction) && node.custom_actions().iter().any(|a| a.id == action_id);
+        if !own && action_id == SHOW_MENU && node.supports_action(Action::ShowContextMenu) {
+            return Some(ActionRequest {
+                action: Action::ShowContextMenu,
+                target_tree: TreeId::ROOT,
+                target_node: id,
+                data: None,
+            });
+        }
+        if !own {
             return None;
         }
         Some(ActionRequest {
@@ -102,9 +111,11 @@ impl IosTreeState {
         out
     }
 
-    /// Builds the AccessKit page-scroll [`ActionRequest`] for UIKit's `accessibilityScroll:`.
+    /// Builds the AccessKit page-scroll [`ActionRequest`] for UIKit's `accessibilityScroll:`, or
+    /// `None` when the scroll view has nothing left that way, so VoiceOver plays its boundary
+    /// sound. A sent scroll's page is announced by the update that moves it.
     pub(crate) fn scroll_request(
-        &self,
+        &mut self,
         target: Option<NodeId>,
         raw_direction: isize,
     ) -> Option<ActionRequest> {
@@ -120,9 +131,10 @@ impl IosTreeState {
 
         let action = scroll_direction_to_action(raw_direction, can_y, can_x)?;
         let scroll_node = self.nodes.get(&scroll_id.0)?;
-        if scroll_node.is_disabled() || !scroll_node.supports_action(action) {
+        if scroll_node.is_disabled() || !scroll_node.supports_action(action) || !paging::ahead(scroll_node, action) {
             return None;
         }
+        self.paging = Some((scroll_id, paging::vertical(action)));
         Some(ActionRequest {
             action,
             target_tree: TreeId::ROOT,

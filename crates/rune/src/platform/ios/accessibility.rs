@@ -82,6 +82,8 @@ pub(super) unsafe fn register_view_methods(builder: &mut ClassBuilder) {
 /// `RefCell::borrow_mut`.
 pub(super) enum PendingNotification {
     Announcement(String),
+    /// `UIAccessibilityPageScrolledNotification`, with the page VoiceOver says.
+    PageScrolled(String),
     Element {
         notification: u32,
         element: Option<Retained<AnyObject>>,
@@ -89,15 +91,6 @@ pub(super) enum PendingNotification {
 }
 
 impl PendingNotification {
-    fn page_scrolled() -> Self {
-        // SAFETY: `UIAccessibilityPageScrolledNotification` is an immutable UIKit framework global.
-        let notification = unsafe { UIAccessibilityPageScrolledNotification };
-        Self::Element {
-            notification,
-            element: None,
-        }
-    }
-
     unsafe fn post(self) {
         match self {
             Self::Announcement(text) => {
@@ -109,6 +102,16 @@ impl PendingNotification {
                 unsafe {
                     UIAccessibilityPostNotification(
                         UIAccessibilityAnnouncementNotification,
+                        (&*ns as *const NSString).cast::<AnyObject>(),
+                    );
+                }
+            }
+            Self::PageScrolled(page) => {
+                let ns = NSString::from_str(&page);
+                // SAFETY: UIKit main-thread notification with a live `NSString` argument.
+                unsafe {
+                    UIAccessibilityPostNotification(
+                        UIAccessibilityPageScrolledNotification,
                         (&*ns as *const NSString).cast::<AnyObject>(),
                     );
                 }
@@ -369,6 +372,9 @@ impl IosAccessibilityHost {
                 IosNotification::Announcement(text) => {
                     out.push(PendingNotification::Announcement(text.clone()));
                 }
+                IosNotification::PageScrolled(page) => {
+                    out.push(PendingNotification::PageScrolled(page.clone()));
+                }
                 IosNotification::LayoutChanged { focus } => {
                     let element = focus
                         .and_then(|id| self.elements_by_node.get(&id.0))
@@ -515,7 +521,7 @@ unsafe fn dispatch_a11y_scroll(
     direction: isize,
 ) -> bool {
     // SAFETY: caller guarantees `view_ptr` is a live `RuneView` on the main thread.
-    let scrolled = unsafe {
+    unsafe {
         with_inner_mut(view_ptr, |_, _, inner| {
             let Some(req) = inner.a11y.adapter.scroll_action(target, direction) else {
                 return false;
@@ -524,12 +530,7 @@ unsafe fn dispatch_a11y_scroll(
             true
         })
     }
-    .unwrap_or(false);
-    if scrolled {
-        // SAFETY: `ViewCell` borrow has ended on the main thread.
-        unsafe { post_notifications(vec![PendingNotification::page_scrolled()]) };
-    }
-    scrolled
+    .unwrap_or(false)
 }
 
 unsafe fn dispatch_a11y_escape(view: &Retained<AnyObject>) -> bool {

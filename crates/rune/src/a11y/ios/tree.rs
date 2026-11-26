@@ -8,7 +8,7 @@ use crate::a11y::tree::ANNOUNCER;
 use crate::runtime::HashMap;
 
 use super::{
-    IosCustomAction, IosElement, IosFrame, IosNotification, IosUpdateOutcome, clean_announcement,
+    IosCustomAction, IosElement, IosFrame, IosNotification, IosUpdateOutcome, SHOW_MENU, clean_announcement,
     is_atomic_control, is_internal_text_node, is_item_or_text_container, is_node_actionable,
     is_scroll_container, is_status_or_meter, mul_affine, non_blank, resolve_hint, resolve_value,
     scroll_axes_of, supports_activate, traits_for_node, transform_rect,
@@ -50,6 +50,9 @@ pub(crate) struct IosTreeState {
     last_focus: Option<NodeId>,
     /// The app's points in the `UIView`'s: the view's zoom (`Cx::zoom`).
     view: Affine,
+    /// The scroll view a three-finger scroll was sent to, and whether it scrolled vertically:
+    /// the update that moves it says which page it landed on.
+    paging: Option<(NodeId, bool)>,
 }
 
 impl IosTreeState {
@@ -70,6 +73,7 @@ impl IosTreeState {
         self.last_announcer = None;
         self.last_live.clear();
         self.last_focus = None;
+        self.paging = None;
     }
 
     #[inline]
@@ -98,6 +102,7 @@ impl IosTreeState {
         for (id, node) in &update.nodes {
             self.nodes.insert(id.0, node.clone());
         }
+        let paged = self.paging.filter(|(id, _)| update.nodes.iter().any(|(n, _)| n == id));
 
         let Some(root) = self.root else {
             return IosUpdateOutcome::default();
@@ -129,14 +134,19 @@ impl IosTreeState {
         let focus_moved = self.initialized && new_focus != self.last_focus;
         let modal_toggled = self.initialized && acc.has_modal != self.had_modal;
 
+        let page = paged.and_then(|(id, vertical)| {
+            self.paging = None;
+            super::paging::page(self.nodes.get(&id.0)?, vertical)
+        });
         if modal_toggled {
             notifications.push(IosNotification::ScreenChanged { focus: new_focus });
-        } else if self.initialized && (changed || focus_moved) {
+        } else if self.initialized && (focus_moved || (changed && page.is_none())) {
             notifications.push(IosNotification::LayoutChanged {
                 focus: focus_moved.then_some(new_focus).flatten(),
             });
         }
 
+        notifications.extend(page.map(IosNotification::PageScrolled));
         self.had_modal = acc.has_modal;
         self.last_focus = new_focus;
         self.initialized = true;
@@ -494,12 +504,17 @@ impl IosTreeState {
         let custom_actions = if disabled {
             Vec::new()
         } else {
+            let menu = node.supports_action(Action::ShowContextMenu).then(|| IosCustomAction {
+                id: SHOW_MENU,
+                name: "Show menu".to_owned(),
+            });
             node.custom_actions()
                 .iter()
                 .map(|a| IosCustomAction {
                     id: a.id,
                     name: a.description.clone(),
                 })
+                .chain(menu)
                 .collect()
         };
 

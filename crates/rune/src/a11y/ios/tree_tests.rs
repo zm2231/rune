@@ -1,6 +1,9 @@
 use accesskit::{Action, Node, NodeId, Rect, Role, TreeId, TreeInfo, TreeUpdate};
 
 use super::IosTreeState;
+use crate::a11y::ios::{
+    IosNotification, SHOW_MENU, UI_ACCESSIBILITY_SCROLL_DIRECTION_DOWN, UI_ACCESSIBILITY_SCROLL_DIRECTION_UP,
+};
 
 fn rect_node(role: Role, label: Option<&str>, children: Vec<NodeId>, click: bool) -> Node {
     let mut n = Node::new(role);
@@ -135,4 +138,73 @@ fn a_zoomed_views_elements_are_framed_in_the_views_points() {
     let _ = state.apply_update(&update());
     let f = state.element_by_node(button).unwrap().frame;
     assert_eq!((f.x, f.y, f.width, f.height), (0.0, 0.0, 200.0, 48.0));
+}
+
+const ROOT: NodeId = NodeId(200);
+const LIST: NodeId = NodeId(201);
+const ROW: NodeId = NodeId(202);
+
+fn list_at(offset: f64) -> Node {
+    let mut list = Node::new(Role::ScrollView);
+    list.set_bounds(Rect::new(0.0, 0.0, 300.0, 400.0));
+    list.set_scroll_y(offset);
+    list.set_scroll_y_max(1000.0);
+    list.add_action(Action::ScrollUp);
+    list.add_action(Action::ScrollDown);
+    list.set_children(vec![ROW]);
+    list
+}
+
+fn update(nodes: Vec<(NodeId, Node)>, full: bool) -> TreeUpdate {
+    TreeUpdate { nodes, tree: full.then(|| TreeInfo::new(ROOT)), tree_id: TreeId::ROOT, focus: ROOT }
+}
+
+fn list_tree(row: Node) -> IosTreeState {
+    let mut tree = IosTreeState::default();
+    tree.apply_update(&update(
+        vec![
+            (ROOT, rect_node(Role::Window, None, vec![LIST], false)),
+            (LIST, list_at(0.0)),
+            (ROW, row),
+        ],
+        true,
+    ));
+    tree
+}
+
+#[test]
+fn a_three_finger_scroll_says_the_page_it_lands_on_and_is_refused_at_the_end() {
+    let mut tree = list_tree(rect_node(Role::Button, Some("Row"), vec![], true));
+    let down = UI_ACCESSIBILITY_SCROLL_DIRECTION_UP;
+    assert!(tree.scroll_request(Some(ROW), UI_ACCESSIBILITY_SCROLL_DIRECTION_DOWN).is_none(), "nothing above the top");
+
+    assert_eq!(tree.scroll_request(Some(ROW), down).map(|r| r.action), Some(Action::ScrollDown));
+    let unrelated = tree.apply_update(&update(vec![(ROW, rect_node(Role::Button, Some("Row 1"), vec![], true))], false));
+    assert!(!unrelated.notifications.iter().any(|n| matches!(n, IosNotification::PageScrolled(_))));
+    let landed = tree.apply_update(&update(vec![(LIST, list_at(360.0))], false));
+    assert_eq!(landed.notifications, [IosNotification::PageScrolled("Page 2 of 4".to_owned())]);
+
+    tree.apply_update(&update(vec![(LIST, list_at(1000.0))], false));
+    assert!(tree.scroll_request(Some(ROW), down).is_none(), "nothing below the bottom");
+    assert!(tree.scroll_request(Some(ROW), UI_ACCESSIBILITY_SCROLL_DIRECTION_DOWN).is_some());
+    let back = tree.apply_update(&update(vec![(LIST, list_at(640.0))], false));
+    assert_eq!(back.notifications, [IosNotification::PageScrolled("Page 3 of 4".to_owned())]);
+}
+
+#[test]
+fn a_control_with_a_context_menu_offers_show_menu_as_a_custom_action() {
+    let mut row = rect_node(Role::Button, Some("Row"), vec![], true);
+    row.add_action(Action::ShowContextMenu);
+    let tree = list_tree(row.clone());
+    let element = tree.element_by_node(ROW).expect("row element");
+    assert_eq!(element.custom_actions.iter().map(|a| (a.id, a.name.as_str())).collect::<Vec<_>>(), [(SHOW_MENU, "Show menu")]);
+    assert_eq!(tree.custom_action_request(ROW, SHOW_MENU).map(|r| r.action), Some(Action::ShowContextMenu));
+
+    row.set_disabled();
+    let disabled = list_tree(row);
+    assert!(disabled.element_by_node(ROW).expect("row element").custom_actions.is_empty());
+    assert!(disabled.custom_action_request(ROW, SHOW_MENU).is_none());
+
+    let plain = list_tree(rect_node(Role::Button, Some("Row"), vec![], true));
+    assert!(plain.custom_action_request(ROW, SHOW_MENU).is_none());
 }

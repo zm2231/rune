@@ -21,6 +21,7 @@ use crate::machine::{Attempt, Seq};
 use crate::runtime::RuntimeCore;
 use crate::time::Instant;
 
+mod paging;
 mod tree;
 
 pub(crate) use tree::IosTreeState;
@@ -122,6 +123,10 @@ impl IosFrame {
     }
 }
 
+/// The custom action id of "Show menu", which a control with a context menu offers beside the
+/// app's own actions. Apps number theirs from zero up, so the lowest id is free.
+pub(crate) const SHOW_MENU: i32 = i32::MIN;
+
 /// One VoiceOver Actions-rotor / Switch Control custom action (`UIAccessibilityCustomAction`).
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(crate) struct IosCustomAction {
@@ -173,6 +178,9 @@ pub(crate) enum IosNotification {
     LayoutChanged { focus: Option<NodeId> },
     /// `UIAccessibilityScreenChangedNotification` (modal open/close), optionally moving focus.
     ScreenChanged { focus: Option<NodeId> },
+    /// `UIAccessibilityPageScrolledNotification` after a three-finger scroll lands, with the page
+    /// it shows ("Page 2 of 4").
+    PageScrolled(String),
 }
 
 /// Result of applying one `TreeUpdate` to [`IosTreeState`].
@@ -389,7 +397,7 @@ impl IosAdapter {
 
     #[inline]
     pub(crate) fn scroll_action(
-        &self,
+        &mut self,
         target: Option<NodeId>,
         raw_direction: isize,
     ) -> Option<ActionRequest> {

@@ -695,6 +695,7 @@ fn scroll_actions_and_focus_requests_route_to_enclosing_scroll_view() {
 
     let mut scroller = Node::new(Role::ScrollView);
     scroller.set_bounds(rect(0.0, 0.0, 300.0, 400.0));
+    scroller.set_scroll_y_max(800.0);
     scroller.add_action(Action::ScrollUp);
     scroller.add_action(Action::ScrollDown);
     scroller.set_children(vec![item_id]);

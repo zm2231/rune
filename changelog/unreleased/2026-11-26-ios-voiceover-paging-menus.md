@@ -1,0 +1,1 @@
+- **iOS: VoiceOver says the page a scroll lands on and reaches context menus.** A three-finger scroll posts "Page 2 of 5" for the scroll view it moved once the scroll lands, and one at the scroll view's end is refused so VoiceOver plays its boundary sound. A control with a context menu offers "Show menu" in the Actions rotor.

@@ -467,10 +467,7 @@ impl SurfaceRenderer {
                 // resolves the times.
                 if queue.strong_count() == 0 {
                     drop(direct);
-                    for (s, _, mut t) in frames {
-                        t.completed_at = Some(completed_at);
-                        s.report(t);
-                    }
+                    report_completed(frames, completed_at, None);
                     return;
                 }
                 let buffers = queries.pool.acquire_buffers(&device, super::TIMESTAMP_BYTES);
@@ -499,14 +496,7 @@ impl SurfaceRenderer {
                     // The sample pair must survive both GPU submissions and CPU mapping.
                     drop(queries);
                     drop(direct);
-                    for (s, _, mut t) in frames {
-                        t.completed_at = Some(completed_at);
-                        if let Some((a, b)) = times {
-                            t.gpu_start_seconds = Some(a);
-                            t.gpu_end_seconds = Some(b);
-                        }
-                        s.report(t);
-                    }
+                    report_completed(frames, completed_at, times);
                 });
                 drop(readback);
                 // This runs on whichever thread polls the device, usually the completion thread:
@@ -521,10 +511,7 @@ impl SurfaceRenderer {
         } else {
             encoder.on_submitted_work_done(move || {
                 drop(direct);
-                for (s, _, mut t) in frames {
-                    t.completed_at = Some(rune_core::time::now());
-                    s.report(t);
-                }
+                report_completed(frames, rune_core::time::now(), None);
             });
         }
         let index = queue.submit([encoder.finish()]);
@@ -549,6 +536,23 @@ impl SurfaceRenderer {
         }
         #[cfg(not(target_os = "windows"))]
         let _ = queue;
+    }
+}
+
+#[cfg(not(target_arch = "wasm32"))]
+fn report_completed(
+    frames: Vec<(NativeSurface, Arc<super::importer::Imported>, FrameTiming)>,
+    completed_at: Instant,
+    times: Option<(f64, f64)>,
+) {
+    for (surface, imported, mut timing) in frames {
+        drop(imported);
+        timing.completed_at = Some(completed_at);
+        if let Some((start, end)) = times {
+            timing.gpu_start_seconds = Some(start);
+            timing.gpu_end_seconds = Some(end);
+        }
+        surface.report(timing);
     }
 }
 

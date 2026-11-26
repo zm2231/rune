@@ -35,6 +35,7 @@ members = [
     "examples/hello-floor",
     "examples/ios-hello",
     "examples/launch-floor",
+    "examples/native-view",
     "examples/notify-threads",
     "examples/web-hello",
     "examples/web-showcase",

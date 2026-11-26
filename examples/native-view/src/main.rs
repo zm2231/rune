@@ -7,6 +7,8 @@
 
 #![forbid(unsafe_code)]
 
+mod call;
+
 use std::cell::{Cell, OnceCell};
 use std::time::Duration;
 
@@ -14,7 +16,7 @@ use rune::tok::{self, motion, type_};
 use rune::{App, AppSpec, Cx, El, NativeView, ScrollSpec, TextEdit, Tx, WindowHandle, col, el, row, text, text_input};
 
 #[cfg(any(target_os = "macos", target_os = "ios"))]
-const URL: &str = "https://en.wikipedia.org/wiki/Special:Random";
+pub(crate) const URL: &str = "https://en.wikipedia.org/wiki/Special:Random";
 
 #[cfg(any(target_os = "macos", target_os = "ios"))]
 const TAB_LAB: &str = r##"<!doctype html>
@@ -52,7 +54,6 @@ struct State {
     page_at: Option<f64>,
     seconds: u64,
     views: Cell<u64>,
-    call: bool,
 }
 
 thread_local! {
@@ -71,7 +72,6 @@ impl Default for State {
             page_at: None,
             seconds: 0,
             views: Cell::new(0),
-            call: std::env::var_os("NATIVE_VIEW_CALL").is_some(),
         }
     }
 }
@@ -110,11 +110,10 @@ fn view(s: &State, cx: &mut Cx<State>) -> El {
         col().key("sidebar").w(200.0).h_full().gap(10.0).padding(16.0).fill(t.card)
             .child(title).child(seconds).child(collapse).child(height).child(note)
     };
-    let controls = if s.call { controls.child(el().key("hidden-page").size(1.0, 1.0).opacity(0.01).native_view(&s.slot)) } else { controls };
     let page_h = if s.tall { 560.0 } else { 380.0 };
     let card = col().key("card").w_full().h(if s.open { page_h } else { 0.0 }).clip_soft(0.0).radius(14.0)
         .motion(motion::SNAPPY)
-        .child(if s.call { el().key("page").w_full().h(page_h).radius(14.0) } else { el().key("page").w_full().h(page_h).radius(14.0).native_view(&s.slot) });
+        .child(el().key("page").w_full().h(page_h).radius(14.0).native_view(&s.slot));
     let inset = if compact { 16.0 } else { 24.0 };
     let content = (1..=12).fold(
         col().w_full().gap(16.0).padding(inset).pb(inset + bottom)
@@ -159,14 +158,15 @@ fn print_counts(s: &State) {
 }
 
 fn main() {
-    let call = std::env::var_os("NATIVE_VIEW_CALL").is_some();
     App::new(AppSpec::<State> {
         poll: Some(poll),
         scenes: &[("collapsed", |s| s.open = false), ("tall", |s| s.tall = true)],
         ..AppSpec::new("Native view", (900.0, 640.0), State::default, view)
     })
-    .window_options(rune::WindowOptions { transparent: call, ..Default::default() })
-    .on_ready(|window| WINDOW.with(|w| drop(w.set(window.clone()))))
+    .on_ready(|window| {
+        WINDOW.with(|w| drop(w.set(window.clone())));
+        if std::env::var_os("NATIVE_VIEW_CALL").is_some() { call::open(window); }
+    })
     .run();
 }
 

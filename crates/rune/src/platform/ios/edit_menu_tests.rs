@@ -188,3 +188,29 @@ fn edit_menu_state_machine_presents_updates_resolves_popups_and_dismisses() {
         &[EditMenuEffect::ResolvePopup(None), EditMenuEffect::Dismiss]
     );
 }
+#[test]
+fn a_finger_that_pans_content_under_an_open_menu_hides_it_but_the_hold_that_opened_it_does_not() {
+    let show = EditMenuEvent::Show {
+        target_rect: [40.0, 80.0, 100.0, 20.0],
+        source_point: (90.0, 80.0),
+        actions: EditMenuActions::from_flags(false, true, true, true, false, false),
+        has_pending_popup: true,
+    };
+    let mut state = EditMenuState::default();
+
+    // A long press opens the field's menu while its finger is still down: that finger's wobble
+    // and lift leave the menu up.
+    let _ = step_edit_menu(&mut state, EditMenuEvent::TouchBegan);
+    let _ = step_edit_menu(&mut state, show);
+    assert!(Vec::from_iter(step_edit_menu(&mut state, EditMenuEvent::TouchMoved)).is_empty());
+    assert!(state.is_visible());
+
+    // The next finger down that moves scrolls the content, and the menu goes with the answer
+    // that nothing was picked.
+    let _ = step_edit_menu(&mut state, EditMenuEvent::TouchBegan);
+    assert!(state.is_visible(), "a tap on the content alone leaves it to the runtime");
+    let effs = step_edit_menu(&mut state, EditMenuEvent::TouchMoved);
+    assert_eq!(Vec::from_iter(effs).as_slice(), &[EditMenuEffect::ResolvePopup(None), EditMenuEffect::Dismiss]);
+    assert_eq!(state.phase, EditMenuPhase::Hidden);
+    assert!(Vec::from_iter(step_edit_menu(&mut state, EditMenuEvent::TouchMoved)).is_empty());
+}

@@ -175,6 +175,8 @@ pub(crate) enum EditMenuPhase {
         source_point: (f32, f32),
         actions: EditMenuActions,
         has_pending_popup: bool,
+        /// A finger came down on the content while the menu showed, so its pan scrolls.
+        touched: bool,
     },
 }
 
@@ -206,8 +208,13 @@ pub(crate) enum EditMenuEvent {
         source_point: (f32, f32),
         actions: EditMenuActions,
     },
-    /// Programmatically hide (handle drag began, typing started, backgrounded, or detached).
+    /// Programmatically hide (handle drag began, typing started, a wheel scrolled, backgrounded,
+    /// or detached).
     Hide,
+    /// A finger came down on content the runtime takes.
+    TouchBegan,
+    /// A finger on that content moved: it hides a menu it came down on, as a pan scrolls.
+    TouchMoved,
     /// UIKit notified us via `willDismissMenuForConfiguration:animator:` that the menu closed.
     UiKitDismissed,
     /// User tapped an action inside the edit menu.
@@ -288,6 +295,7 @@ pub(crate) fn step_edit_menu(
                 source_point,
                 actions,
                 has_pending_popup,
+                touched: false,
             };
             effects.push(EditMenuEffect::Present {
                 target_rect,
@@ -315,6 +323,7 @@ pub(crate) fn step_edit_menu(
                     source_point,
                     actions,
                     has_pending_popup: false,
+                    touched: false,
                 };
                 effects.push(EditMenuEffect::Present {
                     target_rect,
@@ -332,6 +341,7 @@ pub(crate) fn step_edit_menu(
                 target_rect: prev_rect,
                 actions: prev_actions,
                 has_pending_popup,
+                touched,
                 ..
             } = state.phase
             else {
@@ -351,6 +361,7 @@ pub(crate) fn step_edit_menu(
                     source_point,
                     actions,
                     has_pending_popup,
+                    touched,
                 };
                 effects.push(EditMenuEffect::Present {
                     target_rect,
@@ -363,6 +374,7 @@ pub(crate) fn step_edit_menu(
                     source_point,
                     actions,
                     has_pending_popup,
+                    touched,
                 };
                 effects.push(EditMenuEffect::UpdatePosition {
                     target_rect,
@@ -371,7 +383,13 @@ pub(crate) fn step_edit_menu(
                 });
             }
         }
-        EditMenuEvent::Hide => {
+        EditMenuEvent::TouchBegan => {
+            if let EditMenuPhase::Visible { touched, .. } = &mut state.phase {
+                *touched = true;
+            }
+        }
+        EditMenuEvent::TouchMoved if !matches!(state.phase, EditMenuPhase::Visible { touched: true, .. }) => {}
+        EditMenuEvent::Hide | EditMenuEvent::TouchMoved => {
             if let EditMenuPhase::Visible {
                 has_pending_popup, ..
             } = state.phase

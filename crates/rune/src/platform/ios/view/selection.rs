@@ -322,7 +322,12 @@ pub(super) fn sync_after_frame(inner: &mut ViewInner, pending: &mut PendingSelec
 
 /// Hides the edit menu when typing starts via soft or hardware keyboard.
 pub(super) fn hide_edit_menu(inner: &mut ViewInner, pending: &mut PendingSelectionUi) {
-    let effs = edit_menu::step_edit_menu(&mut inner.edit_menu, EditMenuEvent::Hide);
+    edit_menu_event(inner, pending, EditMenuEvent::Hide);
+}
+
+/// Feeds the edit menu what the content under it does: a finger the runtime takes, or a scroll.
+pub(super) fn edit_menu_event(inner: &mut ViewInner, pending: &mut PendingSelectionUi, event: EditMenuEvent) {
+    let effs = edit_menu::step_edit_menu(&mut inner.edit_menu, event);
     let _ = apply_edit_menu_effects(inner, effs, pending);
 }
 

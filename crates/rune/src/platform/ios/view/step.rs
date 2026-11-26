@@ -15,14 +15,17 @@ use objc2::runtime::AnyObject;
 use crate::file_dialog::DialogOutcome;
 use crate::machine::Attempt;
 use crate::platform::main_queue;
+use crate::TouchPhase;
 
 #[cfg(feature = "accessibility")]
 use crate::platform::ios::accessibility::{self, PendingNotification};
 use crate::platform::ios::display_link::WakeSlot;
+use crate::platform::ios::edit_menu::EditMenuEvent;
 use crate::platform::ios::files::{self, SecurityScopedGuard};
 use crate::platform::ios::machine::{self, Effect, Event};
 use crate::platform::ios::pacing;
 use crate::platform::ios::picker::IosPickRequest;
+use crate::platform::ios::pointer::Pointer;
 use crate::platform::ios::text::input as text_input_host;
 use crate::platform::ios::text::session::SessionEffect;
 
@@ -347,10 +350,18 @@ unsafe fn run_event(
                     let arrived = pacing::touch_instant(now, media_now, time_secs);
                     crate::input::time::record_last(now);
                     let _input = crate::input::time::scope(Some(arrived));
+                    match phase {
+                        TouchPhase::Started => selection::edit_menu_event(inner, selection_ui, EditMenuEvent::TouchBegan),
+                        TouchPhase::Moved => selection::edit_menu_event(inner, selection_ui, EditMenuEvent::TouchMoved),
+                        TouchPhase::Ended | TouchPhase::Cancelled => {}
+                    }
                     inner.app.touch(id, phase, x, y, time_secs);
                 }
                 Effect::Pointer(pointer) => {
                     crate::input::time::record_last(crate::time::now());
+                    if matches!(pointer, Pointer::Scroll { .. }) {
+                        selection::hide_edit_menu(inner, selection_ui);
+                    }
                     inner.app.pointer(pointer);
                 }
                 Effect::StartDisplayLink => {

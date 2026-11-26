@@ -1,0 +1,1 @@
+- **iOS: the edit menu goes away when the content scrolls.** A finger that comes down and drags the content under an open edit menu, or a wheel or trackpad scroll, takes the menu down, as in UIKit's own fields. The runtime hears the menu was dismissed with nothing picked. The finger whose long press opened the menu leaves it up.

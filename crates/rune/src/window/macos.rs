@@ -262,6 +262,7 @@ mod live {
                 launch_display: crate::window::surface::LaunchDisplay::Settled,
                 launch_drawables: LaunchDrawables::Steady,
                 hosts: crate::native_view::macos::Hosts::new(),
+                _dock: crate::taskbar::dock::DockCount::new(u64::from(window.id())),
                 hidden_drawable: HiddenDrawable::Full,
                 mode: SurfaceMode::Cpu(cpu),
                 _spot: crate::platform::macos::traffic_lights::Spot::new(&window),

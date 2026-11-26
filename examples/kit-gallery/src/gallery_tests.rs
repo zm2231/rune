@@ -642,3 +642,14 @@ fn gallery_pads_index_and_single_story_by_safe_area_and_keyboard_inset() {
     assert_eq!(inset_btn_top[0], zero_btn_top[0] + 16.0, "single story shifts right by left safe area");
     assert_eq!(inset_btn_top[1], zero_btn_top[1] + 48.0, "single story shifts down by top safe area");
 }
+
+#[test]
+fn a_combobox_narrows_to_a_screen_narrower_than_its_width() {
+    let mut rt = build_app().headless_runtime((240.0, 480.0), rune::Env::new(true, 2.0));
+    let (_, setup) = stories::SCENES.iter().find(|(id, _)| *id == "rune-combobox--searchable").expect("searchable scene");
+    rt.update(|s, _| setup(s));
+    rt.frame(0.0);
+    let frame = rt.elements().into_iter().find(|e| e.label.as_deref() == Some("Model")).expect("the combobox's field").rect;
+    assert_eq!(frame[0], 24.0);
+    assert_eq!(frame[2], 240.0 - 48.0, "the field fills the story's width inside its padding");
+}

@@ -62,8 +62,8 @@ impl OverlayCore {
         #[cfg(all(target_os = "linux", not(feature = "dbus")))]
         crate::platform::preferences::follow_fallback(&window);
         crate::platform::text_scale::follow(&window);
-        self.dark = window.theme().map_or_else(|| crate::platform::preferences::desktop_dark(&window).unwrap_or(true), |t| t == winit::window::Theme::Dark);
-        app.rt_mut().set_system_dark(self.dark);
+        let system_dark = window.theme().map_or_else(|| crate::platform::preferences::desktop_dark(&window).unwrap_or(true), |t| t == winit::window::Theme::Dark);
+        self.adopt_system_dark(app.rt_mut(), system_dark);
         if self.cursor.is_none() { self.cursor = Some(crate::cursor::os::OsCursor::new()); }
         // The surface first: on macOS it binds winit's view and its layer, which then move
         // into the panel.
@@ -75,6 +75,7 @@ impl OverlayCore {
             self.panel = Some(crate::platform::macos::Panel::adopt(&window, self.at, self.interactive, &self.options, self.macos_color_space, self.wide_color, wake)?);
             let panel = self.panel.as_ref().unwrap();
             if let Some(level) = self.macos_level { panel.set_level(level); }
+            self.sync_native_scheme();
             let native = (Some(panel.window_number()), crate::OverlayCapabilities::placed(
                 panel.capture_exclusion(), keys::keys_support(self.options.keys, true), OverlaySupport::Supported,
             ));

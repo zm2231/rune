@@ -151,6 +151,7 @@ impl OverlayCore {
     /// pending content size not already consumed in the same frame by `take_live_fit_resize`.
     /// A hidden overlay records it for its next show; a shown one queues it.
     pub(in crate::overlay) fn take_window_requests(&mut self, rt: &mut RuntimeCore) {
+        if let Some(scheme) = rt.host.window_color_scheme.take() { self.set_color_scheme(rt, scheme); }
         let Some(raw) = drop_window_requests(rt) else { return };
         let effective = self.effective_sizing_config();
         if effective.mode.is_fixed() { return; }

@@ -107,6 +107,8 @@ pub(in crate::runtime) enum Action {
     AfterPresented(u64, crate::PresentedOutcome),
     /// A `Tx::capture_subtree` callback's id and the captured pixels or error.
     SubtreeCapture(u64, Result<crate::Pixels, String>),
+    /// A `Tx::share` callback and what the user did.
+    Shared(crate::share::DoneFn, crate::share::ShareResult),
     Focus(String, f32, f32),
     /// A text field's menu: the field, the window point it opens at, and the window point where a
     /// press asked for it (none from the keyboard).
@@ -526,6 +528,10 @@ impl RuntimeCore {
                 }
             }
             Action::UrlOpened(f, result) => {
+                f(app.states(), result, one);
+                true
+            }
+            Action::Shared(f, result) => {
                 f(app.states(), result, one);
                 true
             }

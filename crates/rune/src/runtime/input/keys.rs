@@ -710,6 +710,9 @@ impl RuntimeCore {
     pub(crate) fn url_opened(&mut self, f: crate::open_url::OpenedFn, result: Result<(), crate::open_url::OpenUrlError>) {
         self.frame.queue.push(Action::UrlOpened(f, result));
     }
+    pub(crate) fn share_done(&mut self, f: crate::share::DoneFn, result: crate::share::ShareResult) {
+        self.frame.queue.push(Action::Shared(f, result));
+    }
 
     /// The focused field's text around its selection, for the platform's input method.
     pub(crate) fn ime_text(&self) -> Option<crate::edit::ImeText> {

@@ -128,6 +128,7 @@ impl Action {
             | Action::ClipboardFormatRead(..)
             | Action::CopyImageDone(..)
             | Action::UrlOpened(..)
+            | Action::Shared(..)
             | Action::FrameCaptured(..)
             | Action::AfterPresented(..)
             | Action::SubtreeCapture(..) => false,
@@ -313,6 +314,7 @@ pub(super) fn handler_name(action: &Action) -> &'static str {
         Action::CopyImageDone(..) => "a `copy_image_then` callback",
         Action::FileDialog(..) => "a file dialog callback",
         Action::UrlOpened(..) => "an `open_url_then` callback",
+        Action::Shared(..) => "a `share` callback",
         Action::FrameCaptured(..) => "a `capture_frame` callback",
         Action::AfterPresented(..) => "an `after_presented` callback",
         Action::SubtreeCapture(..) => "a `capture_subtree` callback",

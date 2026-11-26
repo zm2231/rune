@@ -138,6 +138,8 @@ pub(crate) struct HostState {
     pub(crate) defer_open_urls: bool,
     /// External links queued for the Wayland window host to launch once `defer_open_urls` is set.
     pending_open_urls: Vec<crate::open_url::Link>,
+    /// The share sheet asked for (`Tx::share`).
+    pub(crate) sharing: crate::share::Sharing,
     /// Pop-up menus asked for (`Tx::popup_menu`) and not yet answered, oldest first.
     pub(in crate::runtime) popups: popup_dispatch::Popups,
     /// Opt-in (`App::in_window_popup_menus`) routing pop-up and field menus to `on_popup_menu` / `on_field_menu` on macOS and Windows too.
@@ -283,6 +285,7 @@ impl HostState {
             open_urls_natively: false,
             defer_open_urls: false,
             pending_open_urls: Vec::new(),
+            sharing: Default::default(),
             popups: Default::default(),
             in_window_popup_menus: false,
             popup_fallback: Default::default(),

@@ -1,0 +1,1 @@
+- **iOS: the system loupe follows a dragged selection handle.** While a finger drags either end of a field's selection, UIKit's loupe (`UITextLoupeSession`, iOS 17) magnifies the text under it and tracks that end's caret, and it goes when the finger lifts. Before iOS 17 nothing changes.

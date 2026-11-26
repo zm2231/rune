@@ -237,3 +237,25 @@ fn long_press_selects_word_and_handle_drag_extends_selection_through_runtime() {
     assert!(Vec::from_iter(effs).as_slice().contains(&FieldTouchEffect::RequestEditMenu));
     rt.resolve_popup(None).expect("cancel text menu");
 }
+#[test]
+fn the_system_loupe_shows_over_the_dragged_ends_caret_and_not_for_the_space_bar_trackpad() {
+    let mut state = FieldTouchState::default();
+    let _ = step_field_touch(&mut state, FieldTouchEvent::Sync { snapshot: Some(range_snapshot(50.0, 150.0, 1)) });
+    assert_eq!(state.overlay_pose().loupe, None);
+
+    let _ = step_field_touch(&mut state, FieldTouchEvent::TouchBegan { id: 7, x: 150.0, y: 62.0 });
+    let _ = step_field_touch(&mut state, FieldTouchEvent::Sync { snapshot: Some(range_snapshot(50.0, 180.0, 1)) });
+    let _ = step_field_touch(&mut state, FieldTouchEvent::TouchMoved { id: 7, x: 181.0, y: 58.0 });
+    let loupe = state.overlay_pose().loupe.expect("a dragged handle shows the loupe");
+    assert_eq!(loupe.at, (181.0, 58.0));
+    assert_eq!(loupe.caret, [179.0, 40.0, 2.0, 20.0], "the end handle's caret, as the frame drew it");
+
+    let _ = step_field_touch(&mut state, FieldTouchEvent::TouchEnded { id: 7, x: 181.0, y: 58.0 });
+    assert_eq!(state.overlay_pose().loupe, None, "the lift ends it");
+
+    let _ = step_field_touch(
+        &mut state,
+        FieldTouchEvent::BeginFloatingCursor { point: (200.0, 500.0), caret_rect: [100.0, 40.0, 2.0, 20.0] },
+    );
+    assert_eq!(state.overlay_pose().loupe, None, "UIKit shows no loupe for the space bar's trackpad");
+}

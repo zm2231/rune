@@ -26,7 +26,15 @@ pub(crate) const HANDLE_STEM_WIDTH_PT: f32 = 2.0;
 pub(crate) struct HandleOverlayPose {
     pub(crate) start: Option<HandleAnchor>,
     pub(crate) end: Option<HandleAnchor>,
-    pub(crate) loupe: Option<(f32, f32)>,
+    pub(crate) loupe: Option<Loupe>,
+}
+
+/// The system loupe while a handle is dragged: the finger's point, and the caret of the end it
+/// drags (`[x, y, w, h]`), both in view points.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub(crate) struct Loupe {
+    pub(crate) at: (f32, f32),
+    pub(crate) caret: [f32; 4],
 }
 
 /// Explicit mode of the iOS text-selection touch state machine.
@@ -206,11 +214,14 @@ impl FieldTouchState {
             }
             _ => (None, None),
         };
-        HandleOverlayPose {
-            start,
-            end,
-            loupe: self.loupe_point(),
-        }
+        let loupe = match (self.phase, self.snapshot, self.loupe_point()) {
+            (FieldTouchPhase::DraggingHandle { handle, .. }, Some(s), Some(at)) => {
+                let a = if handle == Handle::End { s.end.unwrap_or(s.start) } else { s.start };
+                Some(Loupe { at, caret: [a.x - 1.0, a.top, 2.0, (a.bottom - a.top).max(2.0)] })
+            }
+            _ => None,
+        };
+        HandleOverlayPose { start, end, loupe }
     }
 }
 
@@ -408,7 +419,7 @@ mod uikit {
 
     use crate::runtime::selection::touch_ui::HandleAnchor;
 
-    use super::{HANDLE_LOLLIPOP_DIAMETER_PT, HANDLE_STEM_WIDTH_PT, HandleOverlayPose};
+    use super::{HANDLE_LOLLIPOP_DIAMETER_PT, HANDLE_STEM_WIDTH_PT, HandleOverlayPose, Loupe};
 
     struct HandleIndicator {
         stem: Retained<AnyObject>,
@@ -512,6 +523,8 @@ mod uikit {
     pub(in crate::platform::ios) struct SelectionHandlesOverlay {
         start: Option<HandleIndicator>,
         end: Option<HandleIndicator>,
+        /// `UITextLoupeSession` (iOS 17) while a handle is dragged.
+        loupe: Option<Retained<AnyObject>>,
     }
 
     impl SelectionHandlesOverlay {
@@ -524,6 +537,7 @@ mod uikit {
             view: &AnyObject,
             pose: HandleOverlayPose,
         ) {
+            unsafe { self.apply_loupe(view, pose.loupe) };
             if pose.start.is_none() && pose.end.is_none() {
                 if let Some(s) = self.start.as_ref() {
                     unsafe { s.apply(view, None, true) };
@@ -547,11 +561,43 @@ mod uikit {
             }
         }
 
+        /// Begins, moves or ends the system loupe. Before iOS 17 there is none.
+        unsafe fn apply_loupe(&mut self, view: &AnyObject, loupe: Option<Loupe>) {
+            let Some(Loupe { at, caret }) = loupe else {
+                self.end_loupe();
+                return;
+            };
+            let point = CGPoint { x: at.0 as CGFloat, y: at.1 as CGFloat };
+            if self.loupe.is_none() {
+                let Some(class) = AnyClass::get(c"UITextLoupeSession") else { return };
+                // SAFETY: a class method that takes a point, an optional selection widget view
+                // and the view the point is in, and answers a session or nil.
+                self.loupe = unsafe {
+                    msg_send![class, beginLoupeSessionAtPoint: point, fromSelectionWidgetView: None::<&AnyObject>, inView: view]
+                };
+            }
+            let Some(session) = &self.loupe else { return };
+            let caret = CGRect {
+                origin: CGPoint { x: caret[0] as CGFloat, y: caret[1] as CGFloat },
+                size: CGSize { width: caret[2] as CGFloat, height: caret[3] as CGFloat },
+            };
+            // SAFETY: a session's move takes a point, the caret's rect and a `BOOL`.
+            let _: () = unsafe { msg_send![&**session, moveToPoint: point, withCaretRect: caret, trackingCaret: true] };
+        }
+
+        fn end_loupe(&mut self) {
+            if let Some(session) = self.loupe.take() {
+                // SAFETY: `invalidate` takes nothing and hides the loupe.
+                let _: () = unsafe { msg_send![&*session, invalidate] };
+            }
+        }
+
         /// Removes indicator subviews during detach or teardown.
         ///
         /// # Safety
         /// Must be called on UIKit's main thread.
         pub(in crate::platform::ios) unsafe fn teardown(&mut self) {
+            self.end_loupe();
             if let Some(s) = self.start.take() {
                 unsafe { s.remove() };
             }

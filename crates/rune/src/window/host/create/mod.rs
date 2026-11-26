@@ -422,6 +422,7 @@ impl Host {
             aspect_ratio: crate::platform::macos::AspectRatio::new(&window, self.aspect_ratio),
             panel,
             materials: crate::system_material::macos::Materials::new(),
+            hosts: crate::native_view::macos::Hosts::new(),
             help: Default::default(),
             full_screen,
             fn_key,

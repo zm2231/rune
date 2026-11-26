@@ -14,6 +14,7 @@ mod input;
 #[cfg(test)]
 mod labels_tests;
 mod native_menu;
+mod native_view;
 mod open_path;
 mod open_url;
 mod overlay;
@@ -338,6 +339,9 @@ pub use native_menu::MenuError;
 pub use native_menu::MenuItem;
 pub use native_surface::NativeSurface;
 pub use native_surface::SurfaceFit;
+pub use native_view::NativeView;
+pub use native_view::NativeViewDraw;
+pub use native_view::NativeViewId;
 pub use open_path::OpenPathError;
 pub use open_path::PathAction;
 pub use open_path::PathRequest;

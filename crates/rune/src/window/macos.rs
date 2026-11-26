@@ -261,6 +261,7 @@ mod live {
                 prime,
                 launch_display: crate::window::surface::LaunchDisplay::Settled,
                 launch_drawables: LaunchDrawables::Steady,
+                hosts: crate::native_view::macos::Hosts::new(),
                 hidden_drawable: HiddenDrawable::Full,
                 mode: SurfaceMode::Cpu(cpu),
                 _spot: crate::platform::macos::traffic_lights::Spot::new(&window),

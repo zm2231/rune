@@ -55,9 +55,9 @@ impl RuntimeCore {
             has_text: text.is_some_and(|t| !super::text::spoken_text(t).trim().is_empty() || t.redacted),
             image: n.vis.pixels.is_some() || n.vis.surface.is_some(),
         };
-        // A control the keyboard reaches (or that declares custom accessibility actions) is always
-        // in the tree, whatever its role says; an explicit `role("group")` with a role description
-        // also enters the tree as a group.
+        // A control the keyboard reaches (or that declares custom accessibility actions, or hosts a
+        // native view) is always in the tree, whatever its role says; an explicit `role("group")`
+        // with a role description also enters the tree as a group.
         let has_custom_actions = handlers.is_some_and(|h| h.custom_a11y_actions.as_deref().is_some_and(|a| !a.is_empty()));
         roles::map(n.role, &cx).or_else(|| {
             let explicit_group_rd = n.role == "group"
@@ -65,7 +65,8 @@ impl RuntimeCore {
                 && n.a11y.more.as_deref()
                     .and_then(|m| m.role_description.as_deref())
                     .is_some_and(|s| !s.trim().is_empty());
-            (input.is_some() || self.can_focus(i) || explicit_group_rd || has_custom_actions).then_some(Role::Group)
+            (input.is_some() || self.can_focus(i) || explicit_group_rd || has_custom_actions || self.native_view_of(i).is_some())
+                .then_some(Role::Group)
         })
     }
 
@@ -108,6 +109,7 @@ impl RuntimeCore {
         self.has_image_menu(i).hash(&mut h);
         n.a11y.live.hash(&mut h);
         n.a11y.explicit_group.hash(&mut h);
+        self.native_view_of(i).hash(&mut h);
         if let Some(m) = n.a11y.more.as_deref() {
             (&m.description, &m.value, &m.set, &m.shortcut, m.invalid, m.read_only, m.sorted, m.busy,
                 m.row_count, m.column_count, m.row_index, m.column_index).hash(&mut h);
@@ -288,6 +290,7 @@ impl RuntimeCore {
         let modal = handlers.is_some_and(|h| h.modal.is_some());
         let focusable = self.can_focus(i);
         let mut node = AkNode::new(role);
+        if let Some(view) = self.native_view_of(i) { node.set_class_name(crate::native_view::a11y_class(view)); }
         // Disabled is what the app says (or an inert subtree); an element that only contains an
         // open modal isn't. Actions go only where input may.
         let enabled = !self.node_disabled(i) && !n.inert;

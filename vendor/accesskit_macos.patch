@@ -29,6 +29,147 @@ index c378985..21092a4 100644
 -
 -[dev-dependencies.libtest-mimic]
 -version = "0.8.2"
+diff --git a/src/adapter.rs b/src/adapter.rs
+index 86b4b00..ee4ba3f 100644
+--- a/src/adapter.rs
++++ b/src/adapter.rs
+@@ -4,7 +4,7 @@
+ // the LICENSE-MIT file), at your option.
+ 
+ use crate::{
+-    context::{ActionHandlerNoMut, ActionHandlerWrapper, Context},
++    context::{ActionHandlerNoMut, ActionHandlerWrapper, Context, HostedViews},
+     event::{EventGenerator, QueuedEvents, focus_event},
+     filters::filter,
+     node::can_be_focused,
+@@ -75,6 +75,7 @@ impl ActionHandler for PlaceholderActionHandler {
+ #[derive(Debug)]
+ pub struct Adapter {
+     state: State,
++    hosted: HostedViews,
+ }
+ 
+ impl Adapter {
+@@ -100,7 +101,28 @@ impl Adapter {
+             action_handler: Rc::new(ActionHandlerWrapper::new(action_handler)),
+             mtm,
+         };
+-        Self { state }
++        Self { state, hosted: HostedViews::default() }
++    }
++
++    /// Hosts platform views in the tree: each view becomes the last accessibility child of the
++    /// node with its id, reports that node as its parent, and answers hit tests inside the
++    /// node's bounds. Replaces the views set before.
++    ///
++    /// # Safety
++    ///
++    /// Each pointer must be a valid, unreleased pointer to an `NSView`.
++    pub unsafe fn set_hosted_views(&mut self, views: &[(NodeId, *mut c_void)]) {
++        let mut hosted = self.hosted.borrow_mut();
++        hosted.clear();
++        for &(id, view) in views {
++            if let Some(view) = unsafe { Id::retain(view as *mut NSView) } {
++                hosted.insert(id, view);
++            }
++        }
++    }
++
++    pub(crate) fn hosted_views(&self) -> Vec<Id<NSView>> {
++        self.hosted.borrow().values().cloned().collect()
+     }
+ 
+     /// If and only if the tree has been initialized, call the provided function
+@@ -128,6 +150,7 @@ impl Adapter {
+                     tree,
+                     Rc::clone(action_handler),
+                     placeholder_context.mtm,
++                    Rc::clone(&self.hosted),
+                 );
+                 let result = context.tree.borrow().state().focus().map(|node| {
+                     QueuedEvents::new(Rc::clone(&context), vec![focus_event(node.id())])
+@@ -184,7 +207,7 @@ impl Adapter {
+             } => match activation_handler.request_initial_tree() {
+                 Some(initial_state) => {
+                     let tree = Tree::new(initial_state, *is_view_focused);
+-                    let context = Context::new(view.clone(), tree, Rc::clone(action_handler), *mtm);
++                    let context = Context::new(view.clone(), tree, Rc::clone(action_handler), *mtm, Rc::clone(&self.hosted));
+                     let result = Rc::clone(&context);
+                     self.state = State::Active(context);
+                     result
+@@ -202,6 +225,7 @@ impl Adapter {
+                         placeholder_tree,
+                         Rc::new(ActionHandlerWrapper::new(PlaceholderActionHandler {})),
+                         *mtm,
++                        Rc::clone(&self.hosted),
+                     );
+                     let result = Rc::clone(&placeholder_context);
+                     self.state = State::Placeholder {
+@@ -288,8 +312,14 @@ impl Adapter {
+         let tree = context.tree.borrow();
+         let state = tree.state();
+         let root = state.root();
+-        let point = from_ns_point(&view, &root, point);
+-        let node = root.node_at_point(point, &filter).unwrap_or(root);
++        let local = from_ns_point(&view, &root, point);
++        let node = root.node_at_point(local, &filter).unwrap_or(root);
++        if let Some(hosted) = context.hosted_view(node.locate().0) {
++            let hit: *mut NSObject = unsafe { objc2::msg_send![&*hosted, accessibilityHitTest: point] };
++            if !hit.is_null() {
++                return hit;
++            }
++        }
+         Id::autorelease_return(context.get_or_create_platform_node(node.id())) as *mut _
+     }
+ }
+diff --git a/src/context.rs b/src/context.rs
+index fe2f100..3f3a160 100644
+--- a/src/context.rs
++++ b/src/context.rs
+@@ -13,6 +13,8 @@ use objc2_foundation::MainThreadMarker;
+ use std::fmt::Debug;
+ use std::{cell::RefCell, rc::Rc};
+ 
++pub(crate) type HostedViews = Rc<RefCell<HashMap<accesskit::NodeId, Id<NSView>>>>;
++
+ pub(crate) trait ActionHandlerNoMut {
+     fn do_action(&self, request: ActionRequest);
+ }
+@@ -37,6 +39,7 @@ pub(crate) struct Context {
+     pub(crate) action_handler: Rc<dyn ActionHandlerNoMut>,
+     platform_nodes: RefCell<HashMap<FullNodeId, Id<PlatformNode>>>,
+     pub(crate) mtm: MainThreadMarker,
++    pub(crate) hosted: HostedViews,
+ }
+ 
+ impl Debug for Context {
+@@ -57,6 +60,7 @@ impl Context {
+         tree: Tree,
+         action_handler: Rc<dyn ActionHandlerNoMut>,
+         mtm: MainThreadMarker,
++        hosted: HostedViews,
+     ) -> Rc<Self> {
+         Rc::new(Self {
+             view,
+@@ -64,6 +68,7 @@ impl Context {
+             action_handler,
+             platform_nodes: RefCell::new(HashMap::new()),
+             mtm,
++            hosted,
+         })
+     }
+ 
+@@ -83,6 +88,10 @@ impl Context {
+         platform_nodes.remove(&id)
+     }
+ 
++    pub(crate) fn hosted_view(&self, id: accesskit::NodeId) -> Option<Id<NSView>> {
++        self.hosted.borrow().get(&id).cloned()
++    }
++
+     pub(crate) fn do_action(&self, request: ActionRequest) {
+         self.action_handler.do_action(request);
+     }
 diff --git a/src/event.rs b/src/event.rs
 index 445419c..a7b4389 100644
 --- a/src/event.rs
@@ -867,7 +1008,7 @@ index 0000000..ae053e0
 +    }
 +}
 diff --git a/src/node.rs b/src/node.rs
-index 7be2e59..2da3659 100644
+index 7be2e59..cef090f 100644
 --- a/src/node.rs
 +++ b/src/node.rs
 @@ -11,7 +11,8 @@
@@ -1064,6 +1205,21 @@ index 7be2e59..2da3659 100644
  }
  
  declare_class!(
+@@ -447,12 +582,12 @@ declare_class!(
+         }
+ 
+         #[method_id(accessibilityChildren)]
+-        fn children(&self) -> Option<Id<NSArray<PlatformNode>>> {
++        fn children(&self) -> Option<Id<NSArray<NSObject>>> {
+             self.children_internal()
+         }
+ 
+         #[method_id(accessibilityChildrenInNavigationOrder)]
+-        fn children_in_navigation_order(&self) -> Option<Id<NSArray<PlatformNode>>> {
++        fn children_in_navigation_order(&self) -> Option<Id<NSArray<NSObject>>> {
+             // For now, we assume the children are in navigation order.
+             self.children_internal()
+         }
 @@ -755,6 +890,10 @@ declare_class!(
          #[method(accessibilityNumberOfCharacters)]
          fn number_of_characters(&self) -> NSInteger {
@@ -1369,8 +1525,31 @@ index 7be2e59..2da3659 100644
      }
  
      fn resolve<F, T>(&self, f: F) -> Option<T>
+@@ -1355,13 +1637,17 @@ impl PlatformNode {
+         self.resolve_with_context(|node, _, _| f(node))
+     }
+ 
+-    fn children_internal(&self) -> Option<Id<NSArray<PlatformNode>>> {
++    fn children_internal(&self) -> Option<Id<NSArray<NSObject>>> {
+         self.resolve_with_context(|node, _, context| {
+-            let platform_nodes = node
++            let mut children = node
+                 .filtered_children(filter)
+-                .map(|child| context.get_or_create_platform_node(child.id()))
+-                .collect::<Vec<Id<PlatformNode>>>();
+-            NSArray::from_vec(platform_nodes)
++                .map(|child| Id::into_super(Id::into_super(context.get_or_create_platform_node(child.id()))))
++                .collect::<Vec<Id<NSObject>>>();
++            if let Some(hosted) = context.hosted_view(node.locate().0) {
++                unsafe { hosted.setAccessibilityParent(Some(self)) };
++                children.push(Id::into_super(Id::into_super(hosted)));
++            }
++            NSArray::from_vec(children)
+         })
+     }
+ }
 diff --git a/src/subclass.rs b/src/subclass.rs
-index f4ebc19..9f2ffbf 100644
+index f4ebc19..fe62698 100644
 --- a/src/subclass.rs
 +++ b/src/subclass.rs
 @@ -15,12 +15,16 @@ use objc2::{
@@ -1410,7 +1589,7 @@ index f4ebc19..9f2ffbf 100644
  // Unlike `[view class]`, this sees the subclass that key-value observing
  // hides by overriding `class`.
  fn runtime_class(view: &NSView) -> &'static AnyClass {
-@@ -118,31 +132,140 @@ unsafe extern "C" fn superclass(this: &NSView, _cmd: Sel) -> Option<&AnyClass> {
+@@ -118,31 +132,167 @@ unsafe extern "C" fn superclass(this: &NSView, _cmd: Sel) -> Option<&AnyClass> {
      prev_class.superclass()
  }
  
@@ -1483,6 +1662,31 @@ index f4ebc19..9f2ffbf 100644
 +    Some(focused)
 +}
 +
++// Rune (vendor/accesskit_macos.patch): views set with `Adapter::set_hosted_views` are children of
++// their element's node, so the native subviews listed at the root leave them and what they hold out.
++unsafe fn without_hosted(
++    children: *mut NSArray<NSObject>,
++    hosted: &[Id<NSView>],
++) -> *mut NSArray<NSObject> {
++    if hosted.is_empty() || children.is_null() {
++        return children;
++    }
++    let count: usize = unsafe { msg_send![children, count] };
++    let kept = (0..count)
++        .filter_map(|i| {
++            let child: *mut NSObject = unsafe { msg_send![children, objectAtIndex: i] };
++            let is_view: Bool = unsafe { msg_send![child, isKindOfClass: NSView::class()] };
++            let inside = is_view.as_bool()
++                && hosted.iter().any(|view| {
++                    let child: &NSView = unsafe { &*child.cast::<NSView>() };
++                    unsafe { child.isDescendantOf(view) }
++                });
++            if inside { None } else { unsafe { Id::retain(child) } }
++        })
++        .collect::<Vec<Id<NSObject>>>();
++    Id::autorelease_return(NSArray::from_vec(kept))
++}
++
  unsafe extern "C" fn children(this: &NSView, _cmd: Sel) -> *mut NSArray<NSObject> {
 -    let Some(associated) = associated_object(this) else {
 +    let Some(associated) = associated_object_on_main_thread(this) else {
@@ -1494,14 +1698,15 @@ index f4ebc19..9f2ffbf 100644
 -        .adapter
 -        .view_children(&mut *state_mut.activation_handler)
 +    let prev = associated.ivars().prev_class;
-+    let ak_children = {
++    let (ak_children, hosted) = {
 +        let Ok(mut state) = associated.ivars().state.try_borrow_mut() else {
 +            return unsafe { msg_send![super(this, prev), accessibilityChildren] };
 +        };
 +        let state_mut = &mut *state;
-+        state_mut
++        let children = state_mut
 +            .adapter
-+            .view_children(&mut *state_mut.activation_handler)
++            .view_children(&mut *state_mut.activation_handler);
++        (children, state_mut.adapter.hosted_views())
 +    };
 +    // Rune (vendor/accesskit_macos.patch): append AppKit's unignored native subview children
 +    // (for example an embedded `WKWebView`) after AccessKit's own nodes so VoiceOver and AX
@@ -1509,6 +1714,7 @@ index f4ebc19..9f2ffbf 100644
 +    // messaging `super` so re-entrant accessibility calls cannot conflict with it.
 +    let native_children: *mut NSArray<NSObject> =
 +        unsafe { msg_send![super(this, prev), accessibilityChildren] };
++    let native_children = unsafe { without_hosted(native_children, &hosted) };
 +    if native_children.is_null() {
 +        return ak_children;
 +    }
@@ -1561,6 +1767,23 @@ index f4ebc19..9f2ffbf 100644
      let state_mut = &mut *state;
      state_mut
          .adapter
+@@ -314,6 +464,16 @@ impl SubclassingAdapter {
+         let mut state = self.associated.ivars().state.borrow_mut();
+         state.adapter.update_view_focus_state(is_focused)
+     }
++
++    /// See [`Adapter::set_hosted_views`].
++    ///
++    /// # Safety
++    ///
++    /// Each pointer must be a valid, unreleased pointer to an `NSView`.
++    pub unsafe fn set_hosted_views(&mut self, views: &[(accesskit::NodeId, *mut std::ffi::c_void)]) {
++        let mut state = self.associated.ivars().state.borrow_mut();
++        unsafe { state.adapter.set_hosted_views(views) }
++    }
+ }
+ 
+ impl Drop for SubclassingAdapter {
 diff --git a/src/util.rs b/src/util.rs
 index f5146a7..8197676 100644
 --- a/src/util.rs

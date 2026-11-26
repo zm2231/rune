@@ -201,19 +201,45 @@ unsafe fn focused_native_subview(view: &NSView) -> Option<*mut NSObject> {
     Some(focused)
 }
 
+// Rune (vendor/accesskit_macos.patch): views set with `Adapter::set_hosted_views` are children of
+// their element's node, so the native subviews listed at the root leave them and what they hold out.
+unsafe fn without_hosted(
+    children: *mut NSArray<NSObject>,
+    hosted: &[Id<NSView>],
+) -> *mut NSArray<NSObject> {
+    if hosted.is_empty() || children.is_null() {
+        return children;
+    }
+    let count: usize = unsafe { msg_send![children, count] };
+    let kept = (0..count)
+        .filter_map(|i| {
+            let child: *mut NSObject = unsafe { msg_send![children, objectAtIndex: i] };
+            let is_view: Bool = unsafe { msg_send![child, isKindOfClass: NSView::class()] };
+            let inside = is_view.as_bool()
+                && hosted.iter().any(|view| {
+                    let child: &NSView = unsafe { &*child.cast::<NSView>() };
+                    unsafe { child.isDescendantOf(view) }
+                });
+            if inside { None } else { unsafe { Id::retain(child) } }
+        })
+        .collect::<Vec<Id<NSObject>>>();
+    Id::autorelease_return(NSArray::from_vec(kept))
+}
+
 unsafe extern "C" fn children(this: &NSView, _cmd: Sel) -> *mut NSArray<NSObject> {
     let Some(associated) = associated_object_on_main_thread(this) else {
         return unsafe { msg_send![super(this, prev_class(this)), accessibilityChildren] };
     };
     let prev = associated.ivars().prev_class;
-    let ak_children = {
+    let (ak_children, hosted) = {
         let Ok(mut state) = associated.ivars().state.try_borrow_mut() else {
             return unsafe { msg_send![super(this, prev), accessibilityChildren] };
         };
         let state_mut = &mut *state;
-        state_mut
+        let children = state_mut
             .adapter
-            .view_children(&mut *state_mut.activation_handler)
+            .view_children(&mut *state_mut.activation_handler);
+        (children, state_mut.adapter.hosted_views())
     };
     // Rune (vendor/accesskit_macos.patch): append AppKit's unignored native subview children
     // (for example an embedded `WKWebView`) after AccessKit's own nodes so VoiceOver and AX
@@ -221,6 +247,7 @@ unsafe extern "C" fn children(this: &NSView, _cmd: Sel) -> *mut NSArray<NSObject
     // messaging `super` so re-entrant accessibility calls cannot conflict with it.
     let native_children: *mut NSArray<NSObject> =
         unsafe { msg_send![super(this, prev), accessibilityChildren] };
+    let native_children = unsafe { without_hosted(native_children, &hosted) };
     if native_children.is_null() {
         return ak_children;
     }
@@ -436,6 +463,16 @@ impl SubclassingAdapter {
     pub fn update_view_focus_state(&mut self, is_focused: bool) -> Option<QueuedEvents> {
         let mut state = self.associated.ivars().state.borrow_mut();
         state.adapter.update_view_focus_state(is_focused)
+    }
+
+    /// See [`Adapter::set_hosted_views`].
+    ///
+    /// # Safety
+    ///
+    /// Each pointer must be a valid, unreleased pointer to an `NSView`.
+    pub unsafe fn set_hosted_views(&mut self, views: &[(accesskit::NodeId, *mut std::ffi::c_void)]) {
+        let mut state = self.associated.ivars().state.borrow_mut();
+        unsafe { state.adapter.set_hosted_views(views) }
     }
 }
 

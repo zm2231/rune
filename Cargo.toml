@@ -202,7 +202,9 @@ accesskit_unix = { path = "vendor/accesskit_unix" }
 # views such as `WKWebView` remain reachable by VoiceOver; and a field past Rune's 64 KiB text-run
 # limit keeps its line, string and selection ranges, answered from its value when a reader asks;
 # and a table cell's rows and columns reach AppKit (`AXRowIndexRange`, `AXColumnIndexRange`) for
-# a merged cell. Re-made by
+# a merged cell; and `Adapter::set_hosted_views` puts platform views (`El::native_view`) in the
+# tree as the last child of their element's node, out of the root's native subviews, answering hit
+# tests inside it. Re-made by
 # `scripts/vendor-accesskit-macos.sh <version>` when AccessKit is bumped; apps that build Rune patch it too.
 accesskit_macos = { path = "vendor/accesskit_macos" }
 

@@ -3,6 +3,8 @@
 //! is re-measured in the same commit when an edit moves it.
 use super::*;
 
+const FIELD_MARGIN: f32 = 8.0;
+
 /// Snapshot of a focused field's text and caret before an `El::on_input_key` handler runs.
 pub(in crate::runtime) struct CaretFollowCheck {
     path: String,
@@ -56,6 +58,7 @@ pub(crate) struct TextInputState {
     pub(in crate::runtime) caret_watch: bool,
     /// An edit ran this frame: keep the caret in its scroll viewport after the commit.
     pub(in crate::runtime) caret_follow: bool,
+    pub(in crate::runtime) follow_field: bool,
     /// Snapshot of the focused field before an `El::on_input_key` handler consumed a key; resolved
     /// against the committed tree so edits and caret moves follow the caret without calling
     /// `access` after a handler that may have removed the field.
@@ -132,6 +135,7 @@ impl TextInputState {
             caret: None,
             caret_watch: false,
             caret_follow: false,
+            follow_field: false,
             caret_follow_check: None,
             app_ime_comp: Default::default(),
             app_ime_owner: None,
@@ -360,7 +364,8 @@ impl RuntimeCore {
     /// After an edit (or focus gain with `El::reveal_caret_on_focus(true)`), scrolls the focused
     /// field's enclosing scroll viewports on each axis just far enough to show the caret line, as
     /// a browser does for a textarea, leaving each viewport's `El::scroll_margin` like CSS
-    /// `scroll-padding`.
+    /// `scroll-padding`. When an on-screen keyboard rises it shows the whole field with
+    /// `FIELD_MARGIN` to spare, unless the field is taller than what the keyboard leaves.
     pub(in crate::runtime) fn follow_caret(&mut self, app: &mut dyn AppDriver) {
         if self.focused_index().is_none()
             && let Some(path) = self.kbd.focus.owned().filter(|p| self.commit.virtual_inputs.contains_key(p))
@@ -380,7 +385,9 @@ impl RuntimeCore {
             let (fi, byte, affinity) = rt.selectable_focus_mounted()?;
             rt.caret_browse_node_rect(&rt.tree.nodes, fi, byte, affinity).map(|r| (fi, r))
         };
+        let whole = std::mem::take(&mut self.edit.follow_field);
         let Some((i, _)) = follow_target(self) else { return };
+        let whole = whole && self.focused_index() == Some(i) && self.tree.nodes[i].input.is_some();
         let mut scrolled = false;
         for horizontal in [false, true] {
             let mut cur = Some(i);
@@ -389,7 +396,7 @@ impl RuntimeCore {
                 if !(self.tree.nodes[v].scroll.is_some() && self.tree.nodes[v].scroll_axes.has(horizontal)) {
                     continue;
                 }
-                let Some((_, r)) = follow_target(self) else { return };
+                let Some((_, mut r)) = follow_target(self) else { return };
                 let a = usize::from(!horizontal);
                 let mut start = scroll_offsets(&self.scroll.scrolls, &self.tree.nodes, v).fold(self.tree.nodes[v].target[a], |p, o| p - o[a]);
                 let mut end = start + (self.tree.nodes[v].target[a + 2] - self.tree.nodes[v].target[a]);
@@ -407,6 +414,14 @@ impl RuntimeCore {
                     }
                 }
                 let view = f64::from(end - start);
+                if whole && !horizontal {
+                    let t = sticky::anchored_target(&self.tree.nodes, &self.scroll.scrolls, &self.commit.virtuals, i, self.viewport);
+                    let (top, height) = (t[1] + self.stack_row_dy(&self.tree.nodes, i) - FIELD_MARGIN, t[3] - t[1] + 2.0 * FIELD_MARGIN);
+                    if f64::from(height) <= view {
+                        r[1] = top;
+                        r[3] = height;
+                    }
+                }
                 let (at, len) = (f64::from(r[a] - start), f64::from(r[a + 2]));
                 let margin = f64::from(self.tree.nodes[v].scroll_edges.margin);
                 let delta = scroll_edge::reveal(0.0, at, len, view, margin);
@@ -449,6 +464,7 @@ impl RuntimeCore {
     #[cfg(any(target_arch = "wasm32", test))]
     pub(crate) fn request_caret_follow(&mut self) {
         self.edit.caret_follow = true;
+        self.edit.follow_field = true;
     }
 
     /// Promotes a pending `El::on_input_key` snapshot into `caret_follow` when the committed tree's

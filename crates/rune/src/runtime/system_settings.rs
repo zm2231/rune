@@ -652,6 +652,7 @@ impl RuntimeCore {
             self.commit.dirty = true;
             if self.host.keyboard_inset() > 0.0 {
                 self.edit.caret_follow = true;
+                self.edit.follow_field = true;
             }
         }
     }

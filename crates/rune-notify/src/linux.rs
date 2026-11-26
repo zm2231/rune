@@ -11,6 +11,7 @@ use super::linux_format::{
     Caps, FdoSound, PortalShown, actions_for, body_for, click_for, fdo_sound, in_flatpak,
     permission_for_available, portal_action_unwire, portal_payload,
 };
+use super::attachment::file_uri;
 use super::{Notification, Permission, deliver};
 use async_channel::{Receiver, Sender, unbounded};
 use futures_lite::{FutureExt, StreamExt};
@@ -47,7 +48,7 @@ struct Post {
 }
 
 enum Command {
-    Post(Post),
+    Post(Box<Post>),
     Remove(Vec<String>),
 }
 
@@ -114,7 +115,7 @@ pub(crate) fn post(n: &Notification) -> bool {
         Some((id, name)) => (name, Some(id)),
         None => (program_name(), None),
     };
-    commands.try_send(Command::Post(Post { n: n.clone(), app_name, desktop_entry })).is_ok()
+    commands.try_send(Command::Post(Box::new(Post { n: n.clone(), app_name, desktop_entry }))).is_ok()
 }
 
 pub(crate) fn remove(ids: &[&str]) {
@@ -345,6 +346,9 @@ pub(crate) fn fdo_hints<'a>(n: &Notification, desktop_entry: Option<&'a str>) ->
     }
     if let Some(entry) = desktop_entry {
         hints.insert("desktop-entry", Value::from(entry));
+    }
+    if let Some(image) = n.image() {
+        hints.insert("image-path", Value::from(file_uri(image.path())));
     }
     hints
 }

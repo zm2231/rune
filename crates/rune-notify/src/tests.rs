@@ -393,3 +393,37 @@ fn macos_request_permission_requests_alert_and_badge_and_maps_result() {
         assert_eq!(SEEN_OPTIONS.load(Ordering::SeqCst), mac::auth_options(false));
     }
 }
+
+#[cfg(target_os = "macos")]
+#[test]
+fn content_carries_the_thread_the_sound_and_a_copy_of_the_image() {
+    use objc2::msg_send;
+    use objc2::runtime::AnyObject;
+    const PNG: &[u8] = b"\x89\x50\x4e\x47\x0d\x0a\x1a\x0a\x00\x00\x00\x0d\x49\x48\x44\x52\x00\x00\x00\x01\x00\x00\x00\x01\x08\x02\x00\x00\x00\x90\x77\x53\xde\x00\x00\x00\x0c\x49\x44\x41\x54\x78\xda\x63\xf8\xdf\xc0\x00\x00\x04\x01\x01\x80\xfb\xd7\xcb\xf1\x00\x00\x00\x00\x49\x45\x4e\x44\xae\x42\x60\x82";
+
+    let dir = std::env::temp_dir().join(format!("rune-notify-apple-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    let png = dir.join("shot.png");
+    std::fs::write(&png, PNG).unwrap();
+    let gone = dir.join("gone.png");
+    std::fs::write(&gone, PNG).unwrap();
+    let image = Attachment::file(&png).unwrap();
+    let vanished = Attachment::file(&gone).unwrap();
+    std::fs::remove_file(&gone).unwrap();
+    let n = Notification::new("n-1", "Done").thread("ses_1", "Fix the build").sound(true).attachment(vanished).attachment(image);
+    // SAFETY: inside an autorelease pool; each getter matches `UNNotificationContent`.
+    let (thread, sound, attached) = objc2::rc::autoreleasepool(|_| unsafe {
+        let content = mac::content(&n);
+        let thread = mac::string(msg_send![&*content, threadIdentifier]);
+        let sound: *mut AnyObject = msg_send![&*content, sound];
+        let attachments: *mut AnyObject = msg_send![&*content, attachments];
+        let count: usize = msg_send![attachments, count];
+        (thread, !sound.is_null(), count)
+    });
+    let original = std::fs::read(&png).unwrap();
+    std::fs::remove_dir_all(&dir).unwrap();
+    assert_eq!(thread.as_deref(), Some("ses_1"));
+    assert!(sound, "sound(true) sets the default sound");
+    assert_eq!(attached, 1, "the image attaches and the vanished file is left out");
+    assert_eq!(original, PNG, "the app's own file stays where it was");
+}

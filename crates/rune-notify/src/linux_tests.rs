@@ -157,3 +157,23 @@ fn linux_dbus_hints_and_portal_vardict_encode_expected_keys() {
     assert_eq!(portal_activation_token(&params).as_deref(), Some("xdg-tok-1"));
     assert_eq!(portal_activation_token(&[]), None);
 }
+
+#[cfg(target_os = "linux")]
+#[test]
+fn the_first_image_attachment_is_the_image_path() {
+    use crate::attachment::file_uri;
+    use crate::linux::fdo_hints;
+    let dir = std::env::temp_dir().join(format!("rune-notify-linux-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    let wav = dir.join("ping.wav");
+    let png = dir.join("a shot.png");
+    std::fs::write(&wav, b"RIFF\0\0\0\0WAVE").unwrap();
+    std::fs::write(&png, b"\x89PNG\r\n\x1a\n").unwrap();
+    let n = Notification::new("m-1", "New mail")
+        .attachment(crate::Attachment::file(&wav).unwrap())
+        .attachment(crate::Attachment::file(&png).unwrap());
+    let hints = fdo_hints(&n, None);
+    std::fs::remove_dir_all(&dir).unwrap();
+    assert_eq!(<&str>::try_from(hints.get("image-path").unwrap()), Ok(file_uri(&png).as_str()));
+    assert!(!fdo_hints(&Notification::new("m-1", "New mail"), None).contains_key("image-path"));
+}

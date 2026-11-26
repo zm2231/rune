@@ -1,7 +1,7 @@
 //! System notifications for Rune apps: post one with an id, title, body and string user info,
-//! take it back out of the system's list, and hear about clicks.
+//! in a thread with its kin and with an image, sound or video attached; take it back out of the system's list, and hear about clicks.
 //!
-//! - **macOS:** `UNUserNotificationCenter`. Only a bundled app can post (`available`);
+//! - **macOS and iOS:** `UNUserNotificationCenter`. Only a bundled app can post (`available`);
 //!   `permission` reads the current authorization and `request_permission` asks without posting
 //!   (otherwise the first post asks, and posts are dropped until allowed).
 //! - **Windows:** toast notifications (`Windows.UI.Notifications`) under the app's
@@ -28,14 +28,20 @@
 use std::path::PathBuf;
 use std::sync::{Arc, Mutex, OnceLock};
 
+mod attachment;
 #[cfg(target_os = "linux")]
 mod linux;
 #[cfg(any(target_os = "linux", test))]
 mod linux_format;
-#[cfg(target_os = "macos")]
+#[cfg(any(target_os = "macos", target_os = "ios"))]
 mod mac;
 #[cfg(target_os = "windows")]
 mod windows;
+
+pub use attachment::Attachment;
+pub use attachment::AttachmentError;
+pub use attachment::AttachmentKind;
+pub use attachment::attachment_limit;
 
 /// One notification to post, built with `Notification::new(id, title)`.
 #[derive(Clone, Debug, Default, PartialEq)]
@@ -44,22 +50,33 @@ pub struct Notification {
     title: String,
     body: String,
     info: Vec<(String, String)>,
-    #[cfg_attr(not(any(target_os = "linux", target_os = "macos", target_os = "windows")), allow(dead_code))]
+    #[cfg_attr(not(any(target_os = "linux", target_os = "macos", target_os = "ios", target_os = "windows")), allow(dead_code))]
     actions: Vec<Action>,
-    #[cfg_attr(not(any(target_os = "linux", target_os = "macos", target_os = "windows")), allow(dead_code))]
+    #[cfg_attr(not(any(target_os = "linux", target_os = "macos", target_os = "ios", target_os = "windows")), allow(dead_code))]
     sound: bool,
+    #[cfg_attr(not(any(target_os = "linux", target_os = "macos", target_os = "ios", target_os = "windows")), allow(dead_code))]
+    thread: Option<Thread>,
+    #[cfg_attr(not(any(target_os = "linux", target_os = "macos", target_os = "ios", target_os = "windows")), allow(dead_code))]
+    attachments: Vec<Attachment>,
+}
+
+#[derive(Clone, Debug, PartialEq)]
+#[cfg_attr(not(any(target_os = "linux", target_os = "macos", target_os = "ios", target_os = "windows")), allow(dead_code))]
+struct Thread {
+    id: String,
+    title: String,
 }
 
 /// A button on a notification, or a text box with its send button.
 #[derive(Clone, Debug, PartialEq)]
-#[cfg_attr(not(any(target_os = "linux", target_os = "macos", target_os = "windows")), allow(dead_code))]
+#[cfg_attr(not(any(target_os = "linux", target_os = "macos", target_os = "ios", target_os = "windows")), allow(dead_code))]
 enum Action {
     Button { id: String, label: String },
     Reply { id: String, placeholder: String, label: String },
 }
 
 /// The user-info key a click on a button carries its id under (`Click::action`).
-#[cfg_attr(not(any(target_os = "linux", target_os = "macos", target_os = "windows")), allow(dead_code))]
+#[cfg_attr(not(any(target_os = "linux", target_os = "macos", target_os = "ios", target_os = "windows")), allow(dead_code))]
 const ACTION: &str = "rune.action";
 /// The prefix of the user-info keys a click carries a text box's words under (`Click::input`).
 const INPUT: &str = "rune.input.";
@@ -107,11 +124,39 @@ impl Notification {
     ///   Flatpak (`org.freedesktop.portal.Notification`), portal v2+ sends `sound: "silent"` or
     ///   `sound: "default"`; portal v1 ignores it.
     /// - **Windows:** `false` emits `<audio silent="true"/>`; `true` uses the system toast sound.
-    /// - **macOS:** `false` stays silent; `true` requests sound authorization and plays the
-    ///   default notification sound.
+    /// - **macOS and iOS:** `false` stays silent; `true` requests sound authorization and plays
+    ///   the default notification sound.
     pub fn sound(mut self, enabled: bool) -> Self {
         self.sound = enabled;
         self
+    }
+
+    /// Groups this notification with the others posted under the same thread `id`, such as one
+    /// conversation's. macOS and iOS stack them under one entry in Notification Center
+    /// (`threadIdentifier`); Windows puts them under a header titled `title` in the notification
+    /// center (a click on the header comes back as a click on this notification). Linux has no
+    /// grouping in the notification spec, so servers show them as they show the app's others.
+    pub fn thread(mut self, id: impl Into<String>, title: impl Into<String>) -> Self {
+        self.thread = Some(Thread { id: id.into(), title: title.into() });
+        self
+    }
+
+    /// A file shown with the notification. macOS and iOS show every one (the first image as
+    /// the banner's thumbnail, larger when it is expanded), from a copy in the temp folder the
+    /// system moves into its own store, so the app's file stays where it is; an attachment that
+    /// can't be copied or that the system refuses is left out and the rest posts. Windows shows
+    /// the first image in the toast, and Linux hands the first image to
+    /// `org.freedesktop.Notifications` as its `image-path` (the Flatpak portal gets none): both
+    /// read the file itself when the notification shows, so keep it until then. Sounds and
+    /// videos show on macOS and iOS only.
+    pub fn attachment(mut self, attachment: Attachment) -> Self {
+        self.attachments.push(attachment);
+        self
+    }
+
+    #[cfg_attr(not(any(target_os = "linux", target_os = "windows")), allow(dead_code))]
+    fn image(&self) -> Option<&Attachment> {
+        self.attachments.iter().find(|a| a.kind() == AttachmentKind::Image)
     }
 }
 
@@ -238,7 +283,7 @@ fn handler() -> &'static Mutex<Option<Handler>> {
 /// Runs `f`, which a platform callback calls, catching a panic so it never unwinds through the
 /// foreign frame that delivered the click; `on_panic` stands in for its answer. `what` names the
 /// callback in the one line written to stderr.
-#[cfg_attr(not(any(target_os = "linux", target_os = "macos", target_os = "windows")), allow(dead_code))]
+#[cfg_attr(not(any(target_os = "linux", target_os = "macos", target_os = "ios", target_os = "windows")), allow(dead_code))]
 fn caught<T>(what: &str, on_panic: T, f: impl FnOnce() -> T) -> T {
     match std::panic::catch_unwind(std::panic::AssertUnwindSafe(f)) {
         Ok(value) => value,
@@ -249,7 +294,7 @@ fn caught<T>(what: &str, on_panic: T, f: impl FnOnce() -> T) -> T {
     }
 }
 
-#[cfg_attr(not(any(target_os = "linux", target_os = "macos", target_os = "windows")), allow(dead_code))]
+#[cfg_attr(not(any(target_os = "linux", target_os = "macos", target_os = "ios", target_os = "windows")), allow(dead_code))]
 fn deliver(click: Click) {
     // Cloned out and the guard dropped before the handler runs: a handler that calls `on_click`
     // (or anything else that takes this lock) would otherwise wait on the lock this thread holds.
@@ -290,7 +335,7 @@ impl Permission {
 }
 
 /// Maps Apple's `UNAuthorizationStatus` (`NSInteger`) to [`Permission`].
-#[cfg(any(target_os = "macos", test))]
+#[cfg(any(target_os = "macos", target_os = "ios", test))]
 pub(crate) fn permission_from_un_authorization_status(status: isize) -> Permission {
     match status {
         0 => Permission::NotDetermined,
@@ -301,7 +346,7 @@ pub(crate) fn permission_from_un_authorization_status(status: isize) -> Permissi
     }
 }
 
-/// Whether this process can post: on macOS it runs from a `.app` bundle with a bundle
+/// Whether this process can post: on macOS and iOS it runs from a `.app` bundle with a bundle
 /// identifier; on Windows `register` gave it an identity; on Linux a notification server answers
 /// on the session bus.
 pub fn available() -> bool {
@@ -309,7 +354,7 @@ pub fn available() -> bool {
     {
         linux::available()
     }
-    #[cfg(target_os = "macos")]
+    #[cfg(any(target_os = "macos", target_os = "ios"))]
     {
         mac::bundled()
     }
@@ -317,7 +362,7 @@ pub fn available() -> bool {
     {
         windows::registered()
     }
-    #[cfg(not(any(target_os = "linux", target_os = "macos", target_os = "windows")))]
+    #[cfg(not(any(target_os = "linux", target_os = "macos", target_os = "ios", target_os = "windows")))]
     {
         false
     }
@@ -345,7 +390,7 @@ pub fn permission(cb: impl FnOnce(Permission) + Send + 'static) {
     {
         linux::permission(cb);
     }
-    #[cfg(target_os = "macos")]
+    #[cfg(any(target_os = "macos", target_os = "ios"))]
     {
         if available() {
             mac::permission(cb);
@@ -357,7 +402,7 @@ pub fn permission(cb: impl FnOnce(Permission) + Send + 'static) {
     {
         cb(windows::permission());
     }
-    #[cfg(not(any(target_os = "linux", target_os = "macos", target_os = "windows")))]
+    #[cfg(not(any(target_os = "linux", target_os = "macos", target_os = "ios", target_os = "windows")))]
     {
         cb(Permission::Unavailable);
     }
@@ -377,7 +422,7 @@ pub fn permission(cb: impl FnOnce(Permission) + Send + 'static) {
 ///   [`permission`] without posting anything.
 /// - **Elsewhere:** reports `Unavailable`.
 pub fn request_permission(cb: impl FnOnce(Permission) + Send + 'static) {
-    #[cfg(target_os = "macos")]
+    #[cfg(any(target_os = "macos", target_os = "ios"))]
     {
         if available() {
             mac::request_permission(cb);
@@ -385,15 +430,15 @@ pub fn request_permission(cb: impl FnOnce(Permission) + Send + 'static) {
             cb(Permission::Unavailable);
         }
     }
-    #[cfg(not(target_os = "macos"))]
+    #[cfg(not(any(target_os = "macos", target_os = "ios")))]
     {
         permission(cb);
     }
 }
 
-/// Posts `n` now (on macOS, asking for permission first if the person hasn't been asked).
+/// Posts `n` now (on macOS and iOS, asking for permission first if the person hasn't been asked).
 /// Returns false when the app can't post at all (not `available`), or Windows refused the toast.
-#[cfg_attr(not(any(target_os = "linux", target_os = "macos", target_os = "windows")), allow(unused_variables))]
+#[cfg_attr(not(any(target_os = "linux", target_os = "macos", target_os = "ios", target_os = "windows")), allow(unused_variables))]
 pub fn post(n: &Notification) -> bool {
     if !available() {
         return false;
@@ -402,7 +447,7 @@ pub fn post(n: &Notification) -> bool {
     {
         linux::post(n)
     }
-    #[cfg(target_os = "macos")]
+    #[cfg(any(target_os = "macos", target_os = "ios"))]
     {
         mac::post(n.clone());
         true
@@ -411,7 +456,7 @@ pub fn post(n: &Notification) -> bool {
     {
         windows::post(n)
     }
-    #[cfg(not(any(target_os = "linux", target_os = "macos", target_os = "windows")))]
+    #[cfg(not(any(target_os = "linux", target_os = "macos", target_os = "ios", target_os = "windows")))]
     {
         false
     }
@@ -425,7 +470,7 @@ pub fn remove(ids: &[&str]) {
     }
     #[cfg(target_os = "linux")]
     linux::remove(ids);
-    #[cfg(target_os = "macos")]
+    #[cfg(any(target_os = "macos", target_os = "ios"))]
     mac::remove(ids);
     #[cfg(target_os = "windows")]
     windows::remove(ids);
@@ -448,13 +493,14 @@ pub fn click_from_url(url: &str) -> Option<Click> {
 
 /// Calls `f` for every click on one of the app's notifications, from any thread (wake the app's
 /// loop from it). macOS brings the app forward on a click; call `bring_to_front` for the window.
-/// Install it at launch: on macOS a click that launched the app arrives too. On Windows a click
+/// Install it at launch: on macOS and iOS a click that launched the app arrives too, and a
+/// notification posted while the app is in front shows as a banner. On Windows a click
 /// arrives while the process that posted the toast runs, unless the identity has an activation
 /// scheme: then every click comes as a link (`click_from_url`). On Linux a click arrives while
 /// the process that posted runs.
 pub fn on_click(f: impl Fn(Click) + Send + Sync + 'static) {
     *handler().lock().unwrap_or_else(|e| e.into_inner()) = Some(Arc::new(f));
-    #[cfg(target_os = "macos")]
+    #[cfg(any(target_os = "macos", target_os = "ios"))]
     if available() {
         mac::install_delegate();
     }
@@ -496,9 +542,10 @@ pub fn wait_activation(clsid: &str, timeout: std::time::Duration) -> Option<Clic
 }
 
 /// Whether the app is in front with one of its windows focused, the moment it matters to a
-/// notification: one that would show while the person is looking at the app is noise.
+/// notification: one that would show while the person is looking at the app is noise. On iOS,
+/// whether the app is active; call it on the main thread.
 pub fn app_focused() -> bool {
-    #[cfg(target_os = "macos")]
+    #[cfg(any(target_os = "macos", target_os = "ios"))]
     {
         mac::app_focused()
     }
@@ -506,14 +553,15 @@ pub fn app_focused() -> bool {
     {
         windows::app_focused()
     }
-    #[cfg(not(any(target_os = "macos", target_os = "windows")))]
+    #[cfg(not(any(target_os = "macos", target_os = "ios", target_os = "windows")))]
     {
         false
     }
 }
 
 /// Brings the app's main window forward and focuses it, restoring it if minimized (on macOS,
-/// out of the Dock). Call it on the main thread (from `poll`), say after a click.
+/// out of the Dock). Call it on the main thread (from `poll`), say after a click. iOS opens the
+/// app for a click itself, so there it does nothing.
 pub fn bring_to_front() {
     #[cfg(target_os = "macos")]
     mac::bring_to_front();

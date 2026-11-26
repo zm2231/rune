@@ -87,6 +87,31 @@ fn doc_delete_backward_removes_emoji_cluster_whole() {
 }
 
 #[test]
+fn doc_range_the_keyboard_cuts_into_an_emoji_takes_the_whole_emoji() {
+    for emoji in ["👍🏽", "👨‍👩‍👧", "🇯🇵", "❤️", "1️⃣"] {
+        let all = format!("a{emoji}");
+        let units = all.encode_utf16().count();
+        let mut doc = plain_doc(&all, all.len()..all.len(), false);
+        doc.replace_range(units - 1, units, "");
+        assert_eq!(doc.text_in_range(0, doc.utf16_len()), "a", "{emoji}");
+        assert_eq!(doc.selected_range_utf16(), (1, 1), "{emoji}");
+
+        let mut doc = plain_doc(&all, all.len()..all.len(), false);
+        let edits = doc.set_selected_range(units - 1, units);
+        assert_eq!(edits, vec![KeyboardEdit::Ime(Ime::Select(1..all.len()))], "{emoji}");
+        assert_eq!(doc.selected_range_utf16(), (1, units), "{emoji}");
+    }
+}
+
+#[test]
+fn doc_range_inside_a_combining_sequence_stays_a_code_point() {
+    let all = "ae\u{301}";
+    let mut doc = plain_doc(all, all.len()..all.len(), false);
+    doc.replace_range(2, 3, "");
+    assert_eq!(doc.text_in_range(0, doc.utf16_len()), "ae");
+}
+
+#[test]
 fn doc_marked_text_composition_and_unmark() {
     let mut doc = plain_doc("Rune ", 5..5, false);
     let e1 = doc.set_marked_text("にほん", (3, 0));

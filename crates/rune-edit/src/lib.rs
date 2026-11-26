@@ -100,6 +100,8 @@ pub use model::ParagraphInfo;
 pub use model::RichStyle;
 pub use multi_caret::Caret;
 #[doc(hidden)]
+pub use replace::is_emoji_cluster;
+#[doc(hidden)]
 pub use replace::next_char;
 #[doc(hidden)]
 pub use replace::prev_backspace;

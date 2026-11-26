@@ -57,6 +57,28 @@ fn prev_backspace_byte(s: &str, byte: usize) -> usize {
     crate::edit::prev_backspace(s, clamp_char_boundary(s, byte))
 }
 
+/// The keyboard deletes and selects by UTF-16 ranges, and one unit before the caret after 👍🏽
+/// holds only the skin tone; a combining accent is still taken on its own.
+fn whole_emoji(text: &str, mut bytes: Range<usize>) -> Range<usize> {
+    use unicode_segmentation::UnicodeSegmentation;
+    for (start, cluster) in text.grapheme_indices(true) {
+        let end = start + cluster.len();
+        if start >= bytes.end {
+            break;
+        }
+        if !crate::edit::is_emoji_cluster(cluster) {
+            continue;
+        }
+        if start < bytes.start && bytes.start < end {
+            bytes.start = start;
+        }
+        if start < bytes.end && bytes.end < end {
+            bytes.end = end;
+        }
+    }
+    bytes
+}
+
 impl TextDoc {
     /// Creates a new [`TextDoc`] initialized from the current runtime state for `kind`.
     pub(crate) fn new(
@@ -486,7 +508,7 @@ impl TextDoc {
             }
             DocKind::PlainField => {
                 let a = utf16_to_byte_floor(&self.text, s);
-                let b = utf16_to_byte_ceil(&self.text, e).max(a);
+                let Range { start: a, end: b } = whole_emoji(&self.text, a..utf16_to_byte_ceil(&self.text, e).max(a));
 
                 if let Some(mr) = self.marked.clone() {
                     if mr == (a..b) {
@@ -586,6 +608,7 @@ impl TextDoc {
             return edits;
         }
 
+        let Range { start: a, end: b } = whole_emoji(&self.text, a..b);
         if self.selection == (a..b) {
             return Vec::new();
         }

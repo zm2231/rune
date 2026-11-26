@@ -33,6 +33,7 @@ members = [
     "examples/android-hello",
     "examples/hello",
     "examples/hello-floor",
+    "examples/ios-fields",
     "examples/ios-hello",
     "examples/launch-floor",
     "examples/native-view",

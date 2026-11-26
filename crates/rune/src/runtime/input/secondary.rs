@@ -102,6 +102,11 @@ impl RuntimeCore {
         inputs.next().is_none().then_some(first)
     }
 
+    /// Whether a secondary press at (x, y) has anything to open: a long press arms only then.
+    pub(crate) fn takes_secondary(&self, x: f32, y: f32) -> bool {
+        self.secondary_target(x, y).is_some()
+    }
+
     /// The nearest element with `on_secondary_press` (or a link with `on_link_secondary`) at
     /// (x, y), else the selectable text there (its Copy menu): an app's context menu on a row
     /// wins over its text's.

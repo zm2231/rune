@@ -525,8 +525,9 @@ impl RuntimeCore {
                     (Mode::Drag, false)
                 }
                 // `on_drag` without its own `on_secondary_press` (or any `touch_drags_at_once`)
-                // suppresses long-press context menus so apps can time long-press pickup themselves.
-                None => (Mode::Pending { scroll, edge, tap_focus }, !self.press_suppresses_hold()),
+                // suppresses long-press context menus so apps can time long-press pickup themselves,
+                // and a long press arms only where a secondary press opens something.
+                None => (Mode::Pending { scroll, edge, tap_focus }, !self.press_suppresses_hold() && self.takes_secondary(x, y)),
             }
         };
         let hold_event = if start_hold {

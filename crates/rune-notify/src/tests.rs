@@ -413,7 +413,7 @@ fn content_carries_the_thread_the_sound_and_a_copy_of_the_image() {
     let n = Notification::new("n-1", "Done").thread("ses_1", "Fix the build").sound(true).attachment(vanished).attachment(image);
     // SAFETY: inside an autorelease pool; each getter matches `UNNotificationContent`.
     let (thread, sound, attached) = objc2::rc::autoreleasepool(|_| unsafe {
-        let content = mac::content(&n);
+        let (content, _) = mac::content(&n);
         let thread = mac::string(msg_send![&*content, threadIdentifier]);
         let sound: *mut AnyObject = msg_send![&*content, sound];
         let attachments: *mut AnyObject = msg_send![&*content, attachments];

@@ -27,6 +27,7 @@ use windows::Win32::UI::WindowsAndMessaging::{
 };
 use windows::core::{BOOL, HSTRING, IInspectable, Interface, Ref};
 
+use super::post_error::{Failure, report};
 use super::{Click, Identity, Notification, Permission};
 
 /// Every toast this process posts goes in one group, so `remove` finds it by its tag.
@@ -172,6 +173,10 @@ pub(super) fn post(n: &Notification) -> bool {
     let Some(app) = app_id() else { return false };
     let tag = tag(&n.id);
     match show(&app, n, &tag) {
+        Err(failure) => {
+            report(&n.id, failure);
+            false
+        }
         Ok(toast) => {
             let mut posted = POSTED.lock().unwrap_or_else(|e| e.into_inner());
             posted.retain(|p| p.tag != tag);
@@ -181,11 +186,21 @@ pub(super) fn post(n: &Notification) -> bool {
             posted.push(Posted { id: n.id.clone(), tag, _toast: toast });
             true
         }
-        Err(_) => false,
     }
 }
 
-fn show(app: &str, n: &Notification, tag: &str) -> windows::core::Result<ToastNotification> {
+fn show(app: &str, n: &Notification, tag: &str) -> Result<ToastNotification, Failure> {
+    let system = |e: windows::core::Error| Failure::System(e.to_string());
+    let notifier = ToastNotificationManager::CreateToastNotifierWithId(&HSTRING::from(app)).map_err(system)?;
+    if matches!(notifier.Setting().map(permission_from_setting), Ok(Permission::Denied)) {
+        return Err(Failure::Denied);
+    }
+    let toast = toast(n, tag).map_err(system)?;
+    notifier.Show(&toast).map_err(system)?;
+    Ok(toast)
+}
+
+fn toast(n: &Notification, tag: &str) -> windows::core::Result<ToastNotification> {
     let scheme = SCHEME.lock().unwrap_or_else(|e| e.into_inner()).clone();
     let doc = XmlDocument::new()?;
     doc.LoadXml(&HSTRING::from(xml(n, scheme.as_deref())))?;
@@ -209,7 +224,6 @@ fn show(app: &str, n: &Notification, tag: &str) -> windows::core::Result<ToastNo
             Ok(())
         })
     }))?;
-    ToastNotificationManager::CreateToastNotifierWithId(&HSTRING::from(app))?.Show(&toast)?;
     Ok(toast)
 }
 

@@ -1,22 +1,33 @@
 //! `UNUserNotificationCenter`, on macOS and iOS. The system only shows notifications for a
 //! bundled, signed app, so outside one (`cargo run`, tests) nothing posts. The first post asks the
-//! person for permission; until they allow it, posts are dropped. A notification's buttons and
-//! text box are a category of its own (one per set of actions, registered with the center before
-//! the post); a press comes back as the click, with the action and the words typed, without the
-//! app coming forward (the actions don't ask for the foreground). Attachments are copied into the
-//! app's `NSTemporaryDirectory()` first (inside its container on iOS), because
-//! `UNNotificationAttachment` moves the file it is given into the system's store.
+//! person for permission; until they allow it, posts are dropped and each one is reported to
+//! `on_post_error`, and a `remove` while a post waits for that answer calls the post off. A
+//! notification's buttons and text box are a category of its own (one per set of actions,
+//! registered with the center before the post); a press comes back as the click, with the action
+//! and the words typed, without the app coming forward (the actions don't ask for the
+//! foreground). Attachments are copied into the app's `NSTemporaryDirectory()` first (inside its
+//! container on iOS), because `UNNotificationAttachment` moves the file it is given into the
+//! system's store.
 
 #![allow(unsafe_code)]
 
 use std::collections::VecDeque;
-use std::sync::{Mutex, OnceLock};
+use std::path::PathBuf;
+use std::sync::{LazyLock, Mutex, MutexGuard, OnceLock};
 
+use super::inflight::{Inflight, Settled};
+use super::post_error::{Failure, PostError, report};
 use super::{Action, Click, Notification, Permission, attachment};
 use block2::{Block, RcBlock};
 use objc2::rc::Retained;
 use objc2::runtime::{AnyClass, AnyObject, AnyProtocol, Bool, ClassBuilder, Sel};
 use objc2::{class, msg_send, sel};
+
+static INFLIGHT: LazyLock<Mutex<Inflight>> = LazyLock::new(Mutex::default);
+
+fn inflight() -> MutexGuard<'static, Inflight> {
+    INFLIGHT.lock().unwrap_or_else(|e| e.into_inner())
+}
 
 #[link(name = "UserNotifications", kind = "framework")]
 unsafe extern "C" {
@@ -40,8 +51,18 @@ unsafe fn described(error: *mut AnyObject) -> String {
     if error.is_null() {
         return "no error given".into();
     }
-    // SAFETY: caller passes a live `NSError`.
-    unsafe { string(msg_send![error, localizedDescription]) }.unwrap_or_default()
+    // SAFETY: caller passes a live `NSError` inside an autorelease pool.
+    unsafe {
+        let text = string(msg_send![error, localizedDescription]).unwrap_or_default();
+        let domain = string(msg_send![error, domain]).unwrap_or_default();
+        let code: isize = msg_send![error, code];
+        format!("{text} ({domain} {code})")
+    }
+}
+
+fn refused(id: &str, failure: Failure) {
+    debug_log(&PostError { id: id.to_owned(), failure: failure.clone() }.to_string());
+    report(id, failure);
 }
 
 fn staging_dir() -> std::path::PathBuf {
@@ -193,18 +214,29 @@ pub(super) unsafe fn request_permission_on(
 }
 
 pub(super) fn post(n: Notification) {
-    // SAFETY: `post` is gated on `bundled()`, and `add` runs inside its own autorelease pool.
+    // SAFETY: `post` is gated on `bundled()`, so `center()` is the app's notification center.
     unsafe { post_on(center(), n, add) };
 }
 
-unsafe fn post_on(center: *mut AnyObject, n: Notification, add_fn: unsafe fn(&Notification)) {
+unsafe fn post_on(center: *mut AnyObject, n: Notification, add_fn: unsafe fn(*mut AnyObject, &Notification, u64)) {
+    let ticket = inflight().start(&n.id);
     let options = auth_options(n.sound);
-    let done = RcBlock::new(move |granted: Bool, _error: *mut AnyObject| {
+    let done = RcBlock::new(move |granted: Bool, error: *mut AnyObject| {
         super::caught("a notification post callback", (), || {
             if granted.as_bool() {
-                // SAFETY: caller guarantees `add_fn` is valid when authorization is granted.
-                unsafe { add_fn(&n) };
+                // SAFETY: `center` is the live center that asked; `add_fn` holds its own
+                // autorelease pool.
+                unsafe { add_fn(center, &n, ticket) };
+                return;
             }
+            inflight().settle(&n.id, ticket);
+            let failure = if error.is_null() {
+                Failure::Denied
+            } else {
+                // SAFETY: a non-nil `error` is the request's live `NSError`, read inside this pool.
+                Failure::System(objc2::rc::autoreleasepool(|_| unsafe { described(error) }))
+            };
+            refused(&n.id, failure);
         });
     });
     // SAFETY: caller guarantees `center` is a live `UNUserNotificationCenter` (or test stand-in);
@@ -214,30 +246,46 @@ unsafe fn post_on(center: *mut AnyObject, n: Notification, add_fn: unsafe fn(&No
     }
 }
 
-unsafe fn add(n: &Notification) {
-    // SAFETY: invoked inside an autorelease pool for a bundled app; every Foundation and
+unsafe fn add(center: *mut AnyObject, n: &Notification, ticket: u64) {
+    if !inflight().wanted(&n.id, ticket) {
+        inflight().settle(&n.id, ticket);
+        return;
+    }
+    let id = n.id.clone();
+    let done = RcBlock::new(move |error: *mut AnyObject| {
+        super::caught("a notification post callback", (), || {
+            let settled = inflight().settle(&id, ticket);
+            if settled == Settled::Withdrawn {
+                // SAFETY: `center` outlives its own completion handler.
+                unsafe { withdraw(center, &[&id]) };
+            } else if !error.is_null() {
+                // SAFETY: a non-nil `error` is the add's live `NSError`, read inside this pool.
+                refused(&id, Failure::System(objc2::rc::autoreleasepool(|_| unsafe { described(error) })));
+            }
+        });
+    });
+    // SAFETY: invoked inside an autorelease pool for a live center; every Foundation and
     // `UNUserNotificationCenter` message matches its selector and signature.
     objc2::rc::autoreleasepool(|_| unsafe {
-        let content = content(n);
+        let (content, staged) = content(n);
         let request: *mut AnyObject = msg_send![
             class!(UNNotificationRequest),
             requestWithIdentifier: ns(&n.id),
             content: &*content,
             trigger: std::ptr::null::<AnyObject>()
         ];
-        let id = n.id.clone();
-        let done = RcBlock::new(move |error: *mut AnyObject| {
-            super::caught("a notification post callback", (), || {
-                if !error.is_null() {
-                    debug_log(&format!("{id} was not posted: {}", described(error)));
-                }
-            });
-        });
-        let _: () = msg_send![center(), addNotificationRequest: request, withCompletionHandler: &*done];
+        if inflight().wanted(&n.id, ticket) {
+            let _: () = msg_send![center, addNotificationRequest: request, withCompletionHandler: &*done];
+        } else {
+            inflight().settle(&n.id, ticket);
+            for copy in staged {
+                std::fs::remove_file(copy).ok();
+            }
+        }
     });
 }
 
-pub(super) unsafe fn content(n: &Notification) -> Retained<AnyObject> {
+pub(super) unsafe fn content(n: &Notification) -> (Retained<AnyObject>, Vec<PathBuf>) {
     // SAFETY: caller holds an autorelease pool; each setter matches `UNMutableNotificationContent`.
     unsafe {
         let content: Retained<AnyObject> = msg_send![class!(UNMutableNotificationContent), new];
@@ -255,16 +303,16 @@ pub(super) unsafe fn content(n: &Notification) -> Retained<AnyObject> {
         if let Some(thread) = &n.thread {
             let _: () = msg_send![c, setThreadIdentifier: ns(&thread.id)];
         }
-        let made: Vec<*mut AnyObject> = n.attachments.iter().enumerate().filter_map(|(i, a)| attach(&n.id, i, a)).collect();
+        let (made, staged): (Vec<*mut AnyObject>, Vec<PathBuf>) = n.attachments.iter().enumerate().filter_map(|(i, a)| attach(&n.id, i, a)).unzip();
         if !made.is_empty() {
             let array: *mut AnyObject = msg_send![class!(NSArray), arrayWithObjects: made.as_ptr(), count: made.len()];
             let _: () = msg_send![c, setAttachments: array];
         }
-        content
+        (content, staged)
     }
 }
 
-unsafe fn attach(id: &str, i: usize, a: &attachment::Attachment) -> Option<*mut AnyObject> {
+unsafe fn attach(id: &str, i: usize, a: &attachment::Attachment) -> Option<(*mut AnyObject, PathBuf)> {
     let copy = match attachment::stage(a, &staging_dir()) {
         Ok(copy) => copy,
         Err(e) => {
@@ -300,7 +348,7 @@ unsafe fn attach(id: &str, i: usize, a: &attachment::Attachment) -> Option<*mut 
         let size = std::fs::metadata(&copy).map_or(0, |m| m.len());
         debug_log(&format!("{id} attachment rune.{i}: {} ({size} bytes, {}) staged at {}", a.path().display(), a.uniform_type(), copy.display()));
     }
-    Some(made)
+    Some((made, copy))
 }
 
 /// How many categories this process keeps. The center holds one set, replaced whole, so every
@@ -373,12 +421,27 @@ pub(super) unsafe fn dictionary(info: &[(String, String)]) -> *mut AnyObject {
 }
 
 pub(super) fn remove(ids: &[&str]) {
-    // SAFETY: gated on `bundled()` and wrapped in an autorelease pool; `items` holds `ids.len()`
-    // live `NSString` pointers for `arrayWithObjects:count:`.
+    // SAFETY: `remove` is gated on `bundled()`, so `center()` is the app's notification center.
+    unsafe { remove_from(center(), ids) }
+}
+
+pub(super) unsafe fn remove_from(center: *mut AnyObject, ids: &[&str]) {
+    {
+        let mut posts = inflight();
+        for id in ids {
+            posts.withdraw(id);
+        }
+    }
+    // SAFETY: `center` is live.
+    unsafe { withdraw(center, ids) };
+}
+
+unsafe fn withdraw(center: *mut AnyObject, ids: &[&str]) {
+    // SAFETY: wrapped in an autorelease pool; `items` holds `ids.len()` live `NSString` pointers
+    // for `arrayWithObjects:count:`, and `center` is live.
     objc2::rc::autoreleasepool(|_| unsafe {
         let items: Vec<*mut AnyObject> = ids.iter().map(|id| ns(id)).collect();
         let array: *mut AnyObject = msg_send![class!(NSArray), arrayWithObjects: items.as_ptr(), count: items.len()];
-        let center = center();
         let _: () = msg_send![center, removeDeliveredNotificationsWithIdentifiers: array];
         let _: () = msg_send![center, removePendingNotificationRequestsWithIdentifiers: array];
     });
@@ -617,7 +680,7 @@ mod tests {
             "request_permission_on completion block unwound across ObjC FFI boundary"
         );
 
-        unsafe fn panic_add(_: &Notification) {
+        unsafe fn panic_add(_: *mut AnyObject, _: &Notification, _: u64) {
             panic!("post add callback panic");
         }
         UNWOUND.store(false, Ordering::SeqCst);
@@ -636,3 +699,7 @@ mod tests {
         );
     }
 }
+
+#[cfg(test)]
+#[path = "mac_tests.rs"]
+mod center_tests;

@@ -12,6 +12,7 @@ use super::linux_format::{
     permission_for_available, portal_action_unwire, portal_payload,
 };
 use super::attachment::file_uri;
+use super::post_error::{Failure, report};
 use super::{Notification, Permission, deliver};
 use async_channel::{Receiver, Sender, unbounded};
 use futures_lite::{FutureExt, StreamExt};
@@ -228,7 +229,8 @@ async fn run_portal(
             Event::Command(Some(Command::Post(post))) => {
                 let notification = portal_notification(&post.n, version);
                 let args = (post.n.id.as_str(), notification);
-                if let Some(Ok(())) = timeout(RPC_TIMEOUT, proxy.call::<_, _, ()>("AddNotification", &args)).await {
+                let reply = timeout(RPC_TIMEOUT, proxy.call::<_, _, ()>("AddNotification", &args)).await;
+                if answered(&post.n.id, reply).is_some() {
                     shown.record(post.n.id, post.n.info);
                 }
             }
@@ -248,6 +250,21 @@ async fn run_portal(
                 let token = portal_activation_token(&params);
                 deliver(click_for(&id, shown.info(&id), key, token));
             }
+        }
+    }
+}
+
+/// The reply to a post's call, or None after reporting why the post didn't show.
+fn answered<T>(id: &str, reply: Option<zbus::Result<T>>) -> Option<T> {
+    match reply {
+        Some(Ok(value)) => Some(value),
+        Some(Err(e)) => {
+            report(id, Failure::System(e.to_string()));
+            None
+        }
+        None => {
+            report(id, Failure::System("the notification server did not answer".into()));
+            None
         }
     }
 }
@@ -287,7 +304,8 @@ async fn run_fdo(
                     hints,
                     -1i32,
                 );
-                if let Some(Ok(server)) = timeout(RPC_TIMEOUT, proxy.call::<_, _, u32>("Notify", &args)).await {
+                let reply = timeout(RPC_TIMEOUT, proxy.call::<_, _, u32>("Notify", &args)).await;
+                if let Some(server) = answered(&post.n.id, reply) {
                     shown.insert(post.n.id, Shown { server, info: post.n.info, token: None });
                 }
             }

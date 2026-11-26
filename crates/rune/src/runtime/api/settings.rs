@@ -177,6 +177,8 @@ impl<S: 'static> Runtime<S> {
 
     #[inline(always)]
     pub fn set_system_increased_contrast(&mut self, on: bool) { self.core_mut().set_system_increased_contrast(on); }
+    #[inline(always)]
+    pub fn set_system_bold_text(&mut self, on: bool) { self.core_mut().set_system_bold_text(on); }
 
     #[inline(always)]
     pub fn set_system_reduced_transparency(&mut self, reduced: bool) { self.core_mut().set_system_reduced_transparency(reduced); }

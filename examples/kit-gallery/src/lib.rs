@@ -321,6 +321,8 @@ fn view(s: &G, cx: &mut Cx<G>) -> El {
     } else if s.explorer {
         cx.reduced_motion(false);
     }
+    cx.zoom(cx.system_text_scale());
+    cx.bold_text(cx.system_bold_text());
     let dark = s.appearance.resolve(cx.system_dark());
     let k = kit(s, dark);
     if s.story == "rune-tooltip--help-arrow" {

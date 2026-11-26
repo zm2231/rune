@@ -376,7 +376,7 @@ fn flatten_node<E: FlattenEl>(mut el: E, at: Place, t: &mut FlattenTarget<'_, '_
             _ => None,
         };
         if built_pair.is_some() || list_id.is_some() {
-            let (inherited, hover_within) = memo_reuse::inherited_for(parent, t.nodes, motion, in_row, scale, t.memo_ctx.foreground);
+            let (inherited, hover_within) = memo_reuse::inherited_for(parent, t.nodes, motion, in_row, scale, t.memo_ctx.foreground, t.memo_ctx.bold_text);
             (
                 built_pair.map(|(id, expanded)| (id, expanded, inherited, hover_within.clone())),
                 list_id.map(|id| (id, inherited, hover_within)),
@@ -414,6 +414,9 @@ fn flatten_node<E: FlattenEl>(mut el: E, at: Place, t: &mut FlattenTarget<'_, '_
     let mirror = dir_effect == crate::el::DirEffect::Mirror;
     let (mut s, mut input) = el.new_scratch();
     if let Some(sx) = parent_sx { apply_scroll_x_child(el.style_mut(&mut s), sx); }
+    if t.memo_ctx.bold_text && let Some(text) = el.text_mut(&mut s) {
+        super::bold_text::embolden(text);
+    }
     let (measure, secure_measure) = {
         let text = el.text_mut(&mut s);
         if text.is_some() { prepare_text(text, input.as_deref(), scale, directed.then_some(flow)) } else { (None, false) }

@@ -122,6 +122,7 @@ pub(super) struct EmitCtx<'a> {
     pub(super) path_ids: &'a mut HashMap<String, NodeId>,
     pub(super) next_id: &'a mut u64,
     pub(super) foreground: Option<Color>,
+    pub(super) bold_text: bool,
     pub(super) scale: f32,
     pub(super) virtuals: &'a HashMap<String, crate::el::virtual_list::VirtualList>,
     pub(super) on_spine: &'a [bool],
@@ -217,6 +218,7 @@ impl EmitCtx<'_> {
             path_ids: &mut *self.path_ids,
             next_id: &mut *self.next_id,
             foreground: self.foreground,
+            bold_text: self.bold_text,
             missed_virtual_memo: false,
         };
         let res = flatten::flatten_with_buf(

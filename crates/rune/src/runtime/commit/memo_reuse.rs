@@ -23,6 +23,7 @@ pub(crate) struct InheritedFlatten {
     pub(in crate::runtime) scale_bits: u32,
     /// The window's foreground (`Cx::foreground`), which a memo's uncoloured text took.
     pub(in crate::runtime) foreground: Option<Color>,
+    pub(in crate::runtime) bold_text: bool,
 }
 
 pub(crate) struct FlattenedMemo {
@@ -146,6 +147,7 @@ pub(in crate::runtime) struct MemoFlattenCtx<'a> {
     pub(in crate::runtime) next_id: &'a mut u64,
     /// What text, icons and text fields without their own colour draw in (`Cx::foreground`).
     pub(in crate::runtime) foreground: Option<Color>,
+    pub(in crate::runtime) bold_text: bool,
     /// Set when flattening falls through on an unexpanded `HAS_VIRTUAL` memo placeholder whose
     /// virtual lists `keeps_windows` skipped populating.
     pub(in crate::runtime) missed_virtual_memo: bool,
@@ -158,6 +160,7 @@ pub(in crate::runtime) fn inherited_for(
     in_row: RowLayout,
     scale: f32,
     foreground: Option<Color>,
+    bold_text: bool,
 ) -> (InheritedFlatten, Option<Rc<(Anim, Anim)>>) {
     let parent_is_stack = parent.is_some_and(|p| nodes[p].growth.is_some());
     let instant_changes = parent.is_some_and(|p| nodes[p].instant_changes);
@@ -179,6 +182,7 @@ pub(in crate::runtime) fn inherited_for(
             trace_namespace,
             scale_bits: scale.to_bits(),
             foreground,
+            bold_text,
         },
         hover_within,
     )
@@ -394,7 +398,7 @@ pub(in crate::runtime) fn try_reuse_memo(
         return None;
     }
     let flat = ctx.committed.get(&built.id)?;
-    let (inherited, hover_within) = inherited_for(parent, nodes, motion, in_row, scale, ctx.foreground);
+    let (inherited, hover_within) = inherited_for(parent, nodes, motion, in_row, scale, ctx.foreground, ctx.bold_text);
     reuse_flattened_slice(flat, !built.has_path_bind, el, parent, parent_path, index, inherited, hover_within, taffy, nodes, ctx)
 }
 
@@ -413,7 +417,7 @@ pub(in crate::runtime) fn try_reuse_virtual_list(
     ctx: &mut MemoFlattenCtx<'_>,
 ) -> Option<SlotId> {
     let flat = ctx.committed_lists.get(&list_id)?;
-    let (inherited, hover_within) = inherited_for(parent, nodes, motion, in_row, scale, ctx.foreground);
+    let (inherited, hover_within) = inherited_for(parent, nodes, motion, in_row, scale, ctx.foreground, ctx.bold_text);
     reuse_flattened_slice(flat, false, el, parent, parent_path, index, inherited, hover_within, taffy, nodes, ctx)
 }
 

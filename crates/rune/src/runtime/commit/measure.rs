@@ -378,6 +378,7 @@ impl Measurement<'_> {
             system_accent: this.system_accent,
             system_contrast: this.system_contrast,
             system_increased_contrast: this.system_increased_contrast,
+            system_bold_text: this.system_bold_text,
             system_text_scale: this.system_text_scale,
             system_reduced_transparency: this.system_reduced_transparency,
             system_scroll_bars: this.system_scroll_bars,
@@ -537,6 +538,7 @@ impl Measurement<'_> {
                     path_ids: &mut *self.path_ids,
                     next_id: &mut *self.next_id,
                     foreground: self.defaults.foreground,
+                    bold_text: self.defaults.bold_text,
                     missed_virtual_memo: false,
                 };
                 let (root_id, _) = flatten::flatten_with_buf(

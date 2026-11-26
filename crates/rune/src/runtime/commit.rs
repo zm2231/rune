@@ -27,6 +27,7 @@ macro_rules! measurement {
             system_accent: $core.host.system_accent,
             system_contrast: $core.host.system_contrast,
             system_increased_contrast: $core.host.system_increased_contrast,
+            system_bold_text: $core.host.system_bold_text,
             system_text_scale: $core.host.system_text_scale,
             system_reduced_transparency: $core.host.system_reduced_transparency,
             system_scroll_bars: $core.host.scroll_bars.state,
@@ -47,6 +48,7 @@ macro_rules! measurement {
 mod prepare;
 pub(super) mod apply;
 pub(super) mod apply_scratch;
+mod bold_text;
 mod device;
 pub(super) mod flatten;
 pub(in crate::runtime) mod inline;
@@ -579,6 +581,7 @@ pub(super) struct Measurement<'a> {
     pub(super) system_accent: crate::SystemAccent,
     pub(super) system_contrast: Option<crate::SystemContrast>,
     pub(super) system_increased_contrast: bool,
+    pub(super) system_bold_text: bool,
     pub(super) system_text_scale: f32,
     pub(super) system_reduced_transparency: bool,
     pub(super) system_scroll_bars: crate::platform::scroll_bars::SystemScrollBars,

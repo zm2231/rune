@@ -126,6 +126,13 @@ impl window_requests::HostState {
     }
 
     #[inline]
+    pub(super) fn set_system_bold_text(&mut self, on: bool) -> bool {
+        if on == self.system_bold_text { return false; }
+        self.system_bold_text = on;
+        true
+    }
+
+    #[inline]
     pub(super) fn set_system_reduced_motion(&mut self, reduced: bool) -> bool {
         if self.system_reduced_motion == reduced { return false; }
         self.system_reduced_motion = reduced;
@@ -518,6 +525,14 @@ impl RuntimeCore {
     #[inline]
     pub fn set_system_increased_contrast(&mut self, on: bool) -> bool {
         let changed = self.host.set_system_increased_contrast(on);
+        if changed { self.commit.dirty = true; }
+        changed
+    }
+    /// What [`Cx::system_bold_text`] reports (iOS's Bold Text); headless runs keep false.
+    /// Returns whether the stored value changed.
+    #[inline]
+    pub fn set_system_bold_text(&mut self, on: bool) -> bool {
+        let changed = self.host.set_system_bold_text(on);
         if changed { self.commit.dirty = true; }
         changed
     }

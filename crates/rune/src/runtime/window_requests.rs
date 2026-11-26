@@ -30,6 +30,8 @@ pub(crate) struct HostState {
     pub(in crate::runtime) system_contrast: Option<crate::SystemContrast>,
     /// What [`Cx::system_increased_contrast`] reports.
     pub(in crate::runtime) system_increased_contrast: bool,
+    /// What [`Cx::system_bold_text`] reports.
+    pub(in crate::runtime) system_bold_text: bool,
     /// What [`Cx::system_text_scale`] reports (`1.0` by default).
     pub(in crate::runtime) system_text_scale: f32,
     /// What [`Cx::system_reduced_transparency`] reports.
@@ -231,6 +233,7 @@ impl HostState {
             system_accent: crate::SystemAccent::DEFAULT,
             system_contrast: None,
             system_increased_contrast: false,
+            system_bold_text: false,
             system_text_scale: crate::platform::text_scale::DEFAULT,
             system_reduced_transparency: false,
             scroll_bars: Default::default(),

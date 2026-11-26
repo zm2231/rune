@@ -458,6 +458,7 @@ impl Measurement<'_> {
             path_ids: self.path_ids,
             next_id: self.next_id,
             foreground: self.defaults.foreground,
+            bold_text: self.defaults.bold_text,
             scale,
             virtuals: self.virtuals,
             on_spine: &on_spine,

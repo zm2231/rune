@@ -16,6 +16,7 @@ fn test_inherited() -> InheritedFlatten {
         trace_namespace: None,
         scale_bits: 1.0f32.to_bits(),
         foreground: None,
+        bold_text: false,
     }
 }
 

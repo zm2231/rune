@@ -152,11 +152,24 @@ fn premultiply_rgba_scales_rgb_and_preserves_alpha() {
 }
 
 #[test]
-fn mac_click_classification_splits_primary_and_secondary_or_control() {
-    assert_eq!(classify_mac_click(false, false), MacClickAction::Activate);
-    assert_eq!(classify_mac_click(true, false), MacClickAction::ShowMenu);
-    assert_eq!(classify_mac_click(false, true), MacClickAction::ShowMenu);
-    assert_eq!(classify_mac_click(true, true), MacClickAction::ShowMenu);
+fn clicks_route_by_button_option_and_menu() {
+    use ClickAction::*;
+    use TrayClick::*;
+    assert_eq!(route_click(Primary, false, true), Activate);
+    assert_eq!(route_click(Secondary, false, true), ShowMenu);
+    assert_eq!(route_click(Primary, true, true), ShowMenu);
+    assert_eq!(route_click(Secondary, true, true), ShowMenu);
+    assert_eq!(route_click(Primary, false, false), Activate);
+    assert_eq!(route_click(Primary, true, false), Activate);
+    assert_eq!(route_click(Secondary, false, false), Ignore);
+    assert_eq!(route_click(Secondary, true, false), Ignore);
+}
+
+#[test]
+fn menu_on_primary_click_defaults_off() {
+    let spec = TraySpec::new("t", "T", TrayIcon::rgba(1, 1, vec![0; 4]));
+    assert!(!spec.menu_on_primary_click);
+    assert!(spec.menu_on_primary_click(true).menu_on_primary_click);
 }
 
 #[test]

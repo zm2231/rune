@@ -40,7 +40,7 @@ fn menu_updates_preserve_item_ids_and_dispatch_clicks_by_assigned_id() {
     let pixmaps = pixmaps_from_icon(&spec.icon).unwrap();
     let model = Arc::new(Mutex::new(Model {
         id: spec.id, title: spec.title, tooltip: spec.tooltip, icon_name: spec.icon_name,
-        pixmaps, menu: DbusMenu::new(spec.menu), token: None,
+        pixmaps, menu: DbusMenu::new(spec.menu), token: None, menu_on_primary_click: spec.menu_on_primary_click,
     }));
     let events = Arc::new(Mutex::new(Vec::new()));
     let seen = events.clone();
@@ -96,11 +96,24 @@ fn multi_scale_icon_publishes_all_non_empty_pixmaps_in_order() {
 }
 
 fn item(icon_name: &str) -> Item {
-    let spec = TraySpec::new("t", "T", TrayIcon::rgba(1, 1, vec![1, 2, 3, 4])).icon_name(icon_name);
+    item_from(TraySpec::new("t", "T", TrayIcon::rgba(1, 1, vec![1, 2, 3, 4])).icon_name(icon_name))
+}
+
+fn item_from(spec: TraySpec) -> Item {
     let pixmaps = pixmaps_from_icon(&spec.icon).unwrap();
     let model = Model { id: spec.id, title: spec.title, tooltip: spec.tooltip, icon_name: spec.icon_name,
-        pixmaps, menu: DbusMenu::new(spec.menu), token: None };
+        pixmaps, menu: DbusMenu::new(spec.menu), token: None, menu_on_primary_click: spec.menu_on_primary_click };
     Item { model: Arc::new(Mutex::new(model)), on_event: Arc::new(|_| {}) }
+}
+
+#[test]
+fn item_is_menu_follows_the_option_while_there_is_a_menu() {
+    let icon = || TrayIcon::rgba(1, 1, vec![1, 2, 3, 4]);
+    assert!(!item_from(TraySpec::new("t", "T", icon()).menu(vec![TrayItem::action("a", "A")])).item_is_menu());
+    let extra = item_from(TraySpec::new("t", "T", icon()).menu(vec![TrayItem::action("a", "A")]).menu_on_primary_click(true));
+    assert!(extra.item_is_menu());
+    extra.model.lock().unwrap().menu.update(Vec::new());
+    assert!(!extra.item_is_menu());
 }
 
 #[test]
@@ -145,7 +158,7 @@ fn check_items_emit_toggle_properties_and_dispatch_clicks() {
     let pixmaps = pixmaps_from_icon(&spec.icon).unwrap();
     let model = Arc::new(Mutex::new(Model {
         id: spec.id, title: spec.title, tooltip: spec.tooltip, icon_name: spec.icon_name,
-        pixmaps, menu: DbusMenu::new(spec.menu), token: None,
+        pixmaps, menu: DbusMenu::new(spec.menu), token: None, menu_on_primary_click: spec.menu_on_primary_click,
     }));
     let events = Arc::new(Mutex::new(Vec::new()));
     let seen = events.clone();

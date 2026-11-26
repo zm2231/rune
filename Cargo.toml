@@ -54,6 +54,7 @@ members = [
     "examples/showreel",
     "examples/video-player",
     "examples/video-tiles",
+    "examples/voice-loopback",
     "examples/cursed-settings",
     "examples/gpu-compute",
     "examples/drag-out",

@@ -293,6 +293,13 @@ fn tray_menu_labels_escape_platform_mnemonics_and_control_markers() {
 }
 
 #[test]
+fn windows_tip_reads_the_tooltip_or_else_the_label() {
+    assert_eq!(win32_tip("", "App unavailable"), "App unavailable");
+    assert_eq!(win32_tip("Click to open", "App unavailable"), "Click to open");
+    assert_eq!(win32_tip("", ""), "");
+}
+
+#[test]
 fn utf16_truncation_never_splits_a_surrogate_pair() {
     let tip = format!("{}\u{1F600}", "a".repeat(126));
     let units = truncate_utf16(&tip, 127);

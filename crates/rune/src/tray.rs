@@ -308,7 +308,10 @@ impl Tray {
     ///   carries over to icons set later with [`Tray::set_icon`].
     /// - Linux: the StatusNotifierItem `Title` property (the one [`Tray::set_title`] sets), with
     ///   `NewTitle` emitted.
-    /// - Windows: no-op; Narrator reads the icon's tooltip, set with [`Tray::set_tooltip`].
+    /// - Windows: Narrator reads the icon's tooltip text, the one string Windows keeps for it. The
+    ///   label is that text while the app sets no tooltip ([`TraySpec::tooltip`],
+    ///   [`Tray::set_tooltip`]); a tooltip the app sets is shown and read instead, and the label
+    ///   comes back when the tooltip is cleared to empty.
     ///
     /// ```no_run
     /// use rune::{Tray, TrayIcon, TraySpec};
@@ -348,6 +351,11 @@ impl Tray {
         #[cfg(not(any(all(target_os = "linux", feature = "dbus"), target_os = "macos", target_os = "windows")))]
         { None }
     }
+}
+
+#[cfg_attr(not(any(target_os = "windows", test)), allow(dead_code))]
+pub(super) fn win32_tip<'a>(tooltip: &'a str, label: &'a str) -> &'a str {
+    if tooltip.is_empty() { label } else { tooltip }
 }
 
 /// Escapes a tray menu label so Win32 `AppendMenuW` shows it literally: `&` would underline the

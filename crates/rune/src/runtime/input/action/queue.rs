@@ -134,6 +134,7 @@ impl Action {
             | Action::SubtreeCapture(..) => false,
             Action::Physical(ev, _, _) => !matches!(ev, crate::PhysicalInput::FocusLost),
             Action::FocusControl(_)
+            | Action::NativeView(_)
             | Action::HoverFocus(_)
             | Action::Dismiss(_)
             | Action::PointerMove(..)
@@ -295,7 +296,7 @@ pub(in crate::runtime) fn action_path(action: &Action) -> Option<&str> {
 pub(super) fn handler_name(action: &Action) -> &'static str {
     live_only_handler(action).unwrap_or(match action {
         Action::Physical(..) => "on_key",
-        Action::FocusControl(_) | Action::HoverFocus(_) | Action::Focus(..) | Action::Blur => "a focus change",
+        Action::FocusControl(_) | Action::HoverFocus(_) | Action::Focus(..) | Action::Blur | Action::NativeView(_) => "a focus change",
         Action::Dismiss(_) | Action::ScrimWheelDismiss(_) => "a modal's dismiss",
         Action::SecondaryRepost { .. } => "a modal's secondary repost",
         Action::AtBottom(..) => "on_at_bottom",

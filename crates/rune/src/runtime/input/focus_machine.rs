@@ -368,6 +368,9 @@ pub(crate) struct KeyboardState {
     focus_returned: bool,
     /// Whether the most recently dispatched key press was consumed by a Rune handler or editor.
     last_key_consumed: bool,
+    /// Whether Rune or a hosted `El::native_view` has the platform keyboard
+    /// (`native_view/handoff.rs`).
+    pub(in crate::runtime) hosted: crate::native_view::handoff::Keyboard,
 }
 
 impl KeyboardState {
@@ -397,6 +400,7 @@ impl KeyboardState {
             focus_owed: None,
             focus_returned: false,
             last_key_consumed: false,
+            hosted: Default::default(),
             unmounted_focused: Vec::new(),
             synced_inputs: rustc_hash::FxHashMap::default(),
             synced_inputs_gen: 0,

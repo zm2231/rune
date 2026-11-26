@@ -199,7 +199,7 @@ impl RuntimeCore {
     }
 
     /// Shown, sized, not exiting and not behind a modal.
-    pub(in crate::runtime::input) fn reachable(&self, i: usize) -> bool {
+    pub(in crate::runtime) fn reachable(&self, i: usize) -> bool {
         self.allowed(i)
             && node_sized(&self.tree.nodes, i)
             && !self.subtree_exiting(i)

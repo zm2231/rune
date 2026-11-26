@@ -186,20 +186,8 @@ impl RuntimeCore {
                 tx.local_only = true;
                 return true;
             }
-            let mut order = self.tab_order();
             let trap_modal = self.modal_tab_scope();
-            if let Some(m) = trap_modal {
-                order.retain(|&i| self.modal_own_member(m, i));
-            }
-            if let Some(layer) = layer_scope {
-                order.retain(|&i| path_inside(&self.tree.nodes, i, layer));
-            }
-            if !self.kbd.tab_visits_all() && !option_tab {
-                // A control that owns its keyboard (`El::on_key`) is a list of its own.
-                order.retain(|&i| self.tree.nodes[i].input.is_some() || self.tree.nodes[i].focus.key.is_some()
-                    || self.is_caret_browsing_node(&self.tree.nodes[i])
-                    || self.focus_group(i).is_some_and(|g| LIST_ROLES.contains(&self.tree.nodes[g].role)));
-            }
+            let order = self.tab_stops(trap_modal, layer_scope, option_tab);
             if order.is_empty() {
                 if trap_modal.is_some() { tx.local_only = true; return true; }
                 return false;
@@ -210,21 +198,13 @@ impl RuntimeCore {
             // it goes on from that element's place, as a browser's does.
             let from = self.kbd.focus.tab_start().filter(|_| self.commit.defaults.web_focus).and_then(|p| self.tree.find_path(p, |_| true))
                 .or_else(|| self.focused_index().filter(|_| current.is_none()));
-            let next = match (current, from) {
-                (Some(i), _) if ev.mods.shift => (i + order.len() - 1) % order.len(),
-                (Some(i), _) => (i + 1) % order.len(),
-                (None, Some(k)) if ev.mods.shift => order.iter().rposition(|&j| j < k).unwrap_or(order.len() - 1),
-                (None, Some(k)) => order.iter().position(|&j| j > k).unwrap_or(0),
-                (None, None) if ev.mods.shift => order.len() - 1,
-                (None, None) => 0,
-            };
+            let next = tab_neighbour(&order, current, from, ev.mods.shift);
             let target = if self.commit.defaults.tab_into_view {
                 self.tab_into_view(&order, next, current.map(|c| order[c]).or(from), ev.mods.shift)
             } else {
                 order[next]
             };
-            self.focus_and_reveal(app, target, tx);
-            self.edit.enter_links(&self.tree.nodes[target], ev.mods.shift);
+            self.tab_to(app, target, ev.mods.shift, tx);
             tx.local_only = true;
             return true;
         }
@@ -408,5 +388,60 @@ impl focus_machine::KeyboardState {
         let cycle_prefix: &str = first.encode_utf8(&mut one);
         let prefix: &str = if cycle { cycle_prefix } else { buffer.as_str() };
         order.into_iter().find(|&j| lower_starts_with(nodes[items[j]].label.as_deref().unwrap_or(""), prefix))
+    }
+}
+
+impl RuntimeCore {
+    fn tab_stops(&self, trap_modal: Option<usize>, layer_scope: Option<usize>, visit_all: bool) -> Vec<usize> {
+        let mut order = self.tab_order();
+        if !self.kbd.tab_visits_all() && !visit_all {
+            // A control that owns its keyboard (`El::on_key`) is a list of its own.
+            order.retain(|&i| self.tree.nodes[i].input.is_some() || self.tree.nodes[i].focus.key.is_some()
+                || self.is_caret_browsing_node(&self.tree.nodes[i])
+                || self.focus_group(i).is_some_and(|g| LIST_ROLES.contains(&self.tree.nodes[g].role)));
+        }
+        let hosts: Vec<usize> = self.host_stops().into_iter().filter(|i| !order.contains(i)).collect();
+        if !hosts.is_empty() {
+            order.extend(hosts);
+            order.sort_by_key(|&i| { let n = self.tree.nodes[i].focus.order; (if n > 0 { n } else { i32::MAX }, i) });
+        }
+        if let Some(m) = trap_modal {
+            order.retain(|&i| self.modal_own_member(m, i));
+        }
+        if let Some(layer) = layer_scope {
+            order.retain(|&i| path_inside(&self.tree.nodes, i, layer));
+        }
+        order
+    }
+
+    pub(in crate::runtime) fn tab_past_host(&mut self, app: &mut dyn AppDriver, view: crate::NativeViewId, back: bool, tx: &mut Tx) -> bool {
+        let Some(host) = self.host_of(view) else { return false };
+        let trap_modal = self.modal_containing(host).or_else(|| self.window_modal());
+        let layer_scope = self.active_key_layer().filter(|&l| self.node_inside_layer(host, l));
+        let order = self.tab_stops(trap_modal, layer_scope, false);
+        if order.is_empty() { return false; }
+        let current = order.iter().position(|&i| i == host);
+        let target = order[tab_neighbour(&order, current, Some(host), back)];
+        self.tab_to(app, target, back, tx)
+    }
+
+    fn tab_to(&mut self, app: &mut dyn AppDriver, target: usize, back: bool, tx: &mut Tx) -> bool {
+        if let Some(view) = self.native_view_of(target) {
+            return self.native_view_event(app, crate::native_view::handoff::Event::TabInto { view, back }, tx);
+        }
+        self.focus_and_reveal(app, target, tx);
+        self.edit.enter_links(&self.tree.nodes[target], back);
+        true
+    }
+}
+
+fn tab_neighbour(order: &[usize], current: Option<usize>, from: Option<usize>, back: bool) -> usize {
+    match (current, from) {
+        (Some(i), _) if back => (i + order.len() - 1) % order.len(),
+        (Some(i), _) => (i + 1) % order.len(),
+        (None, Some(k)) if back => order.iter().rposition(|&j| j < k).unwrap_or(order.len() - 1),
+        (None, Some(k)) => order.iter().position(|&j| j > k).unwrap_or(0),
+        (None, None) if back => order.len() - 1,
+        (None, None) => 0,
     }
 }

@@ -116,6 +116,8 @@ pub(in crate::runtime) enum Action {
     /// A native touch selection handle drag step queued by edge scroll for a focused text field.
     HandleDrag(f32, f32),
     Blur,
+    /// The keyboard moving between Rune and a hosted `El::native_view`.
+    NativeView(crate::native_view::handoff::Event),
     /// What assistive technology asked of an element (`a11y/actions.rs`).
     A11y(String, crate::a11y::actions::A11yAct),
 }
@@ -546,6 +548,7 @@ impl RuntimeCore {
                 one.local_only = true;
                 true
             }
+            Action::NativeView(event) => self.native_view_event(app, event, one),
             Action::A11y(path, act) => self.run_a11y(app, path, act, one),
         }
     }

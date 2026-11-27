@@ -206,7 +206,7 @@ impl RuntimeCore {
         } else {
             0usize.hash(&mut h);
         }
-        (n.focus.selected, n.focus.step.is_some(), n.focus.set_value.is_some(), n.focus.default, n.focus.caret_browsing, n.focus.opt_out, self.focus_group(i).is_some()).hash(&mut h);
+        (n.focus.selected, n.focus.step.is_some(), n.focus.set_value.is_some(), n.focus.set_expanded.is_some(), n.focus.default, n.focus.caret_browsing, n.focus.opt_out, self.focus_group(i).is_some()).hash(&mut h);
         // Selection scope and group host: `Node::selection_group` is private to `runtime`, so hash
         // the host flag it decides (`is_caret_browsing_node`, the one thing in this print the flag
         // changes) alongside the scope that turns it off.
@@ -471,7 +471,11 @@ impl RuntimeCore {
         // What a pointer or keyboard user can do to it, routed to the same handlers.
         if actionable {
             if handlers.is_some_and(|h| h.on_press.is_some()) || input.is_some() || (w.delegated_a11y && roles::composite_item(role)) { node.add_action(Ak::Click); }
-            if handlers.is_some_and(|h| h.on_secondary_press.is_some()) || self.has_image_menu(i) { node.add_action(Ak::ShowContextMenu); }
+            let pressable = handlers.is_some_and(|h| h.on_press.is_some());
+            let expandable = n.a11y.expanded.is_some() && (pressable || n.focus.set_expanded.is_some());
+            if handlers.is_some_and(|h| h.on_secondary_press.is_some()) || self.has_image_menu(i) || (n.a11y.expanded == Some(false) && expandable && self.opens_popup(i)) {
+                node.add_action(Ak::ShowContextMenu);
+            }
             if let Some(actions) = handlers.and_then(|h| h.custom_a11y_actions.as_deref()).filter(|a| !a.is_empty()) {
                 let ids = super::actions::resolve_custom_action_ids(actions);
                 node.add_action(Ak::CustomAction);
@@ -483,7 +487,7 @@ impl RuntimeCore {
                         .collect::<Vec<_>>(),
                 );
             }
-            if n.a11y.expanded.is_some() && handlers.is_some_and(|h| h.on_press.is_some()) {
+            if expandable {
                 node.add_action(if n.a11y.expanded == Some(true) { Ak::Collapse } else { Ak::Expand });
             }
             if n.focus.step.is_some() {

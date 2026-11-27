@@ -1,1 +1,1 @@
-- iOS: with a hardware keyboard, rune-kit follows the Mac's keys as text editing does: the sidebar toggles on ⇧⌘B or ⌃⌘S (it was Ctrl+Shift+B), and shortcut recorders and action menus show keycaps unjoined (⇧⌘B) with the "Add ⌘, ⌃ or ⌥." hint. `rune::MAC_KEYS` says whether a build follows the Mac's keys (macOS, and iOS).
+- iOS: with a hardware keyboard, rune-kit follows the Mac's keys as text editing does: the sidebar toggles on ⇧⌘B or ⌃⌘S (it was Ctrl+Shift+B), and shortcut recorders and action menus show keycaps unjoined (⇧⌘B) with the "Add ⌘, ⌃ or ⌥." hint.

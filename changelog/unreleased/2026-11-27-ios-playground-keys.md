@@ -1,0 +1,1 @@
+- iOS: with a hardware keyboard, the playground opens and closes on ⌘⇧D, as on macOS. It was ⌃⇧D.

@@ -116,6 +116,11 @@ impl Mods {
     pub fn primary(self) -> bool { self.cmd }
 }
 
+/// Whether this build's keyboard follows the Mac's conventions: ⌘ is the primary modifier, ⌥
+/// moves by word, Control-letter moves as in AppKit. macOS, and iOS for a hardware keyboard.
+#[doc(hidden)]
+pub const MAC_KEYS: bool = cfg!(any(target_os = "macos", target_os = "ios"));
+
 /// Extended modifier and lock key state queried through `Tx::key_modifier_state`.
 ///
 /// Kept separate from [`Mods`] so active lock keys (such as Caps Lock or Num Lock) never disturb

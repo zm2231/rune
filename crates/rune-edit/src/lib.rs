@@ -76,6 +76,7 @@ pub use keys::KeyEvent;
 pub use keys::KeyModifierState;
 pub use keys::KeyPlatform;
 pub use keys::KeySide;
+pub use keys::MAC_KEYS;
 pub use keys::MediaKey;
 pub use keys::Modifier;
 pub use keys::Mods;

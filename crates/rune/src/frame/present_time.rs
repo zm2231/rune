@@ -405,12 +405,18 @@ pub(crate) mod metal_log {
         /// tracing or a permanent `App::on_frame_presented` hook.
         pub(crate) fn untraced() -> Self { Self::new(false, false) }
 
-        /// Allocates and stores the next acquired drawable sequence number.
+        /// The sequence number the next acquired drawable takes, once published.
         #[cfg(target_os = "macos")]
-        pub(super) fn claim_drawable(&self) -> u64 {
-            let seq = self.next.fetch_add(1, Ordering::Relaxed) + 1;
+        pub(super) fn next_drawable(&self) -> u64 {
+            self.next.load(Ordering::Acquire) + 1
+        }
+
+        /// Publishes `seq` as the newest acquired drawable, once its presented handler is in, so
+        /// a drawable with no present time to come is never waited on.
+        #[cfg(target_os = "macos")]
+        pub(super) fn publish_drawable(&self, seq: u64) {
+            self.next.store(seq, Ordering::Release);
             self.acquired.store(seq, Ordering::Release);
-            seq
         }
 
         /// Records one completed drawable `(seq, presentedTime)` using `clock` for host-time
@@ -625,18 +631,30 @@ pub(crate) mod metal {
         let drawable = objc_call("nextDrawable", || -> *mut AnyObject { unsafe { msg_send![super(this, base), nextDrawable] } });
         let drawable = drawable.unwrap_or(std::ptr::null_mut());
         if let (Some((_, log)), Some(raw)) = (hooked, NonNull::new(drawable)) {
-            let seq = log.claim_drawable();
+            // SAFETY: `raw` is the live drawable nextDrawable returned; respondsToSelector:
+            // takes any selector.
+            let timed: bool = unsafe { msg_send![raw.as_ref(), respondsToSelector: sel!(addPresentedHandler:)] };
+            if !timed {
+                static UNTIMED: std::sync::Once = std::sync::Once::new();
+                UNTIMED.call_once(|| eprintln!("rune: this system's Metal drawables have no addPresentedHandler:, so frames report no present times"));
+                return drawable;
+            }
+            let seq = log.next_drawable();
+            let presented = log.clone();
             let handler = block2::RcBlock::new(move |d: NonNull<ProtocolObject<dyn MTLDrawable>>| {
                 // SAFETY: Metal passes the presented drawable for the handler's duration.
                 let at = unsafe { d.as_ref() }.presentedTime();
-                if log.record_presented(seq, at) { wake_main(); }
+                if presented.record_presented(seq, at) { wake_main(); }
             });
             // SAFETY: nextDrawable returns a CAMetalDrawable, which conforms to MTLDrawable;
             // Metal copies the block.
-            objc_call("addPresentedHandler:", || unsafe {
+            let added = objc_call("addPresentedHandler:", || unsafe {
                 let drawable = raw.cast::<ProtocolObject<dyn MTLDrawable>>().as_ref();
                 drawable.addPresentedHandler(block2::RcBlock::as_ptr(&handler));
             });
+            if added.is_some() {
+                log.publish_drawable(seq);
+            }
         }
         drawable
     }
@@ -651,8 +669,8 @@ pub(crate) mod metal {
         if !reported.contains(&selector) {
             reported.push(selector);
             match exception {
-                Some(exception) => eprintln!("rune: -[CAMetalLayer {selector}] threw {exception:?}; Rune carries on without it"),
-                None => eprintln!("rune: -[CAMetalLayer {selector}] threw nil; Rune carries on without it"),
+                Some(exception) => eprintln!("rune: Metal's {selector} threw {exception:?}; Rune carries on without it"),
+                None => eprintln!("rune: Metal's {selector} threw nil; Rune carries on without it"),
             }
         }
         None

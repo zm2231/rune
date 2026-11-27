@@ -128,6 +128,7 @@ impl Shared {
     }
 }
 
+#[cfg_attr(not(all(feature = "accessibility", any(target_os = "windows", target_os = "macos", target_os = "linux", target_os = "android"))), allow(dead_code))]
 pub(super) struct Activation(pub(super) Arc<Shared>);
 impl ActivationHandler for Activation {
     fn request_initial_tree(&mut self) -> Option<TreeUpdate> {
@@ -138,6 +139,7 @@ impl ActivationHandler for Activation {
     }
 }
 
+#[cfg_attr(not(all(feature = "accessibility", any(target_os = "windows", target_os = "macos", target_os = "linux", target_os = "android"))), allow(dead_code))]
 pub(super) struct Actions(pub(super) Arc<Shared>);
 impl ActionHandler for Actions {
     fn do_action(&mut self, request: ActionRequest) {

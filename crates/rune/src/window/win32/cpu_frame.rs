@@ -112,12 +112,13 @@ fn copy_last(cpu: &Cpu, window: &Window) {
 
 /// The first frame, painted while the window was hidden, into the window that now shows, whole
 /// (nothing composes the window before its cloak lifts).
-fn copy_first(cpu: &mut Cpu, window: &Window, size: (u32, u32)) {
-    let (Shown::Waiting, Buffer::Ready(dib)) = (&cpu.shown, &cpu.buffer) else { return };
-    let Some(hwnd) = crate::platform::win32::hwnd(window) else { return };
+fn copy_first(cpu: &mut Cpu, window: &Window, size: (u32, u32)) -> bool {
+    let (Shown::Waiting, Buffer::Ready(dib)) = (&cpu.shown, &cpu.buffer) else { return false };
+    let Some(hwnd) = crate::platform::win32::hwnd(window) else { return false };
     dib.present(hwnd, size, Blit::All);
     cpu.shown = Shown::Copied(size);
     crate::marks::mark("frame.first.copied");
+    true
 }
 
 pub(in crate::window) use crate::window::cpu_first::opens_on_cpu;
@@ -563,12 +564,12 @@ impl FrameHost for CpuWindowFrame<'_> {
                 l.window.set_visible(true);
                 crate::marks::mark("window.visible");
             }
-            copy_first(cpu, &l.window, (width, height));
+            if copy_first(cpu, &l.window, (width, height)) { self.whole = Some("first copy"); }
             l.native.cloak.lift(&l.window, self.host.native_handle.is_concealed());
             crate::marks::mark("window.shown");
         } else if l.window.is_visible() == Some(true) {
             // A frame after the show that came before the first copy.
-            copy_first(cpu, &l.window, (width, height));
+            if copy_first(cpu, &l.window, (width, height)) { self.whole = Some("first copy"); }
             if l.native.cloak.held() {
                 let inner = l.window.inner_size();
                 if crate::platform::win32::Cloak::size_matches((width, height), (inner.width, inner.height), crate::window::surface::max_surface_dim(None)) {

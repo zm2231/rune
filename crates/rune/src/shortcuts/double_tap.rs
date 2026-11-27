@@ -163,8 +163,9 @@ impl FromStr for ShortcutModifier {
 ///
 /// Fires when `modifier` is pressed and released without any other key in between, then pressed
 /// again within `max_interval` (default [`DEFAULT_DOUBLE_PRESS_INTERVAL`], 350 ms). When
-/// registered with a phase-aware handler, the second press delivers [`ShortcutPhase::Pressed`]
-/// and releasing the modifier delivers [`ShortcutPhase::Released`] (hold-to-talk after double-tap).
+/// registered with a phase-aware handler, the second press delivers
+/// [`ShortcutPhase::Pressed`](crate::ShortcutPhase::Pressed) and releasing the modifier delivers
+/// [`ShortcutPhase::Released`](crate::ShortcutPhase::Released) (hold-to-talk after double-tap).
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub struct DoublePress {
     modifier: ShortcutModifier,

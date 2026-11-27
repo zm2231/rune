@@ -369,6 +369,13 @@ pub(crate) mod metal_log {
         on_screen: AtomicU64,
         /// The newest drawable Metal reported skipped (`presentedTime == 0.0`).
         skipped: AtomicU64,
+        /// The newest drawable acquired while the layer presents with Core Animation transactions.
+        #[cfg_attr(not(target_os = "macos"), allow(dead_code))]
+        transacted: AtomicU64,
+        /// The newest drawable presented in a Core Animation transaction, which Metal runs no
+        /// presented handler for; it reaches the window server with the transaction's commit.
+        #[cfg_attr(not(target_os = "macos"), allow(dead_code))]
+        committed: AtomicU64,
         /// Wake the main run loop when a drawable's presented handler runs (`Shadow`).
         watch: AtomicBool,
         /// Wake the main run loop when a drawable is reported skipped during launch
@@ -396,6 +403,8 @@ pub(crate) mod metal_log {
                 callbacks: AtomicBool::new(callbacks),
                 on_screen: AtomicU64::new(0),
                 skipped: AtomicU64::new(0),
+                transacted: AtomicU64::new(0),
+                committed: AtomicU64::new(0),
                 watch: AtomicBool::new(false),
                 watch_skip: AtomicBool::new(false),
             }
@@ -412,9 +421,11 @@ pub(crate) mod metal_log {
         }
 
         /// Publishes `seq` as the newest acquired drawable, once its presented handler is in, so
-        /// a drawable with no present time to come is never waited on.
+        /// a drawable with no present time to come is never waited on. `transaction` when the
+        /// layer presents it in a Core Animation transaction.
         #[cfg(target_os = "macos")]
-        pub(super) fn publish_drawable(&self, seq: u64) {
+        pub(super) fn publish_drawable(&self, seq: u64, transaction: bool) {
+            if transaction { self.transacted.store(seq, Ordering::Release); }
             self.next.store(seq, Ordering::Release);
             self.acquired.store(seq, Ordering::Release);
         }
@@ -524,8 +535,23 @@ pub(crate) mod metal_log {
         /// The newest drawable whose presented handler ran, whatever time it reported (0 before
         /// the first). macOS reports a presentedTime of 0 for some frames it shows (the first
         /// after about a second without one), so the shadow re-sample counts those as landed.
+        /// A drawable presented in a Core Animation transaction counts once that commits.
         #[cfg(target_os = "macos")]
-        pub(crate) fn landed(&self) -> u64 { self.on_screen().max(self.skipped()) }
+        pub(crate) fn landed(&self) -> u64 {
+            self.on_screen().max(self.skipped()).max(self.committed.load(Ordering::Acquire))
+        }
+
+        /// Drawable `seq` was presented. Metal runs no presented handler for a drawable presented
+        /// in a Core Animation transaction; it reaches the window server with the commit at the
+        /// end of this run loop turn, so it has landed for every later turn.
+        #[cfg(target_os = "macos")]
+        pub(crate) fn presented(&self, seq: u64) {
+            if seq != 0 && self.transacted.load(Ordering::Acquire) == seq { self.committed.fetch_max(seq, Ordering::AcqRel); }
+        }
+
+        /// Publishes `seq` as acquired, as the layer hook does once its handler is in.
+        #[cfg(all(test, target_os = "macos"))]
+        pub(crate) fn acquire(&self, seq: u64, transaction: bool) { self.publish_drawable(seq, transaction); }
 
         /// The newest drawable Metal reported skipped (`presentedTime == 0.0`, 0 before the first).
         pub(crate) fn skipped(&self) -> u64 { self.skipped.load(Ordering::Acquire) }
@@ -658,7 +684,9 @@ pub(crate) mod metal {
                 drawable.addPresentedHandler(block2::RcBlock::as_ptr(&handler));
             });
             if added.is_some() {
-                log.publish_drawable(seq);
+                // SAFETY: `this` is a live CAMetalLayer; the getter takes no arguments.
+                let transaction: bool = unsafe { msg_send![this, presentsWithTransaction] };
+                log.publish_drawable(seq, transaction);
             }
         }
         drawable

@@ -305,6 +305,8 @@ naga = { version = "~30.0.1", default-features = false, features = ["wgsl-in", "
 # Experimental skrifa/zeno oracle in `examples/text_quality.rs`.
 skrifa = { workspace = true }
 zeno = { workspace = true }
+# The memory breakdown `tests/gui_harness/overlay_soak.rs` prints on macOS.
+procwatch = { workspace = true }
 
 # A UI Automation client for `tests/gui_harness/accessibility_windows.rs`.
 [target.'cfg(target_os = "windows")'.dev-dependencies]

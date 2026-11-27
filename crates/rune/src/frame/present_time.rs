@@ -369,7 +369,7 @@ pub(crate) mod metal_log {
         on_screen: AtomicU64,
         /// The newest drawable Metal reported skipped (`presentedTime == 0.0`).
         skipped: AtomicU64,
-        /// Wake the main run loop when a drawable reaches the screen (`Shadow`).
+        /// Wake the main run loop when a drawable's presented handler runs (`Shadow`).
         watch: AtomicBool,
         /// Wake the main run loop when a drawable is reported skipped during launch
         /// (`LaunchDisplay`).
@@ -443,12 +443,11 @@ pub(crate) mod metal_log {
                     instant_at(now, media_now, at)
                 });
                 self.on_screen.fetch_max(seq, Ordering::AcqRel);
-                wake |= self.watch.load(Ordering::Acquire);
             } else {
                 self.skipped.fetch_max(seq, Ordering::AcqRel);
                 wake |= self.watch_skip.load(Ordering::Acquire);
             }
-            wake
+            wake | self.watch.load(Ordering::Acquire)
         }
 
         /// Drains traced completions into `out` using `clock`.
@@ -522,10 +521,16 @@ pub(crate) mod metal_log {
         /// The newest drawable Metal reported on screen (0 before the first).
         pub(crate) fn on_screen(&self) -> u64 { self.on_screen.load(Ordering::Acquire) }
 
+        /// The newest drawable whose presented handler ran, whatever time it reported (0 before
+        /// the first). macOS reports a presentedTime of 0 for some frames it shows (the first
+        /// after about a second without one), so the shadow re-sample counts those as landed.
+        #[cfg(target_os = "macos")]
+        pub(crate) fn landed(&self) -> u64 { self.on_screen().max(self.skipped()) }
+
         /// The newest drawable Metal reported skipped (`presentedTime == 0.0`, 0 before the first).
         pub(crate) fn skipped(&self) -> u64 { self.skipped.load(Ordering::Acquire) }
 
-        /// While on, each drawable that reaches the screen wakes the main run loop (`Shadow`).
+        /// While on, each drawable whose presented handler runs wakes the main run loop (`Shadow`).
         #[cfg(target_os = "macos")]
         pub(crate) fn watch(&self, on: bool) { self.watch.store(on, Ordering::Release); }
 

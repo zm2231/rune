@@ -119,7 +119,7 @@ impl Shadow {
     pub(crate) fn turn(&self) {
         let mut state = self.state.get();
         if state == Resample::Idle { return; }
-        if state.turn(self.log.on_screen()) {
+        if state.turn(self.log.landed()) {
             self.window.invalidateShadow();
         }
         self.state.set(state);

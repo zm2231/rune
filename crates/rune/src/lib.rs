@@ -173,6 +173,10 @@ pub use el::DropInfo;
 pub use el::El;
 pub use el::ElementShader;
 pub use el::FileDragId;
+#[cfg(feature = "test-support")]
+pub use el::FocusKind;
+#[cfg(feature = "test-support")]
+pub use el::FocusRequest;
 pub use el::GridRow;
 pub use el::GridTrack;
 pub use el::GrowthSpec;
@@ -196,6 +200,10 @@ pub use el::PillStyle;
 pub use el::PointerEvent;
 pub use el::PointerPress;
 pub use el::RadialRadius;
+#[cfg(feature = "test-support")]
+pub use el::Requested;
+#[cfg(feature = "test-support")]
+pub use el::RevealRequest;
 pub use el::ScrollFade;
 pub use el::ScrollSpec;
 pub use el::SelectionStyle;

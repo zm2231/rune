@@ -23,6 +23,8 @@ mod keys;
 mod pick;
 mod press;
 mod rects;
+#[cfg(feature = "test-support")]
+mod requested;
 mod scroll;
 mod window;
 
@@ -40,6 +42,9 @@ mod cold_tests;
 #[cfg(test)]
 #[path = "tx/wake_tests.rs"]
 mod wake_tests;
+
+#[cfg(feature = "test-support")]
+pub use requested::{FocusKind, FocusRequest, Requested, RevealRequest};
 
 #[cfg(test)]
 mod tests;

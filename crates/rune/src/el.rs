@@ -117,6 +117,8 @@ pub use text_spec::TextSpec;
 pub use text_spec::TextStroke;
 pub(crate) use tx::{Commit, FocusAsk, FullScreenRequest, HoverSnapshot, MotionSource, SelectRequest, SharedWindowRequest, SubtreeCaptureFn, SubtreeCaptureRequest, TraceCalls, innermost_hover_key};
 pub use tx::{Shell, Tx};
+#[cfg(feature = "test-support")]
+pub use tx::{FocusKind, FocusRequest, Requested, RevealRequest};
 pub(crate) use visual::{PaintContain, VisualFlags};
 pub use visual::{Visual, VisualCold};
 pub(crate) use visuals::{GradientGeometry, RadialGradient};

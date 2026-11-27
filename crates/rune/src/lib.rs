@@ -558,6 +558,7 @@ pub use runtime::PanicReport;
 pub use runtime::Pick;
 pub use runtime::Picked;
 pub use runtime::Pose;
+pub use runtime::Provided;
 pub use runtime::ResolvedTextStyle;
 pub use runtime::Runtime;
 pub use runtime::SceneClock;

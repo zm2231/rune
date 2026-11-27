@@ -589,6 +589,7 @@ pub use session_lock::SessionLockEvent;
 pub use session_lock::SessionLockHandle;
 pub use session_lock::session_lock_supported;
 pub use shape::Area;
+pub use shape::Dash;
 pub use shape::FillRule;
 pub use shape::Gradient as ShapeGradient;
 pub use shape::LineCap;

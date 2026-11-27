@@ -179,7 +179,7 @@ pub(crate) struct DiagramPaint {
 impl MarkdownStyle {
     pub fn from_kit(k: &Kit) -> MarkdownStyle {
         let c = &k.c;
-        let body = TextStyle { line_height: 22.4, ..k.ty.body };
+        let body = TextStyle { line_height: k.text_size(22.4), ..k.ty.body };
         let heading = |size, lh| TextStyle { size, weight: 600.0, line_height: lh, ..body };
         MarkdownStyle {
             text: c.text_base,
@@ -196,7 +196,7 @@ impl MarkdownStyle {
             body,
             headings: [heading(17.0, 24.0), heading(15.0, 24.0), heading(13.0, 20.0), heading(13.0, 20.0)],
             heading_color: None,
-            code_block: TextStyle { size: 13.0, line_height: 20.0, ..k.ty.mono },
+            code_block: TextStyle { size: k.text_size(13.0), line_height: k.text_size(20.0), ..k.ty.mono },
             code_text: None,
             plain_code_text: None,
             shell: None,
@@ -273,7 +273,7 @@ impl MarkdownStyle {
                 radius: k.radius.sm,
                 motion: k.motion.control,
                 hover_motion: k.motion.hover,
-                size: 16.0,
+                size: k.text_size(16.0),
                 left: None,
                 top: None,
                 active: None,
@@ -291,7 +291,7 @@ impl MarkdownStyle {
                 cluster_fill: k.alpha(c.text_base, if k.dark { 0.035 } else { 0.03 }),
                 note_fill: c.warning.bg,
                 note_border: c.warning.border,
-                font: TextStyle { size: 13.0, line_height: 18.0, ..k.ty.body },
+                font: TextStyle { size: k.text_size(13.0), line_height: k.text_size(18.0), ..k.ty.body },
                 max_width: 680.0,
                 min_scale: 0.75,
                 max_items: DEFAULT_DIAGRAM_MAX_ITEMS,

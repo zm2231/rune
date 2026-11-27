@@ -127,7 +127,7 @@ impl TextField {
     pub fn build(self, k: &Kit) -> El {
         let c = &k.c;
         let disabled = self.state == State::Disabled;
-        let body = TextStyle::new(14.0, 400.0).lh(21.0);
+        let body = k.text(TextStyle::new(14.0, 400.0).lh(21.0));
         let field = editor_input(k, &self.edit, body, c.text_strong, self.placeholder.clone(), c.text_weak)
             .grow(1.0)
             .shrink();

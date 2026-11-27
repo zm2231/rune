@@ -70,7 +70,7 @@ impl Kit {
         m.segmented = Some(super::metrics::SegmentedMetrics { height: g.height * s, ..g });
         m.disclosure_header_height = Some(self.disclosure_header_height() * s);
         let kb = self.keybind_metrics();
-        m.keybind = Some(super::metrics::KeybindMetrics { height: kb.height * s, ..kb });
+        m.keybind = Some(super::metrics::KeybindMetrics { height: kb.height * s, label: style(kb.label, s), ..kb });
         let d = self.dialog_metrics();
         m.dialog = Some(super::metrics::DialogMetrics { title: d.title.map(|t| style(t, s)), ..d });
         let r = self.popup_row_metrics();

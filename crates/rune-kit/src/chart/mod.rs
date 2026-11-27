@@ -119,7 +119,7 @@ pub(crate) fn show(format: &Format, v: f32) -> String {
 }
 
 pub(crate) fn label_font(k: &Kit) -> TextStyle {
-    let t = k.ty.small.lh(16.0);
+    let t = k.ty.small.lh(k.text_size(16.0));
     if t.features.is_empty() { t.features("'tnum' 1") } else { t }
 }
 

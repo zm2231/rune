@@ -287,6 +287,11 @@ impl FrameState {
     }
 
     #[inline]
+    pub(in crate::runtime) fn poll_asked(&mut self, clock: f64, wakes: &[Wake]) {
+        self.deadlines.poll_asked(clock, wakes);
+    }
+
+    #[inline]
     pub(in crate::runtime) fn schedule_app_wakes_from(&mut self, now: f64, wakes: impl IntoIterator<Item = Wake>) {
         for wake in wakes {
             self.deadlines.insert_app(wake.deadline(now));
@@ -337,6 +342,12 @@ impl FrameState {
     #[inline]
     pub(in crate::runtime) fn wake_deadlines(&self) -> Vec<f64> {
         self.deadlines.all()
+    }
+
+    #[cfg(test)]
+    #[inline]
+    pub(in crate::runtime) fn polls_stacking(&self) -> bool {
+        self.deadlines.polls_stacking()
     }
 
     #[cfg(test)]

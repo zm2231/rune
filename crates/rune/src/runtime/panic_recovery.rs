@@ -475,17 +475,19 @@ impl RuntimeCore {
         if self.is_panicked() {
             return Some(false);
         }
-        if !self.panic_recovery_enabled() {
-            let changed = crate::tooling::perf_warn::timed("poll", || app.poll(clock, one));
-            return Some(self.frame.record_poll(changed));
-        }
-        match catch_unwind(AssertUnwindSafe(|| crate::tooling::perf_warn::timed("poll", || app.poll(clock, one)))) {
-            Ok(changed) => Some(self.frame.record_poll(changed)),
-            Err(payload) => {
-                self.handle_caught_panic(app, PanicPhase::Poll, payload);
-                None
+        let changed = if self.panic_recovery_enabled() {
+            match catch_unwind(AssertUnwindSafe(|| crate::tooling::perf_warn::timed("poll", || app.poll(clock, one)))) {
+                Ok(changed) => changed,
+                Err(payload) => {
+                    self.handle_caught_panic(app, PanicPhase::Poll, payload);
+                    return None;
+                }
             }
-        }
+        } else {
+            crate::tooling::perf_warn::timed("poll", || app.poll(clock, one))
+        };
+        self.frame.poll_asked(clock, &one.wakes);
+        Some(self.frame.record_poll(changed))
     }
 
     /// Runs a handler closure on `out`, catching panics when panic recovery is enabled and

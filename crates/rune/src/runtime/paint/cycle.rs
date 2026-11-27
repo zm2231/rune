@@ -222,7 +222,7 @@ impl RuntimeCore {
         self.loop_step_with(dt, check, None)
     }
 
-    #[cfg_attr(target_arch = "wasm32", allow(dead_code))]
+    #[cfg(not(target_arch = "wasm32"))]
     pub(crate) fn loop_step_polled(&mut self, app: &mut dyn AppDriver, dt: f64, woke: bool) -> Result<Vec<u32>, &'static str> {
         self.loop_step_with(dt, checking(), Some((app, woke)))
     }

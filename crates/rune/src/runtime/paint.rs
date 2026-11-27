@@ -9,6 +9,7 @@ pub(super) mod build;
 pub(crate) use build::subtree::SubtreeCapture;
 pub(super) mod cache_layer;
 pub(super) mod content;
+pub(super) mod dash;
 pub(super) mod exit_mask;
 pub(super) mod grid;
 pub(super) mod helpers;

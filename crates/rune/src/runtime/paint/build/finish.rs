@@ -193,6 +193,7 @@ impl RuntimeCore {
         self.keep_begin(tree_order, vp, default_ring, &sel_ranges, &mark_ranges);
         let active_cache: Option<ActiveCache> = None;
         self.paint.pixel_snap.begin_frame(self.t, [vp[2], vp[3]]);
+        self.paint.dash_counts.begin_frame();
         PaintFrameInit {
             video_clock,
             video_signature,

@@ -4,7 +4,8 @@
 //! stayed hidden that long. The device waits for the next show, which takes it rather than
 //! making another (hex#1268). Prints
 //! how long each show waits for its first present, and the process's private memory along the
-//! way. Opens overlays, so it only runs with RUNE_GUI_TESTS=1 in a desktop session.
+//! way. Opens overlays, so it only runs with RUNE_GUI_TESTS=1 in a desktop session, on Windows and
+//! Linux.
 
 pub fn main() { lazy::main() }
 

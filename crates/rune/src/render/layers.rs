@@ -130,7 +130,7 @@ impl Layers {
         }
     }
 
-    #[cfg(not(any(target_os = "macos", target_arch = "wasm32")))]
+    #[cfg(not(target_arch = "wasm32"))]
     pub(super) fn clear_all(&mut self) {
         self.plan.clear();
         self.targets.clear();

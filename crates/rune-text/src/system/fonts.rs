@@ -198,6 +198,7 @@ impl TextSystem {
             animated_icons: AnimatedIcons::default(),
             shaped: 0,
             rebroken: 0,
+            laid: 0,
             cluster_scratch: Vec::new(),
             ink_spans: Vec::new(),
             coords_scratch: Vec::new(),

@@ -273,7 +273,13 @@ fn reuse_flattened_slice(
             let new_idx = new_start + k;
             let slot = &mut ctx.old_nodes[flat.start + k];
             taffy.reuse_slot(slot.taffy, new_idx as u32);
-            let mut n = Node::take_moved(slot);
+            let stub = Node::moved_stub(slot);
+            let mut n = std::mem::replace(slot, stub);
+            if !n.text.as_ref().is_some_and(|t| t.cold.live.is_some()) {
+                if n.input.is_some() || !matches!(n.text_layout, Some(TextLayout::Single(_))) { n.text_layout = None; n.elided = None; }
+                n.clear_tabular_layout();
+            }
+            n.clear_run_layout();
             n.scale_track = false;
             n.group_fade = false;
             n.virtual_mount = if k == 0 { el.flags.has(crate::el::ElFlags::VIRTUAL_MOUNT) } else { false };

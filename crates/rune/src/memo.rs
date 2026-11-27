@@ -445,6 +445,9 @@ pub fn as_next_build<R>(f: impl FnOnce() -> R) -> R {
 /// # }
 /// ```
 ///
+/// `id` is the item's stable identity (`m.id` above), never its position: an index-keyed row
+/// is renamed when one is inserted above it, so one insert misses every memo below.
+///
 /// Anything the closure reads that can change belongs in `version`, apart from `Cx::window_size`,
 /// `Cx::layout`, `Cx::layout_with`, `Cx::layout_size` and `Cx::caret`, which are tracked; see the
 /// [module docs](mod@crate::memo) for handlers, live values and what else invalidates. Outside a view (a test calling a view function directly)
@@ -513,6 +516,10 @@ fn memo_inner(key: String, version: u64, region: bool, build: &mut dyn FnMut() -
                     reused = Some(e.built.clone());
                 }
             }
+        }
+        #[cfg(feature = "frame-profile")]
+        if store {
+            crate::frame::live_log::memo(if reused.is_some() { 0 } else if s.cache.entries.contains_key(name) { 1 } else { 2 });
         }
         if let Some(built) = reused {
             if !s.cache.nested_scratch.is_empty() {

@@ -4,7 +4,7 @@ impl RuntimeCore {
     /// Answers the waiting or shown share with `Ok(None)`, and runs any queued share callbacks
     /// now while the window's state is still alive. A callback that shares again is answered
     /// too, up to a bound against one that always shares again.
-    #[cfg_attr(target_arch = "wasm32", allow(dead_code))]
+    #[cfg(any(not(target_arch = "wasm32"), test))]
     pub(crate) fn cancel_shares(&mut self, app: &mut dyn AppDriver) {
         for _ in 0..64 {
             self.dismiss_share();

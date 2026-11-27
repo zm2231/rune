@@ -8,7 +8,7 @@
 mod buffer;
 pub(crate) mod input;
 #[cfg(target_os = "linux")]
-mod linux;
+pub(crate) mod linux;
 mod machine;
 
 pub use input::AudioInputCallback;

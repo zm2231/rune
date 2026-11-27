@@ -26,6 +26,7 @@ use crate::time::Instant;
 use crate::window::chrome::sync_platform_core;
 use crate::window::handle::native_window_number;
 use crate::window::host::Host;
+use crate::window::host::render::FrameProfile;
 use crate::window::host::stepping::FrameMove;
 use crate::window::state::FirstFrame;
 use crate::window::warm_frame::warm_instances;
@@ -252,6 +253,8 @@ impl Host {
             now: None,
             encoded: None,
             sent: false,
+            profile: FrameProfile::default(),
+            whole: None,
             redraw_stage: crate::frame::stage::StageGuard::enter(crate::frame::stage::FrameStage::Redraw),
         };
         host_step::run(&mut frame);
@@ -268,6 +271,8 @@ struct CpuWindowFrame<'a> {
     /// This frame sent pixels to the display.
     sent: bool,
     redraw_stage: crate::frame::stage::StageGuard,
+    profile: FrameProfile,
+    whole: Option<&'static str>,
 }
 
 impl FrameHost for CpuWindowFrame<'_> {
@@ -275,6 +280,7 @@ impl FrameHost for CpuWindowFrame<'_> {
     type Prepared = Option<Vec<[u32; 4]>>;
 
     fn gate(&mut self) -> Gate {
+        self.profile.mark_entry();
         let Some(l) = self.host.win.as_mut() else { return Gate::Skip };
         let Some(cpu) = l.native.mode.cpu() else { return Gate::Skip };
         // The display threw away what the window showed and asks for it again: the window is in
@@ -298,6 +304,7 @@ impl FrameHost for CpuWindowFrame<'_> {
     }
 
     fn before_acquire(&mut self) {
+        self.profile.mark_start();
         if !self.resizing { self.host.step_frame(crate::time::now()); }
         let Some(l) = self.host.win.as_mut() else { return };
         l.backoff_step(BackoffEvent::Lapsed);
@@ -307,7 +314,10 @@ impl FrameHost for CpuWindowFrame<'_> {
         }
     }
 
-    fn acquire(&mut self) -> Acquire<()> { Acquire::Ready(()) }
+    fn acquire(&mut self) -> Acquire<()> {
+        self.profile.mark_acquired();
+        Acquire::Ready(())
+    }
 
     fn step_runtime(&mut self) -> StepInfo {
         let _runtime = crate::frame::stage::StageGuard::enter(crate::frame::stage::FrameStage::Runtime);
@@ -316,6 +326,7 @@ impl FrameHost for CpuWindowFrame<'_> {
         let (animating, dt) = self.host.app.clock_advance(&mut self.host.clock, now, false);
         let _ = self.host.app.rt_mut().take_hold_frame();
         crate::marks::mark_once(&FIRST_LAYOUT, "frame.first.layout");
+        self.profile.mark_built();
         StepInfo { runtime_animating: animating, animating, dt, update_ms: 0.0, presents_at: None }
     }
 
@@ -347,6 +358,7 @@ impl FrameHost for CpuWindowFrame<'_> {
             cpu.painter.fill_masks(&mut rt.text.atlas);
         }
         crate::marks::mark_once(&FIRST_MASKS, "frame.first.masks");
+        self.profile.mark_uploaded();
         let scene = Scene::new(&rt.instances, &rt.text.atlas, &rt.images, (width, height), rt.clear_color())
             .srgb_blend(rt.srgb_blend())
             .fade_stops(rt.fade_stops())
@@ -425,6 +437,7 @@ impl FrameHost for CpuWindowFrame<'_> {
     }
 
     fn render(&mut self, prepared: &mut Option<Vec<[u32; 4]>>, _info: &StepInfo) -> bool {
+        self.profile.mark_encoded();
         let Some(rects) = prepared.as_deref() else { return false };
         let Some(l) = self.host.win.as_mut() else { return false };
         let Some(cpu) = l.native.mode.cpu() else { return false };
@@ -432,16 +445,19 @@ impl FrameHost for CpuWindowFrame<'_> {
         // wants the window's pixels: the request that asked for this frame may be why.
         let owed = self.owed || (rects.is_empty() && cpu.frames.exposed(true));
         let put = if owed { Put::All } else { Put::Rects(rects) };
+        if owed { self.whole = Some("repaint owed"); }
         let _present = crate::frame::stage::StageGuard::enter(crate::frame::stage::FrameStage::Present);
         // winit asks the compositor for the next frame's time with what is committed now.
         if owed || !rects.is_empty() { l.window.pre_present_notify(); }
         self.sent = cpu.frames.present(put);
+        self.profile.mark_submitted();
         false
     }
 
-    fn submit_and_present(&mut self, prepared: Option<Vec<[u32; 4]>>, _info: &StepInfo) -> Instant {
+    fn submit_and_present(&mut self, prepared: Option<Vec<[u32; 4]>>, info: &StepInfo) -> Instant {
         self.encoded = self.host.frame_reports.stamp();
         crate::window::frame_presented();
+        if let Some(rects) = &prepared { self.profile.build_cpu_frame(self.host.app.rt_mut(), info.animating, rects, self.whole); }
         if prepared.is_some() {
             let ids = self.host.app.rt_mut().take_after_presented();
             self.host.record_window_presented(ids, Some(crate::frame::after_presented::WaitKind::NextTurn { ready: false }));
@@ -504,6 +520,7 @@ impl FrameHost for CpuWindowFrame<'_> {
             }
         }
         self.host.meter.set_pacing(l.pacing_state(!self.host.idle));
+        self.profile.flush(self.host, info.animating, next_tick);
     }
 }
 

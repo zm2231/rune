@@ -1,6 +1,7 @@
 //! A handler's wake deadline: unrepresentable times never panic, and never keep the window awake.
 
 use super::*;
+use crate::runtime::Wake;
 
 #[test]
 fn an_infinite_or_unrepresentable_deadline_never_panics() {
@@ -12,11 +13,11 @@ fn an_infinite_or_unrepresentable_deadline_never_panics() {
 
     // A finite deadline past Duration's range waits a year instead of panicking.
     tx.wake_at(f64::MAX);
-    assert_eq!(tx.wakes, [std::time::Duration::from_secs(31_536_000)]);
+    assert_eq!(tx.wakes, [Wake::At(31_536_000.0)]);
 
-    // A reachable deadline still waits exactly as long as it asks.
+    // A reachable deadline keeps the time it asks for, past or not.
     tx.wake_at(2.5);
-    assert_eq!(tx.wakes[1], std::time::Duration::from_secs_f64(2.5));
+    assert_eq!(tx.wakes[1], Wake::At(2.5));
     tx.wake_at(-5.0);
-    assert_eq!(tx.wakes[2], std::time::Duration::ZERO, "a deadline already past wakes the next frame");
+    assert_eq!(tx.wakes[2], Wake::At(-5.0), "a deadline already past wakes the next frame");
 }

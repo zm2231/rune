@@ -92,7 +92,7 @@ pub struct Tx {
     pub(crate) relayout: bool,
     /// The viewport moved only because the window's own resize animation stepped it.
     pub(crate) window_step: bool,
-    pub(crate) wakes: Vec<std::time::Duration>,
+    pub(crate) wakes: Vec<crate::runtime::Wake>,
     /// `Tx::request_poll`: asks for another `poll` round in this frame (or a wake on the next
     /// turn when called outside a frame, such as from `AppHandle::update`).
     pub(crate) request_poll: bool,
@@ -241,11 +241,30 @@ impl Tx {
         if let Some(trace) = self.cold.as_deref_mut().and_then(|cold| cold.trace.as_mut()) { trace.channels.push((name, kind, value)); }
     }
 
-    /// Wake the app's poll hook after an unscaled duration. Every deadline due by a frame
-    /// collapses into that frame's one poll, so asking on every poll never adds polls.
-    /// This schedules a frame, not a view commit; poll returns true if state changed.
+    /// Wake the app's poll hook after an unscaled duration. This schedules a frame, not a view
+    /// commit; poll returns true if state changed. No timer thread is created.
+    ///
+    /// Each wake fires once, and wakes stack: one asked before still fires when an earlier
+    /// poll runs in between, and deadlines due by the same frame share its one poll. So a
+    /// poll that asks `wake_after(d)` on every run starts a new chain of wakes each time
+    /// something else makes it run, and an idle window polls more and more often (debug
+    /// builds say so once more than 8 are pending). To repeat, either ask only when arming
+    /// the timer, or ask [`Tx::wake_at`] on a fixed schedule, which a repeat of the same
+    /// deadline doesn't add to:
+    ///
+    /// ```
+    /// # struct State { next: f64 }
+    /// fn poll(s: &mut State, clock: f64, tx: &mut rune::Tx) -> bool {
+    ///     while s.next <= clock {
+    ///         s.next += 0.25;
+    ///     }
+    ///     tx.wake_at(s.next);
+    ///     false
+    /// }
+    /// ```
+    ///
     /// For debounce, keep the latest due time in app state and reschedule the remaining
-    /// duration when an earlier wake arrives. No timer thread is created.
+    /// duration when an earlier wake arrives.
     ///
     /// `wake_after(Duration::ZERO)` from the poll asks for the next frame: a poll that steps
     /// its own animation from the frame clock keeps a shown window or overlay drawing at the
@@ -256,7 +275,7 @@ impl Tx {
     pub fn wake_after(&mut self, duration: std::time::Duration) {
         #[cfg(feature = "frame-profile")]
         crate::frame::live_log::waker(std::panic::Location::caller(), duration);
-        self.wakes.push(duration);
+        self.wakes.push(crate::runtime::Wake::After(duration));
     }
 
     /// Ask for `poll` to run again for work queued in state.
@@ -359,26 +378,29 @@ impl Tx {
         if self.scale.is_finite() && self.scale > 0.0 { self.scale } else { 1.0 }
     }
 
+    const LONGEST_WAKE: std::time::Duration = std::time::Duration::from_secs(31_536_000);
+
     /// The wait from `clock` to `due`, for a deadline a handler asked for: `None` when `due` is
     /// infinite or NaN (it never wakes), and a year for a finite deadline past `Duration`'s
     /// range, so a computed deadline can't panic in the app's handler.
     pub(crate) fn wake_delay(due: f64, clock: f64) -> Option<std::time::Duration> {
         if !due.is_finite() { return None; }
-        Some(std::time::Duration::try_from_secs_f64((due - clock).max(0.0)).unwrap_or(std::time::Duration::from_secs(31_536_000)))
+        Some(std::time::Duration::try_from_secs_f64((due - clock).max(0.0)).unwrap_or(Tx::LONGEST_WAKE))
     }
 
-    /// Wake the app's poll hook once the clock reaches `due` (seconds on [`Tx::clock`]), as
-    /// [`Tx::wake_after`] does for the time left; a deadline already past wakes the next
-    /// frame, and an infinite or NaN one never wakes. A timed state stores its deadline and
-    /// asks for it here, and its poll checks `clock >= due` to fire the timer as an event.
+    /// Wake the app's poll hook once the clock reaches `due` (seconds on [`Tx::clock`]); a
+    /// deadline already past wakes the next frame, an infinite or NaN one never wakes, and a
+    /// finite one past `Duration`'s range waits a year. A timed state stores its deadline and
+    /// asks for it here, and its poll checks `clock >= due` to fire the timer as an event. Like
+    /// [`Tx::wake_after`]'s, the wake fires once, but asking again for a deadline already
+    /// pending (to within a microsecond) adds nothing, so a poll may ask on every run.
     #[cfg_attr(feature = "frame-profile", track_caller)]
     pub fn wake_at(&mut self, due: f64) {
-        // A deadline no clock can reach (infinite or NaN) never wakes, and one past `Duration`'s
-        // range waits a year, rather than panicking in the app's handler.
-        let Some(wake) = Tx::wake_delay(due, self.clock) else { return };
+        let Some(wait) = Tx::wake_delay(due, self.clock) else { return };
         #[cfg(feature = "frame-profile")]
-        crate::frame::live_log::waker(std::panic::Location::caller(), wake);
-        self.wakes.push(wake);
+        crate::frame::live_log::waker(std::panic::Location::caller(), wait);
+        let due = if wait == Tx::LONGEST_WAKE { self.clock + wait.as_secs_f64() } else { due };
+        self.wakes.push(crate::runtime::Wake::At(due));
     }
 
     /// This handler changed only [`Live`](crate::Live) values (a canvas camera's

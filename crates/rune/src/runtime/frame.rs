@@ -268,8 +268,8 @@ impl RuntimeCore {
         let (polled, due) = self.frame.begin_frame_poll(self.clock);
         let due_touch = self.pointer.touch_hold_deadline().is_some_and(|d| d <= self.clock);
         let due_help = self.pointer.help_wait_due(self.clock);
-        self.frame.idle_frame_begins(self.animating, polled || due > 0 || due_touch || due_help, live_woke);
-        self.frame.drain_due_wakes(due);
+        self.frame.idle_frame_begins(self.animating, polled || due || due_touch || due_help, live_woke);
+        if due { self.frame.drain_due_wakes(self.clock); }
         self.fire_hover_delays();
         self.fire_press_repeat();
         self.fire_edge_scroll();
@@ -411,7 +411,7 @@ impl RuntimeCore {
             self.latch_requests(app, &mut tx);
         }
         self.release_files();
-        self.schedule_wakes(tx.wakes.drain(..));
+        self.schedule_tx_wakes(tx.wakes.drain(..));
         if self.edit.caret_watch && self.caret_moved(None) { self.commit.dirty = true; }
         if self.app_drag_view_dirty() { self.commit.dirty = true; }
         let read_moved = self.layout_reads_moved();

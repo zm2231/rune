@@ -263,9 +263,9 @@ pub(super) struct CascadeFont {
     via: Option<CFRetained<CTFont>>,
 }
 
-// SAFETY: a `CTFont` is immutable once made, and CoreText documents its font objects as safe
-// to use from several threads at once. This wrapper holds two of them and nothing else: no
-// cell, no lock, no state of its own that a second thread could change.
+// SAFETY: the wrapper holds two retained `CTFont`s and nothing else. Moving it to another
+// thread moves those references, and Core Foundation's retain and release are atomic, so the
+// thread that drops it may be any thread.
 unsafe impl Send for CascadeFont {}
 // SAFETY: same as `Send` above — both `CTFont` handles are immutable and thread-safe.
 unsafe impl Sync for CascadeFont {}

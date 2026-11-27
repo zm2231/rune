@@ -324,6 +324,7 @@ impl Measurement<'_> {
     /// Places every node from `taffy`'s layout: ids, local and window rects, insets, and
     /// anchored overlays beside their anchors.
     pub(super) fn place(&mut self, taffy: &LayoutEngine, nodes: &mut [Node]) {
+        let _place_time = crate::frame::profile::Scope::new(crate::frame::profile::Phase::Place);
         self.node_index.rebuild(nodes.len());
         let mut deferred = Vec::new();
         for i in 0..nodes.len() {
@@ -449,6 +450,7 @@ impl Measurement<'_> {
     /// margins), through its style. Records each clamped node's unclamped style in `saved` so
     /// a later `Relayout` can restore it before re-fitting. True when any changed.
     pub(super) fn fit_anchored(&self, taffy: &mut LayoutEngine, nodes: &[Node], saved: &mut Vec<(usize, CompactStyle)>) -> bool {
+        let _place_time = crate::frame::profile::Scope::new(crate::frame::profile::Phase::Place);
         let mut changed = false;
         for (i, n) in nodes.iter().enumerate() {
             let Some(a) = n.above.as_ref().filter(|a| a.fit) else { continue };

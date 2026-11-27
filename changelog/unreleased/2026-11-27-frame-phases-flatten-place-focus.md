@@ -1,0 +1,1 @@
+- With `frame-profile`, `take_frame_phases` and `PHASES` add `flatten`, `place` and `focus` phases (nine instead of six), and each `RUNE_FRAME_LOG` line, the live frame log, the `rune-frame-profile` summary and interaction metrics report them, so commit time outside view, layout and apply is no longer one unattributed lump.

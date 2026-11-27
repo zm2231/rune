@@ -320,6 +320,7 @@ pub(crate) fn emit_phase(phase: crate::frame::profile::Phase, boundary: StageBou
         crate::frame::profile::Phase::Text => FrameStage::Text,
         crate::frame::profile::Phase::Paint => FrameStage::Paint,
         crate::frame::profile::Phase::Apply => FrameStage::Apply,
+        crate::frame::profile::Phase::Flatten | crate::frame::profile::Phase::Place | crate::frame::profile::Phase::Focus => return,
     };
     emit_slow(stage, boundary);
 }

@@ -221,6 +221,7 @@ impl EmitCtx<'_> {
             bold_text: self.bold_text,
             missed_virtual_memo: false,
         };
+        let _flatten_time = crate::frame::profile::Scope::new(crate::frame::profile::Phase::Flatten);
         let res = flatten::flatten_with_buf(
             el,
             flatten::Place::child(parent_idx, pos, motion, in_row, parent_row),

@@ -127,7 +127,8 @@ impl Renderer<'_> {
         }
         match self.missing_image {
             MissingImage::Glyph => {
-                let glyph = BROKEN_PIXELS.with(|p| el().size(16.0, 16.0).pixels(p).a11y_hidden());
+                let side = self.s.broken_glyph;
+                let glyph = BROKEN_PIXELS.with(|p| el().size(side, side).pixels(p).a11y_hidden());
                 row().role("image").label(alt).w_full().cursor(Cursor::ZoomIn).child(glyph).child(alt_el.shrink())
             }
             MissingImage::AltText => {

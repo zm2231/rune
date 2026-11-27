@@ -93,7 +93,6 @@ impl Host {
 
     pub(super) fn on_keyboard_input(&mut self, event_loop: &ActiveEventLoop, event: winit::event::KeyEvent) {
         let Some(l) = self.win.as_mut() else { return };
-        if crate::share::escape_closes_picker(&l.window, &event) { return; }
         let app = &mut *self.app;
         #[cfg(all(unix, not(target_os = "macos"), not(target_os = "ios"), not(target_os = "android")))]
         if self.wayland && crate::platform::wayland::serial::wire::has_listeners() {

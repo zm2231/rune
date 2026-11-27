@@ -226,7 +226,7 @@ consumes them:
   `NativeSurface` imports zero-copy GPU video frames (macOS `IOSurface` via `CVMetalTextureCache`,
   Windows D3D shared textures, Linux dmabufs; see `examples/video-tiles`); `rune-media` provides
   `Player`, `Thumbnails`, `Recorder`, `AudioOutput`, and `Voice` (full-duplex, echo-cancelled call
-  audio on macOS and iOS; see `examples/voice-loopback`).
+  audio on macOS, iOS and Linux; see `examples/voice-loopback`).
 
 ## Accessibility
 

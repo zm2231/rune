@@ -186,7 +186,7 @@ impl RuntimeCore {
         let wall = self.now_clock();
         let keep = &self.paint.keep.cycles;
         if wall + WAKE_SLACK < due || keep.mixed || !keep.icons.is_empty() || keep.generation != self.commit.commits || keep.slots.is_empty()
-            || keep.slots.len() != self.motion.loops_len() || self.reduced_motion || self.time_scale <= 0.0
+            || keep.slots.len() + self.unseen_loops() != self.motion.loops_len() || self.reduced_motion || self.time_scale <= 0.0
             || !self.live_visible() || !self.rests_except_loop() || self.tracing()
             || self.scene.store().running()
             || self.poll_wake_deadline().is_some_and(|d| d <= wall)
@@ -223,7 +223,7 @@ impl RuntimeCore {
         let virtual_check = check && self.wall_start.is_none();
         let wall = if virtual_check { self.clock + dt } else { self.now_clock() };
         let keep = &self.paint.keep.cycles;
-        let loops = keep.slots.len() + keep.rotations.len() + 2 * keep.slides.len();
+        let loops = keep.slots.len() + keep.rotations.len() + 2 * keep.slides.len() + self.unseen_loops();
         let has_icons = !keep.icons.is_empty();
         let has_loops = !self.motion.loops_is_empty();
         let max_dt = if !self.animating && keep.slides.is_empty() && let Some(step) = self.ambient {
@@ -302,6 +302,18 @@ impl RuntimeCore {
     /// `RUNE_LOOP_CHECK=1` is set (`checking`).
     pub(crate) fn loop_check_on(&self) -> bool { checking() }
 
+    /// Cycles and turning icons paint didn't see. Neither moves its own bounds, so an ordinary
+    /// frame draws none of them either and a step passes over them.
+    fn unseen_loops(&self) -> usize {
+        self.motion.loop_ids().filter(|id| self.tree.node_index.get(id).is_some_and(|&i| self.unseen_loop(i))).count()
+    }
+
+    fn unseen_loop(&self, i: usize) -> bool {
+        use rune_motion::LoopKind::{OpacityCycle, Rotation, RotationPaced};
+        !self.paint.seen.get(i).copied().unwrap_or(false)
+            && matches!(self.tree.nodes[i].looping.as_ref().map(|l| l.kind), Some(OpacityCycle(_) | Rotation | RotationPaced { .. }))
+    }
+
     /// Why a loop on screen has no slot or window (`loop_step`'s answer): the first such loop's
     /// reason, from what paint read.
     fn loop_refusal(&self) -> &'static str {
@@ -309,7 +321,8 @@ impl RuntimeCore {
         if let Some(why) = c.missed { return why; }
         for id in self.motion.loop_ids() {
             let Some(&i) = self.tree.node_index.get(&id) else { continue };
-            if c.slots.iter().any(|s| s.node == i)
+            if self.unseen_loop(i)
+                || c.slots.iter().any(|s| s.node == i)
                 || c.rotations.iter().any(|s| s.node == i)
                 || c.slides.iter().any(|s| s.window == i || s.counter == i)
             {
@@ -319,8 +332,7 @@ impl RuntimeCore {
             match n.looping.as_ref().map(|l| l.kind) {
                 Some(rune_motion::LoopKind::OpacityCycle(_)) => {
                     let parent = n.parent.map_or_else(|| self.root_inh(), |p| self.paint.inh_scratch[p]);
-                    return if !self.paint.seen.get(i).copied().unwrap_or(false) { "a cycle out of sight" }
-                        else if !n.a11y.hidden { "a cycle screen readers see" }
+                    return if !n.a11y.hidden { "a cycle screen readers see" }
                         else if self.tree.nodes.get(i + 1).is_some_and(|m| m.parent == Some(i)) { "a cycle with children" }
                         else if n.vis.layer_opacity != 1.0 || n.vis.paint_alpha != 1.0 { "a cycle that fades itself" }
                         else if parent.in_cache() || parent.skip_paint() || parent.turn != 0 { "a cycle in a layer" }
@@ -330,8 +342,7 @@ impl RuntimeCore {
                 Some(rune_motion::LoopKind::Rotation | rune_motion::LoopKind::RotationPaced { .. }) => {
                     let inh = self.paint.inh_scratch.get(i).copied().unwrap_or_default();
                     let parent = n.parent.map_or_else(|| self.root_inh(), |p| self.paint.inh_scratch[p]);
-                    return if !self.paint.seen.get(i).copied().unwrap_or(false) { "a rotation out of sight" }
-                        else if self.tree.nodes.get(i + 1).is_some_and(|m| m.parent == Some(i)) { "a rotation with children" }
+                    return if self.tree.nodes.get(i + 1).is_some_and(|m| m.parent == Some(i)) { "a rotation with children" }
                         else if inh.in_cache() || inh.skip_paint() || inh.turn != 0 || parent.in_cache() || parent.skip_paint() || parent.turn != 0 { "a rotation in a layer" }
                         else if n.handlers.get().is_some() || n.focus.get().is_some() || n.vis_flags.hit() { "a rotation that takes input" }
                         else if n.vis.icon.is_none() { "a rotation without an icon" }
@@ -531,3 +542,7 @@ impl RuntimeCore {
 #[cfg(test)]
 #[path = "cycle_tests.rs"]
 mod tests;
+
+#[cfg(test)]
+#[path = "cycle_wake_tests.rs"]
+mod wake_tests;

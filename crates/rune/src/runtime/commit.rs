@@ -11,6 +11,7 @@ macro_rules! measurement {
             system_reduced_motion: $core.host.system_reduced_motion,
             pointer_locked: $core.pointer_locked(),
             pointer_mode: $core.pointer_mode(),
+            quick_look_open: $core.quick_look_open(),
             // The window's controls are in its points; the view's are over the zoom.
             titlebar_inset: $core.host.titlebar_inset / $core.host.zoom.k,
             chrome: $core.host.titlebar.insets.zoomed($core.host.zoom.k),
@@ -564,6 +565,7 @@ pub(super) struct Measurement<'a> {
     pub(super) system_reduced_motion: bool,
     pub(super) pointer_locked: bool,
     pub(super) pointer_mode: crate::PointerMode,
+    pub(super) quick_look_open: bool,
     pub(super) titlebar_inset: f32,
     pub(super) chrome: crate::ChromeInsets,
     pub(super) safe_area: [f32; 4],

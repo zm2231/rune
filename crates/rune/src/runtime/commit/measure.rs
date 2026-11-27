@@ -298,6 +298,7 @@ impl Measurement<'_> {
             | (u32::from(self.pointer_locked) << 2)
             | (u32::from(self.window_backdrop.to_u8()) << 3)
             | (u32::from(self.renderer_kind.to_u8()) << 6)
+            | (u32::from(self.quick_look_open) << 7)
             | (u32::from(self.window_backdrop_supported) << 25)
             | (u32::from(self.pointer_mode.to_u8()) << 26);
         [self.titlebar_inset.to_bits(), leading, trailing, height, top, flags]
@@ -386,6 +387,7 @@ impl Measurement<'_> {
             system_reduced_motion: this.system_reduced_motion,
             pointer_locked: this.pointer_locked,
             pointer_mode: this.pointer_mode,
+            quick_look_open: this.quick_look_open,
             reduced_motion: this.system_reduced_motion,
             time_scale: this.time_scale,
             zoom: 1.0,

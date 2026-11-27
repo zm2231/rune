@@ -388,6 +388,7 @@ impl FrameHost for WebFrameHost<'_> {
                 None => {}
             }
         }
+        crate::quick_look::refuse(self.r.app.rt_mut());
         if self.r.app.rt().share_requested() {
             let shared = self.r.shared.clone();
             if let Some(shown) = self.r.app.rt_mut().take_share(Arc::new(move || shared.wake_app())) { crate::share::web::show(shown); }

@@ -275,6 +275,7 @@ pub(crate) fn flush_requests_with(rt: &mut RuntimeCore, app: &mut dyn AppDriver,
         rt.refuse_file_dialog("native file dialogs are unsupported in embedded views");
     }
     rt.refuse_share("share sheets are unsupported in embedded views");
+    crate::quick_look::refuse(rt);
     if !preserve_shell {
         rt.shell_request = None;
         rt.host.user_close_request = false;

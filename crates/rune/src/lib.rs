@@ -21,6 +21,7 @@ mod overlay;
 mod platform;
 mod popup_menu;
 mod power;
+mod quick_look;
 mod quit;
 mod session_lock;
 mod share;
@@ -444,6 +445,7 @@ pub use print::print_pages;
 pub use print::print_pdf;
 pub use print::print_pixels;
 pub use print::print_supported;
+pub use quick_look::QuickLook;
 pub use quit::QuitReason;
 #[cfg(not(target_arch = "wasm32"))]
 pub use quit::exit_deadline;

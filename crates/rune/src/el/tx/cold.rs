@@ -249,6 +249,8 @@ tx_cold_fields! {
             emoji_family: Option<Option<String>>,
             /// `Tx::record_rewind`.
             rewind: Option<Option<crate::rewind::Rewind>>,
+            /// `Tx::quick_look`: `Some(Some(look))` shows, `Some(None)` closes.
+            quick_look: Option<Option<crate::QuickLook>>,
             /// `Tx::focus` and `Tx::return_focus`: the key, whether its ring shows, and which asked.
             focus_to: Option<(String, bool, FocusAsk)>,
         }

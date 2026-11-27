@@ -125,6 +125,8 @@ pub struct Tx {
     pub(crate) window_key: Option<Rc<str>>,
     /// Confirmed maximized state of the host window (`Tx::window_maximized`).
     pub(crate) window_maximized: bool,
+    /// `Tx::quick_look_open`.
+    pub(crate) quick_look_open: bool,
     /// Platform-applied programmatic pointer mode (`Tx::pointer_mode`).
     pub(crate) pointer_mode: crate::PointerMode,
     /// Programmatic pointer mode requested during this handler or `poll` (`Tx::set_pointer_mode`).

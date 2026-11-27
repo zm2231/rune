@@ -699,6 +699,11 @@ impl<S: 'static> Runtime<S> {
         self.with_scoped_driver(|core, app| core.cancel_file_dialogs(app));
     }
     #[cfg(test)]
+    pub(crate) fn cancel_shares(&mut self) {
+        let (core, mut app) = self.split_mut();
+        core.cancel_shares(&mut app);
+    }
+    #[cfg(test)]
     #[inline(always)]
     pub(crate) fn file_dialog_json(&self) -> Option<serde_json::Value> { self.core().file_dialog_json() }
     #[inline(always)]

@@ -384,12 +384,13 @@ impl Host {
     }
 
     /// Begins programmatic quit (`Windows::exiting` carries out its effects), cancels any open
-    /// pop-up or file dialog (a tracking menu holds the event loop until it ends), and exits the
-    /// event loop unless suppressed.
+    /// pop-up, file dialog or share picker (a tracking menu holds the event loop until it ends),
+    /// and exits the event loop unless suppressed.
     pub(in crate::window::host) fn quit_from(&mut self, event_loop: &ActiveEventLoop, after: crate::quit::After) {
         let suppress = crate::quit::start_programmatic_quit(after);
         self.app.popup_cancel(&mut self.popup);
         self.app.file_dialog_cancel(&mut self.file_dialog);
+        self.app.share_cancel();
         if !suppress {
             event_loop.exit();
         }
@@ -601,6 +602,7 @@ impl Host {
             if self.life.finished() || event_loop.exiting() {
                 self.app.popup_cancel(&mut self.popup);
                 self.app.file_dialog_cancel(&mut self.file_dialog);
+                self.app.share_cancel();
                 return;
             }
             if self.gpu_loss_failed() {

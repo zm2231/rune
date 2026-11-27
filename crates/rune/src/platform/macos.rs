@@ -26,6 +26,7 @@ mod pointer;
 pub(crate) mod presence;
 mod presentation;
 pub(crate) mod restorable_state;
+mod run_loop;
 mod surface;
 pub(crate) mod traffic_lights;
 pub(crate) mod window_shape;
@@ -34,6 +35,7 @@ pub(crate) use geometry::{backing_scale, content_origin, display_bounds, display
 pub(crate) use aspect_ratio::AspectRatio;
 pub(crate) use pointer::PointerState;
 pub(crate) use presentation::Prewarm;
+pub(crate) use run_loop::run_later;
 #[cfg(test)]
 pub(crate) use surface::layer_occluded;
 pub(crate) use surface::{PresumeShown, disable_layer_actions, flush_while_launching, has_metal_device, launching, pin_contents, pin_contents_top_left, present_with_transaction, set_contents_gravity, set_drawable_size, set_layer_contents_gravity, surface_occluded, sync_contents_scale, window_occluded};

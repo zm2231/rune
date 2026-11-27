@@ -109,6 +109,10 @@ impl dyn WindowApp + '_ {
         self.driver(|rt, app| rt.cancel_frame_captures(app, error));
     }
 
+    pub(in crate::window) fn share_cancel(&mut self) {
+        self.driver(|rt, app| rt.cancel_shares(app));
+    }
+
 }
 
 #[cfg(test)]

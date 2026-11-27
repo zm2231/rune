@@ -842,3 +842,21 @@ fn stale_coasting_ticks_are_rejected_while_fresh_and_active_ticks_pass() {
     assert!(tick_is_fresh(Duration::from_millis(3), p120, false));
     assert!(!tick_is_fresh(Duration::from_millis(5), p120, false));
 }
+
+#[test]
+fn rested_timer_frames_draw_at_once_and_keep_a_stopped_link_stopped() {
+    let period = Duration::from_nanos(8_333_333);
+    let t0 = crate::time::now();
+    let mut core = DisplayLinkCore::new(period);
+    for k in 0..8u32 {
+        let now = t0 + Duration::from_millis(250) * k;
+        assert!(core.defers_start(now), "timer frame {k} on a resting window decides before the link starts");
+        assert_eq!(core.claim(None, now), Opportunity::Now, "timer frame {k} draws at once");
+        core.presented(now + Duration::from_millis(2));
+        assert_eq!(core.state(), LinkState::Stopped, "timer frame {k} leaves the link stopped");
+    }
+    let last = t0 + Duration::from_millis(250) * 7;
+    let soon = last + period;
+    assert!(!core.defers_start(soon), "a frame a refresh after the last isn't rested");
+    assert_eq!(core.claim(None, soon), Opportunity::Wait, "and waits for a tick rather than queueing behind the last");
+}

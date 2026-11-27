@@ -111,8 +111,11 @@ mod mmap_alloc {
     static GLOBAL: MmapAlloc = MmapAlloc;
 }
 
+static SERIAL: std::sync::Mutex<()> = std::sync::Mutex::new(());
+
 #[test]
 fn custom_global_allocator_skips_glibc_malloc_trim() {
+    let _serial = SERIAL.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
     assert!(
         !rune::__heap_trim::uses_glibc_allocator(),
         "custom global allocator must not be mistaken for glibc malloc"
@@ -166,4 +169,18 @@ fn custom_global_allocator_skips_glibc_malloc_trim() {
             "trim_c_heap_at_rest(false) must return to skipping under a custom allocator"
         );
     }
+}
+
+#[cfg(all(target_os = "linux", target_env = "gnu"))]
+#[test]
+fn a_custom_allocator_stops_being_probed_after_the_missed_rests() {
+    let _serial = SERIAL.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+    let trims = rune::__heap_trim::trim_calls();
+    for _ in 0..rune::__heap_trim::PROBE_MISSES {
+        rune::__heap_trim::reset_cooldown();
+        rune::__heap_trim::on_rest();
+        rune::__heap_trim::wait_idle();
+    }
+    assert!(rune::__heap_trim::settled_foreign());
+    assert_eq!(rune::__heap_trim::trim_calls(), trims);
 }

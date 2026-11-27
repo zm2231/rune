@@ -873,3 +873,15 @@ fn table_fade_and_prose_center_hash_and_invalidate_the_outer_cache() {
         "changing table_fade must invalidate the outer Markdown cache"
     );
 }
+
+#[test]
+fn links_and_diffs_take_the_kit_text_roles() {
+    let mut k = crate::Kit::neutral(true);
+    let [link, added, removed] = [0.1, 0.2, 0.3].map(|r| rune::Color { r, g: 0.5, b: 0.5, a: 1.0 });
+    k.roles.link = link;
+    k.roles.added = added;
+    k.roles.removed = removed;
+    let style = MarkdownStyle::from_kit(&k);
+    assert_eq!(style.accent, link);
+    assert_eq!(style.diff_hues, [added, removed]);
+}

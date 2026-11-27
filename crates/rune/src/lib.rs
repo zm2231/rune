@@ -23,6 +23,7 @@ mod popup_menu;
 mod power;
 mod quick_look;
 mod quit;
+mod services;
 mod session_lock;
 mod share;
 mod shortcuts;
@@ -581,6 +582,8 @@ pub use runtime::scene_focus;
 pub use runtime::scene_hover;
 #[doc(hidden)]
 pub use runtime::scroll_watch_state;
+pub use services::SERVICE_MESSAGE;
+pub use services::ServiceInput;
 pub use session_lock::SessionLockEvent;
 pub use session_lock::SessionLockHandle;
 pub use session_lock::session_lock_supported;

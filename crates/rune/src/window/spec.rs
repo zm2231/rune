@@ -432,6 +432,8 @@ impl<S: 'static> WindowSpec<S> {
         /// Receives CoreSpotlight item identifiers opened from Spotlight on macOS, like
         /// [`App::on_spotlight_open`].
         on_spotlight_open(f: impl Fn(&mut S, String, &mut crate::Tx) + 'static);
+        /// Receives what another app's Services menu sends, like [`App::on_service`].
+        on_service(f: fn(&mut S, &crate::ServiceInput, &mut crate::Tx));
         /// Opts this window into catching panics in its `view`, `poll`, handlers, and updates,
         /// like [`App::recover_panics`].
         recover_panics(enabled: bool);

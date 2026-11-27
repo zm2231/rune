@@ -444,6 +444,29 @@ impl<S: 'static> App<S> {
         self
     }
 
+    /// macOS: runs on the main thread with what the user sends to this app from another app's
+    /// Services menu ("Send to My App"): the selected text, links and files, and the entry's
+    /// `NSUserData` as [`ServiceInput::name`](crate::ServiceInput::name), so one app can offer
+    /// several entries. A service that launches the app arrives before the window's first frame.
+    /// The bundle declares each entry under `NSServices` with `NSMessage` set to
+    /// [`SERVICE_MESSAGE`](crate::SERVICE_MESSAGE) (`runeService`), as
+    /// `examples/mac-parity/Info.extra.plist` does. Input comes from another app, so validate it
+    /// before acting. Never called on other platforms.
+    ///
+    /// ```no_run
+    /// use rune::{App, AppSpec, el};
+    ///
+    /// let spec = AppSpec::new("Inbox", (640.0, 420.0), Vec::<String>::new, |_, _| el());
+    /// let app = App::new(spec).on_service(|notes, input, _| {
+    ///     notes.extend(input.text().map(str::to_owned));
+    /// });
+    /// let _ = app;
+    /// ```
+    pub fn on_service(mut self, f: fn(&mut S, &crate::ServiceInput, &mut Tx)) -> Self {
+        self.on_service = Some(f);
+        self
+    }
+
     /// Runs on the UI thread with the full raw command-line arguments and caller working directory
     /// ([`crate::LaunchArgs`]) of every secondary process handed off by
     /// [`crate::single_instance`] (Linux, Windows, and unbundled macOS executables).

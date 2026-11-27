@@ -216,8 +216,8 @@ consumes them:
   dialogs (`native-file-dialog`) and modal alerts (`MessageDialog`), OS file drops (`on_drop_files`, `on_file_drag` across macOS,
   Windows, Wayland, and X11) and outbound drags (`drag_out` across macOS, Windows, Wayland, and
   X11 XDND v5), launch-at-login (`rune::login_item`), Spotlight indexing (`rune::spotlight`),
-  credential storage (`rune::credentials`), haptics (`Tx::haptic`), and `rune-notify`
-  notifications.
+  macOS Services menu input (`App::on_service`), credential storage (`rune::credentials`),
+  haptics (`Tx::haptic`), and `rune-notify` notifications.
 - **Overlays & embedded hosts:** `App::overlay` creates non-activating always-on-top surfaces
   (macOS `NSPanel`, Wayland `wlr-layer-shell`, X11 override-redirect, Windows `WS_EX_NOACTIVATE`
   tool windows; see `examples/overlay`). `LayerHost<S>` (`platform::embed`) renders directly into

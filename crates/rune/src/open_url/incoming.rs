@@ -93,7 +93,7 @@ impl<T: Send + 'static> Inbox<T> {
         };
     }
 
-    fn listen_sink(&'static self, glue: &dyn Glue, sink: Sink<T>) -> Option<Listening<T>> {
+    pub(crate) fn listen_sink(&'static self, glue: &dyn Glue, sink: Sink<T>) -> Option<Listening<T>> {
         let mut state = self.state.lock().unwrap();
         let (mut listeners, kept) = match std::mem::replace(&mut state.funnel, Funnel::Closed) {
             // `Listening` and `Launch` already have the handler; `Unprepared` and `Closed`
@@ -257,6 +257,7 @@ pub(crate) struct Listeners {
     _files: Option<Listening<Vec<PathBuf>>>,
     _args: Option<Listening<super::instance::LaunchArgs>>,
     _spotlight: Option<Listening<String>>,
+    _services: Option<Listening<crate::ServiceInput>>,
 }
 
 static INBOX: Inbox<String> = Inbox::new();
@@ -315,6 +316,7 @@ pub(crate) fn prepare() {
     FILES_INBOX.prepare(&NativeFiles);
     ARGS_INBOX.prepare(&NativeArgs);
     SPOTLIGHT_INBOX.prepare(&NativeSpotlight);
+    crate::services::prepare();
     #[cfg(any(target_os = "windows", target_os = "linux"))]
     {
         let (links, files) = super::instance::launch_arguments();
@@ -362,6 +364,7 @@ pub(crate) fn listen<S: 'static>(app: &App<S>) -> Listeners {
         _files: FILES_INBOX.listen_files(app, &NativeFiles),
         _args: ARGS_INBOX.listen_args(app, &NativeArgs),
         _spotlight: SPOTLIGHT_INBOX.listen_spotlight(app, &NativeSpotlight),
+        _services: crate::services::listen(app),
     }
 }
 
@@ -371,6 +374,7 @@ pub(crate) fn settle() {
     FILES_INBOX.settle(&NativeFiles);
     ARGS_INBOX.settle(&NativeArgs);
     SPOTLIGHT_INBOX.settle(&NativeSpotlight);
+    crate::services::settle();
 }
 
 #[cfg(target_os = "macos")]

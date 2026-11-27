@@ -844,3 +844,115 @@ fn paint_cycle_tick_refuses_while_store_track_running() {
     rt.motion.set_loop_wake((0.0, 0.0));
     assert!(!rt.core_mut().paint_cycle_tick(), "paint_cycle_tick refuses while a store track is running");
 }
+
+#[derive(Default)]
+struct Spin {
+    polls: usize,
+    next: f64,
+}
+
+struct PacedHost {
+    rt: Runtime<Spin>,
+    clock: crate::frame::clock::FrameClock,
+    start: crate::time::Instant,
+    frames: u32,
+}
+
+impl PacedHost {
+    fn new(poll: Option<fn(&mut Spin, f64, &mut crate::Tx) -> bool>) -> PacedHost {
+        fn loader(_: &Spin, _: &mut Cx<Spin>) -> El {
+            el().size(40.0, 40.0).child(icon(&ARC, 16.0).key("arc").looping(rune_motion::LoopSpec::rotation(0.9).fps(60.0)))
+        }
+        let start = crate::time::now();
+        let mut rt = Runtime::new(Spin::default(), loader, (40.0, 40.0), Env::new(true, 2.0));
+        rt.wall_start = Some(start);
+        rt.frame.set_test_clock(crate::ManualClock::new(120.0));
+        rt.poll = poll;
+        let mut host = PacedHost { rt, clock: crate::frame::clock::FrameClock::new(start), start, frames: 0 };
+        host.frame();
+        host
+    }
+
+    fn next(&mut self) -> crate::time::Instant {
+        self.frames += 1;
+        let secs = f64::from(self.frames) / 60.0 + 0.0013;
+        self.rt.frame.test_clock_mut().unwrap().seek(secs);
+        self.start + std::time::Duration::from_secs_f64(secs)
+    }
+
+    fn frame(&mut self) -> bool {
+        let at = self.next();
+        let (core, mut app) = self.rt.split_mut();
+        self.clock.advance_core(core, &mut app, at, false).0
+    }
+
+    fn step(&mut self) -> Result<Vec<u32>, &'static str> {
+        let at = self.next();
+        let dt = at.saturating_duration_since(self.clock.last()).as_secs_f64();
+        let patched = self.rt.core_mut().loop_step(dt)?;
+        self.clock.frame_step(at, true);
+        self.rt.frame.set_frame_target(at);
+        Ok(patched)
+    }
+
+    fn turn(&self) -> f32 {
+        self.rt.instances.iter().find(|q| q.params[1] == crate::render::KIND_GLYPH).expect("the arc is drawn").params[0]
+    }
+}
+
+#[test]
+fn paced_rotation_keeps_its_speed_on_a_resting_window_and_steps_at_its_wake() {
+    let (mut framed, mut stepped) = (PacedHost::new(None), PacedHost::new(None));
+    for host in [&mut framed, &mut stepped] {
+        for _ in 0..6 {
+            assert!(!host.frame(), "a paced rotation asks for no display-rate frames");
+            let due = host.rt.wake_deadline().expect("it wakes for its next step");
+            assert!(due - host.rt.clock <= 1.0 / 60.0 + 1e-9, "next step {} s away", due - host.rt.clock);
+        }
+    }
+    let before = framed.turn();
+    framed.frame();
+    let turned = (framed.turn() - before).rem_euclid(std::f32::consts::TAU);
+    let full = std::f32::consts::TAU / 0.9 / 60.0;
+    assert!((turned - full).abs() < 1e-3, "a frame of a resting window turns it {turned}, a 60th of a second turns it {full}");
+
+    let patched = stepped.step().expect("its wake, reached frame by frame, takes a loop-only step");
+    assert_eq!(patched.len(), 1);
+    let (step, frame) = (stepped.turn(), framed.turn());
+    assert!((step - frame).abs() < 1e-4, "step turned to {step}, a frame to {frame}");
+    assert!(stepped.rt.wake_deadline().is_some_and(|next| next > stepped.rt.clock), "the step armed the next wake");
+}
+
+#[test]
+fn paced_rotation_beside_an_idle_poll_runs_the_poll_only_at_its_own_wakes() {
+    fn poll(spin: &mut Spin, clock: f64, tx: &mut crate::Tx) -> bool {
+        spin.polls += 1;
+        while spin.next <= clock {
+            spin.next += 0.25;
+        }
+        tx.wake_at(spin.next);
+        false
+    }
+    let mut host = PacedHost::new(Some(poll));
+    host.rt.state.polls = 0;
+    let full = std::f32::consts::TAU / 0.9 / 60.0;
+    let (mut steps, mut refused) = (0, Vec::new());
+    for _ in 0..120 {
+        let before = host.turn();
+        match host.step() {
+            Ok(_) => {
+                steps += 1;
+                let turned = (host.turn() - before).rem_euclid(std::f32::consts::TAU);
+                assert!((turned - full).abs() < 1e-3, "a step turned it {turned}, a 60th of a second turns it {full}");
+            }
+            Err(why) => {
+                refused.push(why);
+                host.frames -= 1;
+                host.frame();
+            }
+        }
+    }
+    let polls = host.rt.state.polls;
+    assert!(polls <= 9, "two seconds of a 60 fps loader ran the app's 4-a-second poll {polls} times; refusals: {refused:?}");
+    assert!(steps >= 110, "{steps} of 120 frames were loop-only; refusals: {refused:?}");
+}

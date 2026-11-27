@@ -56,7 +56,7 @@ fn menu_keycaps_show_the_accelerator() {
     let _guard = crate::labels::test_lock();
     crate::set_labels(|_| None);
     let caps = |s: &str| s.parse::<Shortcut>().unwrap().menu_keycaps();
-    let mac = cfg!(target_os = "macos");
+    let mac = cfg!(any(target_os = "macos", target_os = "ios"));
     assert_eq!(caps("cmd+b"), [if mac { "⌘" } else { "Super" }, "B"]);
     assert_eq!(caps("ctrl+cmd+f").last().unwrap(), "F");
     assert_eq!(caps("cmd+=").last().unwrap(), "=");

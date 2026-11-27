@@ -18,7 +18,7 @@ mod gpu;
 mod inbox;
 mod layer;
 mod machine;
-mod mf;
+pub(crate) mod mf;
 mod state;
 pub(super) mod still;
 mod vsync;

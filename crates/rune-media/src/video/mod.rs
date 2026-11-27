@@ -62,7 +62,7 @@ mod web;
 #[cfg(all(target_arch = "wasm32", feature = "web-video"))]
 use self::web as backend;
 #[cfg(target_os = "windows")]
-mod windows;
+pub(crate) mod windows;
 #[cfg(target_os = "windows")]
 use self::windows as backend;
 

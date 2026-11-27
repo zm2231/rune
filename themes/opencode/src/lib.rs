@@ -269,6 +269,7 @@ fn build(dark: bool) -> Kit {
         popover_escape: false,
         forced: None,
         metrics: rune_kit::Metrics::default(),
+        text_scale: 1.0,
     }
 }
 

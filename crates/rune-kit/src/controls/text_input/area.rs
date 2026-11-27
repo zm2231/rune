@@ -306,8 +306,8 @@ impl TextArea {
         let TextAreaMetrics { style, padding } = k.text_area_metrics();
         let min_height = k.text_area_min_height();
         let red = self.invalid && !disabled && (k.invalid_text || self.plain);
-        let ink = if red { c.danger.fg } else { c.text_base };
-        let hint = if red { c.danger.fg } else { c.text_faint };
+        let ink = if red { k.roles.error } else { c.text_base };
+        let hint = if red { k.roles.error } else { c.text_faint };
         let field = editor_input(k, &self.edit, style, ink, self.placeholder.clone(), hint).w_full();
         let field = name_field(field, self.label.as_deref(), &self.placeholder, self.description.as_deref(), disabled)
             .invalid(self.invalid)

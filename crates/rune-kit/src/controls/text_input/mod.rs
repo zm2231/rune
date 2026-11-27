@@ -7,8 +7,8 @@ use crate::{Acts, Kit, State};
 
 pub(crate) fn kit_rich_style(k: &Kit) -> RichStyle {
     RichStyle {
-        link: k.c.text_accent,
-        code_fg: None,
+        link: k.roles.link,
+        code_fg: (k.roles.code != k.c.text_base).then_some(k.roles.code),
         code_bg: k.c.layer_03,
         code_block_bg: k.c.layer_02,
         quote_bar: k.c.border_strong,

@@ -260,8 +260,8 @@ impl TextInput {
         let c = &k.c;
         let disabled = self.state == State::Disabled;
         let red = self.invalid && !disabled && (k.invalid_text || self.plain);
-        let ink = if red { c.danger.fg } else { c.text_base };
-        let hint = if red { c.danger.fg } else { c.text_faint };
+        let ink = if red { k.roles.error } else { c.text_base };
+        let hint = if red { k.roles.error } else { c.text_faint };
         let style = self.style.unwrap_or(k.ty.ui_compact);
         let m = k.field_metrics();
         let base: f32 = if self.large { m.large_height } else { m.height };

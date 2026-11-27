@@ -310,9 +310,9 @@ impl TextInput {
         }
         if (self.copy && !(self.secure || self.edit.is_secure())) || self.clear {
             let (label, glyph, side, radius) = if self.clear {
-                (rune::Label::Clear, k.glyph.clear, 28.0, k.radius.md)
+                (rune::Label::Clear, k.glyph.clear, k.text_size(28.0), k.radius.md)
             } else {
-                (rune::Label::Copy, k.glyph.copy, 20.0, k.radius.sm)
+                (rune::Label::Copy, k.glyph.copy, k.text_size(20.0), k.radius.sm)
             };
             let mut b = action_button(
                 k,

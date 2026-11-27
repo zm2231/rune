@@ -98,7 +98,7 @@ pub(crate) fn section_divider(k: &Kit) -> El {
 
 /// Builds a decorative leading icon inside the field box.
 pub(crate) fn leading_icon(k: &Kit, glyph: &'static Icon, size: f32) -> El {
-    el().key("leading").center().child(icon(glyph, size).color(k.c.icon_muted)).a11y_hidden()
+    el().key("leading").center().child(icon(glyph, k.text_size(size)).color(k.c.icon_muted)).a11y_hidden()
 }
 
 /// Computes resolved field height and text ink/hint colors matching `TextInput` and `NumberField`.

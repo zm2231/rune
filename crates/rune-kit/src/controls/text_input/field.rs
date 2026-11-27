@@ -168,7 +168,7 @@ impl TextField {
                     key: "copy",
                     label: rune::Label::Copy,
                     glyph: k.glyph.copy,
-                    side: 24.0,
+                    side: k.text_size(24.0),
                     radius: k.radius.md,
                     icon_color: c.std_icon,
                 },

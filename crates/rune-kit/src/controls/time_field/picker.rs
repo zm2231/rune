@@ -40,7 +40,7 @@ pub(super) fn build_picker_button(
     bind: Option<&Rc<dyn Bind>>,
     toggle: Option<TxFn>,
 ) -> El {
-    let btn_side = (height - 6.0).clamp(18.0, 24.0);
+    let btn_side = (height - 6.0).clamp(k.text_size(18.0), k.text_size(24.0));
     let icon_color = if disabled { k.c.icon_faint } else { k.c.icon_muted };
     let mut btn = row()
         .key(key)
@@ -51,7 +51,7 @@ pub(super) fn build_picker_button(
         .size(btn_side, btn_side)
         .center()
         .radius(k.radius.sm)
-        .child(icon(&glyphs::CALENDAR, 14.0).color(icon_color))
+        .child(icon(&glyphs::CALENDAR, k.text_size(14.0)).color(icon_color))
         .disabled(disabled);
     if let Some(ctrl) = controls.filter(|s| !s.is_empty()) {
         btn = btn.controls(ctrl);

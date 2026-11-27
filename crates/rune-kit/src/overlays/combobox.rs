@@ -210,6 +210,7 @@ struct ComboRows {
     choices: Rc<[usize]>,
     current: Option<String>,
     check: &'static Icon,
+    check_size: f32,
     ink: Color,
 }
 
@@ -221,7 +222,7 @@ impl PopupRows for ComboRows {
         let option = &self.options[self.choices[i]];
         let chosen = self.current.as_deref() == Some(option.id.as_str());
         Cow::Owned(PopupItem::new(&option.id, &option.label).description(&option.detail).disabled(option.disabled).trailing(
-            icon(self.check, 14.0).color(self.ink).opacity(if chosen { 1.0 } else { 0.0 }),
+            icon(self.check, self.check_size).color(self.ink).opacity(if chosen { 1.0 } else { 0.0 }),
         ))
     }
 }
@@ -362,6 +363,7 @@ impl ComboboxCore {
             choices: choices.clone(),
             current: self.current,
             check: k.glyph.check_small,
+            check_size: k.text_size(14.0),
             ink: k.c.icon_base,
         };
         let mut list = PopupListCore::new(self.key, String::new());

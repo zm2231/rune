@@ -103,7 +103,7 @@ pub(crate) fn action_button(k: &Kit, spec: ActionButton<'_>, disabled: bool, act
         .size(spec.side, spec.side)
         .center()
         .radius(spec.radius)
-        .child(icon(spec.glyph, 16.0).color(spec.icon_color))
+        .child(icon(spec.glyph, k.text_size(16.0)).color(spec.icon_color))
         .disabled(disabled);
     if disabled { b } else { acts.apply(k.interactive(b.hit()), true) }
 }

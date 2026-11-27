@@ -38,7 +38,7 @@ enum RenderFrame<'a> {
         item_maps: &'a [Vec<BlockMap>],
         saved_flow: Flow,
         indent: f32,
-        space: Option<f32>,
+        space: f32,
         open_tail: bool,
         allow_memo: bool,
         idx: usize,
@@ -95,6 +95,7 @@ impl<'a> RenderFrame<'a> {
         item_maps: &'a [Vec<BlockMap>],
         saved_flow: Flow,
         indent: f32,
+        space: f32,
         open_tail: bool,
         allow_memo: bool,
     ) -> Self {
@@ -106,7 +107,7 @@ impl<'a> RenderFrame<'a> {
             item_maps,
             saved_flow,
             indent,
-            space: None,
+            space,
             open_tail,
             allow_memo,
             idx: 0,
@@ -181,12 +182,9 @@ impl Renderer<'_> {
             Block::List { start, items } => {
                 let item_maps = match map { BlockMap::List(m) => m.as_slice(), _ => &[][..] };
                 let saved = self.flow.get();
-                let indent = match self.s.list_nested {
-                    Some([bullets, numbers]) if saved.lists > 0 => if start.is_some() { numbers } else { bullets },
-                    _ => self.s.list_indent,
-                };
+                let (indent, gap) = self.list_column(*start, items.len(), saved.lists > 0);
                 self.run_frames(
-                    vec![RenderFrame::list(b, *start, items, pb.map(|p| &*p.items), item_maps, saved, indent, false, false)],
+                    vec![RenderFrame::list(b, *start, items, pb.map(|p| &*p.items), item_maps, saved, indent, gap, false, false)],
                     dirs,
                     quote_plain_cache,
                 )
@@ -303,11 +301,8 @@ impl Renderer<'_> {
                                 *pending = Some((key, top, prose, cap_prose, own));
                                 let item_maps = match map { BlockMap::List(m) => m.as_slice(), _ => &[][..] };
                                 let saved = self.flow.get();
-                                let indent = match self.s.list_nested {
-                                    Some([bullets, numbers]) if saved.lists > 0 => if start.is_some() { numbers } else { bullets },
-                                    _ => self.s.list_indent,
-                                };
-                                stack.push(RenderFrame::list(b, *start, items, pb.map(|p| &*p.items), item_maps, saved, indent, child_open_tail, am));
+                                let (indent, gap) = self.list_column(*start, items.len(), saved.lists > 0);
+                                stack.push(RenderFrame::list(b, *start, items, pb.map(|p| &*p.items), item_maps, saved, indent, gap, child_open_tail, am));
                                 descended = true;
                                 break;
                             }
@@ -379,7 +374,7 @@ impl Renderer<'_> {
                         } else if let Some((state, marker_offset)) = task {
                             *list_col = std::mem::replace(list_col, el()).child(self.task_item_body((k, real_n), *indent, &items[k], item_body, marker_offset, state).mt(gap_mt));
                         } else {
-                            let marker = self.with_reveal(self.list_marker(*start, k, *indent, space));
+                            let marker = self.with_reveal(self.list_marker(*start, k, *indent, *space));
                             let marker = if start.is_some() { marker.role("list-marker") } else { marker.a11y_hidden() };
                             *list_col = std::mem::replace(list_col, el()).child(
                                 row().key(format!("i{k}")).role("listitem").position_in_set(k + 1, real_n).w_full().mt(gap_mt)
@@ -444,7 +439,7 @@ impl Renderer<'_> {
                                     });
                                     self.next_source.set(src_at + src_n);
                                     self.next_task.set(task_at + task_n);
-                                    let marker = self.with_reveal(self.list_marker(st, k, ind, space));
+                                    let marker = self.with_reveal(self.list_marker(st, k, ind, *space));
                                     let marker = if st.is_some() { marker.role("list-marker") } else { marker.a11y_hidden() };
                                     *list_col = std::mem::replace(list_col, el()).child(
                                         row().key(format!("i{k}")).role("listitem").position_in_set(k + 1, real_n).w_full().mt(gap_mt)
@@ -521,7 +516,24 @@ impl Renderer<'_> {
         r
     }
 
-    fn list_marker(&self, start: Option<u64>, k: usize, indent: f32, space: &mut Option<f32>) -> El {
+    fn list_column(&self, start: Option<u64>, count: usize, nested: bool) -> (f32, f32) {
+        let s = &self.s;
+        let indent = match s.list_nested {
+            Some([bullets, numbers]) if nested => if start.is_some() { numbers } else { bullets },
+            _ => s.list_indent,
+        };
+        let gap = rune::text::measure("x x", &[], s.body, None).0 - rune::text::measure("xx", &[], s.body, None).0;
+        let widest = match start {
+            Some(first) => {
+                let font = TextStyle { features: table::with_tnum(s.body.features), ..s.body };
+                rune::text::measure(&format!("{}.", first + count.saturating_sub(1) as u64), &[], font, None).0
+            }
+            None => rune::text::measure("•", &[], s.body, None).0,
+        };
+        (indent.max(widest + 2.0 * gap), gap)
+    }
+
+    fn list_marker(&self, start: Option<u64>, k: usize, indent: f32, space: f32) -> El {
         let s = &self.s;
         if start.is_none() && s.list_outside {
             el().w(indent).h(s.body.line_px()).child(el().outside_list_disc(s.body).fill(s.muted))
@@ -532,10 +544,7 @@ impl Renderer<'_> {
             let font = if start.is_some() { TextStyle { features: table::with_tnum(s.body.features), ..s.body } } else { s.body };
             let marker = text(words).font(font).color(s.muted).exact_lines().w(indent);
             if s.list_outside {
-                let sp = *space.get_or_insert_with(|| {
-                    rune::text::measure("x x", &[], s.body, None).0 - rune::text::measure("xx", &[], s.body, None).0
-                });
-                marker.align(Align::End).pr(sp)
+                marker.align(Align::End).pr(space)
             } else {
                 marker.align(Align::Center)
             }

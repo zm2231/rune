@@ -282,7 +282,7 @@ struct ComboboxCore {
     search_placeholder: Option<String>,
     search_label: Option<String>,
     empty: String,
-    width: f32,
+    width: Option<f32>,
     max_height: f32,
     placement: Placement,
     trigger: Option<El>,
@@ -304,7 +304,7 @@ impl ComboboxCore {
             search_placeholder: None,
             search_label: None,
             empty: "No results".into(),
-            width: 280.0,
+            width: None,
             max_height: 192.0,
             placement: Placement::BottomStart,
             trigger: None,
@@ -317,20 +317,21 @@ impl ComboboxCore {
     }
 
     fn build(self, k: &Kit, layer: &mut Vec<El>, bind: &dyn ComboboxBind) -> El {
+        let width = self.width.unwrap_or_else(|| k.text_size(280.0));
         let selected = self.options.iter().find(|o| Some(&o.id) == self.current.as_ref());
         let name = self.label.clone().unwrap_or_else(|| self.placeholder.clone());
         let mut trigger = match self.trigger {
             Some(trigger) => trigger,
             None => Select::new::<&str>(format!("{}-value", self.key), &[])
                 .current(selected.map(|o| o.label.as_str())).placeholder(self.placeholder).label(name.clone())
-                .appearance(SelectAppearance::Field).width(self.width).disabled(self.disabled)
+                .appearance(SelectAppearance::Field).width(width).disabled(self.disabled)
                 .trigger(k),
         };
         if !self.disabled {
             trigger = bind.bind_trigger(trigger, self.current.clone(), self.key.clone());
         }
         let mut popover = Popover::new(&self.key).trigger(trigger).label(name.clone()).placement(self.placement).padding(0.0)
-            .width(self.width)
+            .width(width)
             .open(self.state.is_open() && !self.disabled);
         if let Some(sigma) = self.surface.backdrop_blur { popover = popover.backdrop_blur(sigma); }
         if let Some(fill) = self.surface.surface_fill { popover = popover.surface_fill(fill); }
@@ -350,7 +351,7 @@ impl ComboboxCore {
                 let target = (!name.is_empty()).then_some(name.as_str());
                 rune::labels::label(rune::Label::Search(target))
             });
-        let mut field = TextInput::new(&self.state.search).plain().leading_icon(k.glyph.search).height(36.0)
+        let mut field = TextInput::new(&self.state.search).plain().leading_icon(k.glyph.search).height(k.text_size(36.0))
             .width(None).placeholder(search_placeholder).label(search_label)
             .auto_complete(rune::AutoComplete::List)
             .active_descendant(active.map(|i| format!("{}-option-{}", self.key, self.options[i].id)));
@@ -419,8 +420,9 @@ impl<S: 'static> Combobox<S> {
     /// ```
     pub fn search_label(mut self, text: impl Into<String>) -> Self { self.core.search_label = Some(text.into()); self }
     pub fn empty_message(mut self, text: impl Into<String>) -> Self { self.core.empty = text.into(); self }
-    /// The popover's width, 280 by default; the trigger keeps its own.
-    pub fn width(mut self, width: f32) -> Self { self.core.width = width; self }
+    /// The popover's width, 280 at the default text size by default, following the kit's
+    /// text size; the trigger keeps its own.
+    pub fn width(mut self, width: f32) -> Self { self.core.width = Some(width); self }
     /// The tallest the result list grows, 192 by default. A window with less room below (or
     /// above) the trigger shortens it further, and it scrolls.
     pub fn max_height(mut self, height: f32) -> Self { self.core.max_height = height; self }

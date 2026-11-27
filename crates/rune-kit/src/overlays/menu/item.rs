@@ -30,7 +30,7 @@ pub struct MenuItem {
     checked: Option<bool>,
     pub(super) sub: Option<(Vec<MenuEntry>, bool)>,
     sub_placement: Placement,
-    sub_min_width: f32,
+    sub_min_width: Option<f32>,
     pub(super) sub_toggle: Option<SubToggle>,
     state: State,
     selects: Vec<Select>,
@@ -51,7 +51,7 @@ impl MenuItem {
             checked: None,
             sub: None,
             sub_placement: Placement::RightStart,
-            sub_min_width: 160.0,
+            sub_min_width: None,
             sub_toggle: None,
             state: State::Rest,
             selects: Vec::new(),
@@ -185,7 +185,8 @@ impl MenuItem {
         self.sub_placement = placement;
         self
     }
-    /// Minimum width of an open submenu in points (default `160.0`). Pass `0.0` to let the
+    /// Minimum width of an open submenu in points (default 160 at the default text size,
+    /// following the kit's text size). Pass `0.0` to let the
     /// submenu size to its content. Negative or non-finite values clamp to `0.0`.
     ///
     /// ```
@@ -196,7 +197,7 @@ impl MenuItem {
     ///     .submenu_min_width(0.0);
     /// ```
     pub fn submenu_min_width(mut self, width: f32) -> Self {
-        self.sub_min_width = width;
+        self.sub_min_width = Some(width);
         self
     }
     crate::controls::state_setters!(
@@ -399,7 +400,11 @@ impl MenuItem {
             });
             e = e.child(el().size(slot, slot).center().child(chevron).a11y_hidden());
             if open {
-                let min_width = if self.sub_min_width.is_finite() { self.sub_min_width.max(0.0) } else { 0.0 };
+                let min_width = Some(match self.sub_min_width {
+                    Some(w) if w.is_finite() => w.max(0.0),
+                    Some(_) => 0.0,
+                    None => k.text_size(160.0),
+                });
                 let label = (!a11y_name.trim().is_empty()).then_some(a11y_name);
                 let sub = Menu { key: format!("{key}-sub"), label, entries, standard, min_width, look, ..Menu::new("") };
                 let mut deeper = Vec::new();

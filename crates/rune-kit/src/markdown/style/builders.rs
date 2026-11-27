@@ -60,8 +60,8 @@ impl MarkdownStyle {
         self.code_block_radius = crate::markdown::table::pts(radius);
         self
     }
-    /// The column a list's markers sit centred in (32 by default), and the gap between its
-    /// items (4).
+    /// The column a list's markers sit centred in (32 at the default text size, widening for a
+    /// list's widest marker), and the gap between its items (4).
     pub fn list(mut self, indent: f32, gap: f32) -> Self {
         self.list_indent = indent;
         self.list_gap = gap;

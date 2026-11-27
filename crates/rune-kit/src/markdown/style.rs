@@ -210,7 +210,7 @@ impl MarkdownStyle {
             inline_code_pad: 3.5,
             code_block_pad: [12.0, 12.0],
             code_block_radius: 6.0,
-            list_indent: 32.0,
+            list_indent: k.text_size(32.0),
             list_gap: 4.0,
             strong_weight: 670.0,
             strong_color: None,

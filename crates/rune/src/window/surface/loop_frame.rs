@@ -16,6 +16,10 @@ impl LoopFrame {
 
     /// A frame begins: whether only its loops asked for it since the last. Counts afresh.
     pub(in crate::window) fn only_loops(&mut self) -> bool { !std::mem::replace(&mut self.touched, false) }
+
+    /// Only its loops asked for the frame to come, so far; doesn't count afresh.
+    #[cfg(target_os = "macos")]
+    pub(in crate::window) fn untouched(&self) -> bool { !self.touched }
 }
 
 /// Host conditions that allow a frame woken only by loops to run `Runtime::loop_step` and

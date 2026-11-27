@@ -351,9 +351,12 @@ fn flatten_node<E: FlattenEl>(mut el: E, at: Place, t: &mut FlattenTarget<'_, '_
     let Place { parent, index, motion, in_row, parent_row, parent_sx } = at;
     let scale = t.scale;
     let el_ref = el.as_el();
-    if parent_sx.is_none()
-        && let Some(slot) = memo_reuse::try_reuse_memo(el_ref, parent, t.path_buf, index, motion, in_row, scale, t.taffy, t.nodes, t.memo_ctx)
-    {
+    let reused = if parent_sx.is_none() { memo_reuse::try_reuse_memo(el_ref, parent, t.path_buf, index, motion, in_row, scale, t.taffy, t.nodes, t.memo_ctx) } else { None };
+    #[cfg(feature = "frame-profile")]
+    if el_ref.memo.is_some() && t.memo_ctx.committing {
+        crate::frame::live_log::memo_flattened(reused.is_some());
+    }
+    if let Some(slot) = reused {
         return (slot, false);
     }
     if let crate::el::VirtualFlat::Reuse(list_id) = el_ref.cold.virtual_flat {

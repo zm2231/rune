@@ -5,6 +5,7 @@
 //! untouched.
 
 use std::borrow::Cow;
+use std::rc::Rc;
 
 use rune::{Cx, El, GrowthSpec, ScrollSpec, TextEdit, TextStyle, Tx, col, el, row, text};
 use rune_kit::{
@@ -80,6 +81,7 @@ impl ThemeChoice {
     pub fn apply(self, s: &mut G) {
         s.neutral = self == Self::Neutral;
         s.palette = self == Self::Palette;
+        s.theme = crate::theme(s.neutral, s.palette);
     }
 
     pub fn from_index(index: usize) -> Self {
@@ -208,20 +210,21 @@ fn v_rule(key: &str, k: &Kit) -> El {
 }
 
 /// Renders the interactive explorer shell around the gallery body.
-pub fn view(s: &G, cx: &mut Cx<G>, k: &'static Kit, dark: bool, overlays: &mut Vec<El>) -> El {
+pub fn view(s: &G, cx: &mut Cx<G>, kit: &Rc<Kit>, dark: bool, overlays: &mut Vec<El>) -> El {
     sync_color_scheme(dark);
     let [top, right, bottom, left] = cx.safe_area();
     let bottom = bottom.max(cx.keyboard_inset());
     let width = cx.layout_size("explorer-root").map_or(1120.0, |[w, _]| w);
     let compact = width < 820.0;
 
-    let body = stories::render(s, k, overlays);
+    let body = stories::render(s, kit, overlays);
+    let k = &**kit;
     let bar = topbar(s, k, compact);
     let stage = stage_view(s, k, body);
 
     let mut content = row().key("explorer-body").w_full().grow(1.0).min_h(0.0);
     if s.sidebar_open {
-        content = content.child(sidebar(s, k, compact)).child(v_rule("explorer-sidebar-rule", k));
+        content = content.child(sidebar(s, kit, compact)).child(v_rule("explorer-sidebar-rule", k));
     }
     content = content.child(stage);
 
@@ -239,7 +242,7 @@ pub fn view(s: &G, cx: &mut Cx<G>, k: &'static Kit, dark: bool, overlays: &mut V
         .child(content)
 }
 
-fn topbar(s: &G, k: &'static Kit, compact: bool) -> El {
+fn topbar(s: &G, k: &Kit, compact: bool) -> El {
     let sidebar_icon = if s.sidebar_open { &ic::SIDEBAR_ACTIVE } else { &ic::SIDEBAR };
     let toggle = IconButton::new(sidebar_icon)
         .label(if s.sidebar_open { "Hide sidebar" } else { "Show sidebar" })
@@ -328,7 +331,8 @@ fn topbar(s: &G, k: &'static Kit, compact: bool) -> El {
         .child(controls)
 }
 
-fn sidebar(s: &G, k: &'static Kit, compact: bool) -> El {
+fn sidebar(s: &G, kit: &Rc<Kit>, compact: bool) -> El {
+    let k = &**kit;
     let matches = filtered_stories(&s.search.text);
     let match_count = matches.len();
     let total = stories::STORIES.len();
@@ -385,6 +389,7 @@ fn sidebar(s: &G, k: &'static Kit, compact: bool) -> El {
         )
         .child(text(format!("{total}")).font(k.ty.small).color(k.c.text_faint));
 
+    let row_kit = kit.clone();
     let list_body = if matches.is_empty() {
         col()
             .key("explorer-empty")
@@ -407,6 +412,7 @@ fn sidebar(s: &G, k: &'static Kit, compact: bool) -> El {
                 move |_: &G, i| Cow::Owned(format!("explorer-story-{}", matches[i]))
             },
             move |s: &G, i| {
+                let k = &*row_kit;
                 let id = matches[i];
                 let active = s.story == id;
                 let label = format_story_label(id);
@@ -472,7 +478,7 @@ fn sidebar(s: &G, k: &'static Kit, compact: bool) -> El {
         .child(list_scroll)
 }
 
-fn stage_view(s: &G, k: &'static Kit, body: El) -> El {
+fn stage_view(s: &G, k: &Kit, body: El) -> El {
     if s.story == "index" {
         return col()
             .key("explorer-stage")

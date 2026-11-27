@@ -3,7 +3,7 @@
 //! mermaid --example mermaid_snap -- --snap out.png --size 712x900 --scale 2`; `MERMAID_LIGHT=1`
 //! draws it light.
 use rune::{AppSpec, Cx, El, col};
-use rune_kit::{Markdown, MarkdownStyle};
+use rune_kit::{KitEnv, Markdown, MarkdownStyle};
 
 struct State {
     doc: String,
@@ -16,9 +16,9 @@ fn state() -> State {
     State { doc: format!("```mermaid\n{}\n```\n", src.trim()), dark: std::env::var_os("MERMAID_LIGHT").is_none() }
 }
 
-fn view(s: &State, _: &mut Cx<State>) -> El {
-    let kit = rune_theme_opencode::kit(s.dark);
-    let md = Markdown::new(&s.doc).style(MarkdownStyle::from_kit(kit)).build(kit);
+fn view(s: &State, cx: &mut Cx<State>) -> El {
+    let kit = rune_theme_opencode::kit(&KitEnv::of(cx).dark(s.dark));
+    let md = Markdown::new(&s.doc).style(MarkdownStyle::from_kit(&kit)).build(&kit);
     col().w_full().h_full().padding(16.0).fill(kit.c.bg_base).child(md)
 }
 

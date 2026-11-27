@@ -20,7 +20,9 @@ Try every component live in your browser at [anoma.ly/rune/components/](https://
 ## Quick start
 
 ```rust
-let k = rune_theme_opencode::kit(cx.system_dark());
+// App state holds `theme: KitTheme`, made once with `rune_theme_opencode::kit_theme()`.
+cx.with_kit(&s.theme, |cx| {
+let k = &*cx.kit(); // this window's kit: appearance, blend mode, contrast
 let mut layer = Vec::new(); // anchored overlays mounted above the body
 let body = col()
     .child(Button::new("Save").variant(ButtonVariant::Contrast).on_press(|s: &mut App| s.save()).build(k))
@@ -35,6 +37,7 @@ let body = col()
             .build(k, &mut layer),
     );
 rune_kit::root(body, layer)
+})
 ```
 
 - **Custom palettes & metrics:** `Kit::from_palette(PaletteSeed { bg, fg, accent })` derives
@@ -43,6 +46,11 @@ rune_kit::root(body, layer)
 - **Conventions:** non-overlay builders end in `.build(&k)`; overlays take `.build(&k, &mut layer)`
   and return their trigger element. Disabled controls drop attached handlers automatically;
   `.state(State::Hover | Pressed | Focus | Disabled)` forces visual story states.
+- **Themes at runtime:** a `KitTheme` turns each window's `KitEnv` (appearance, blend mode,
+  increased contrast, system accent) into a `Kit` and keeps its four latest. `cx.with_kit(&theme, |cx| ..)`
+  scopes it over part of the view and `cx.kit()` reads the innermost (`Kit::neutral` outside any).
+  Replace the theme in app state to change the look; memos built under it build again. Closures
+  that outlive the view capture a clone of the `Rc<Kit>`.
 
 ## Components
 

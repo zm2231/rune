@@ -32,8 +32,8 @@ fn progress_default_fill_stays_a_pill_and_matches_explicit_kit_metrics() {
     for (name, base) in [
         ("neutral-light", Kit::neutral(false)),
         ("neutral-dark", Kit::neutral(true)),
-        ("opencode-light", rune_theme_opencode::kit(false).clone()),
-        ("opencode-dark", rune_theme_opencode::kit(true).clone()),
+        ("opencode-light", rune_theme_opencode::kit(&rune_kit::KitEnv::new(false))),
+        ("opencode-dark", rune_theme_opencode::kit(&rune_kit::KitEnv::new(true))),
     ] {
         assert_eq!(
             ProgressMetrics::kit(&base),

@@ -203,6 +203,7 @@ impl Measurement<'_> {
     /// playground around its stage).
     fn root_view(&self, cx: cx::CxCore) -> (El, cx::CxCore) {
         let (root, cx) = self.app.view(cx, self.viewport);
+        crate::memo::seal();
         self.wrap_root_chrome(root, cx)
     }
 
@@ -430,7 +431,6 @@ impl Measurement<'_> {
                 let built = if recover {
                     match std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| crate::text::lend(&mut *text, || {
                         let (root, cx) = self.root_view(cx);
-                        crate::memo::seal();
                         (self.build_tree(root, tx, force_all, keep_windows), cx)
                     }))) {
                         Ok((root, cx)) => {
@@ -448,7 +448,6 @@ impl Measurement<'_> {
                 } else {
                     let (root, cx) = crate::text::lend(&mut *text, || {
                         let (root, cx) = self.root_view(cx);
-                        crate::memo::seal();
                         (self.build_tree(root, tx, force_all, keep_windows), cx)
                     });
                     (root, cx, memo)
@@ -456,7 +455,6 @@ impl Measurement<'_> {
                 #[cfg(feature = "hot")]
                 let built = match std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| crate::text::lend(&mut *text, || {
                     let (root, cx) = self.root_view(cx);
-                    crate::memo::seal();
                     (self.build_tree(root, tx, force_all, keep_windows), cx)
                 }))) {
                     Ok((root, cx)) => {
@@ -476,7 +474,6 @@ impl Measurement<'_> {
                         if recover {
                             match std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| crate::text::lend(&mut *text, || {
                                 let (root, cx) = crate::hot::original_only(|| self.root_view(cx));
-                                crate::memo::seal();
                                 (crate::hot::original_only(|| self.build_tree(root, tx, force_all, keep_windows)), cx)
                             }))) {
                                 Ok((root, cx)) => {
@@ -493,7 +490,6 @@ impl Measurement<'_> {
                             }
                         } else {
                             let (root, cx) = crate::hot::original_only(|| self.root_view(cx));
-                            crate::memo::seal();
                             (crate::hot::original_only(|| self.build_tree(root, tx, force_all, keep_windows)), cx, memo)
                         }
                     }

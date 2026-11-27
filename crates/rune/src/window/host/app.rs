@@ -6,10 +6,12 @@ use std::sync::{Arc, atomic::{AtomicBool, Ordering}};
 use crate::app::{Shared, TurnScope, WindowRequests};
 use crate::compose::Compositor;
 use crate::el::Tx;
+use crate::frame::clock::FrameClock;
 use crate::frame::encoded::OnFrameDrawn;
 use crate::runtime::{AppDriver, HostRuntime, RuntimeCore, SharedWindowDefaults, Waker};
 #[cfg(test)]
 use crate::runtime::Runtime;
+use crate::time::Instant;
 use crate::window::DriverBridge;
 
 /// Non-generic arguments passed to [`WindowApp::render_compositor`], which constructs
@@ -111,6 +113,10 @@ impl dyn WindowApp + '_ {
 
     pub(in crate::window) fn share_cancel(&mut self) {
         self.driver(|rt, app| rt.cancel_shares(app));
+    }
+
+    pub(in crate::window) fn loop_step(&mut self, clock: &mut FrameClock, at: Instant, woke: bool) -> Result<(Vec<u32>, f64), &'static str> {
+        self.driver(|rt, app| super::draw::loop_step(clock, rt, app, woke, at))
     }
 
 }

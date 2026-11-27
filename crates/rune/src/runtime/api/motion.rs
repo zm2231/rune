@@ -135,6 +135,12 @@ impl<S: 'static> Runtime<S> {
     #[inline(always)]
     pub(crate) fn loop_step(&mut self, dt: f64) -> Result<Vec<u32>, &'static str> { self.core_mut().loop_step(dt) }
 
+    #[cfg(test)]
+    pub(crate) fn loop_step_polled(&mut self, dt: f64, woke: bool) -> Result<Vec<u32>, &'static str> {
+        let (core, mut app) = self.split_mut();
+        core.loop_step_polled(&mut app, dt, woke)
+    }
+
     #[inline(always)]
     pub(crate) fn loop_check_on(&self) -> bool { self.core().loop_check_on() }
 

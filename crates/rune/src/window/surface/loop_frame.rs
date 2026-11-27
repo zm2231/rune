@@ -2,24 +2,35 @@
 //! samples the loops into the instances they drew and nothing else runs (`Runtime::loop_step`:
 //! no poll, view, layout or paint), and the window redraws and presents only where they draw
 //! (`Renderer::arm_loop`). Anything that reached the window since its last frame (input, a
-//! wake, a request, an assistive client's action) makes the next one an ordinary frame, so
-//! nothing waits behind a loop.
+//! request, an assistive client's action) makes the next one an ordinary frame, so nothing
+//! waits behind a loop. An app wake or a due timer runs the app's poll first, and only a poll
+//! that changed something takes an ordinary frame.
 
-#[derive(Default)]
-pub(in crate::window) struct LoopFrame {
-    touched: bool,
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub(in crate::window) enum LoopFrame {
+    #[default]
+    Loops,
+    Woken,
+    Touched,
 }
 
 impl LoopFrame {
-    /// Something other than the window's own frames reached it.
-    pub(in crate::window) fn touched(&mut self) { self.touched = true; }
+    /// Something other than the window's own frames or an app wake reached it.
+    pub(in crate::window) fn touched(&mut self) { *self = LoopFrame::Touched; }
 
-    /// A frame begins: whether only its loops asked for it since the last. Counts afresh.
-    pub(in crate::window) fn only_loops(&mut self) -> bool { !std::mem::replace(&mut self.touched, false) }
+    pub(in crate::window) fn woke(&mut self) {
+        if *self == LoopFrame::Loops { *self = LoopFrame::Woken; }
+    }
 
-    /// Only its loops asked for the frame to come, so far; doesn't count afresh.
+    pub(in crate::window) fn take(&mut self) -> LoopFrame { std::mem::take(self) }
+
+    /// A frame begins: whether a loop-only step may stand for it. Counts afresh.
+    #[cfg(test)]
+    pub(in crate::window) fn only_loops(&mut self) -> bool { self.take() != LoopFrame::Touched }
+
+    /// Only its loops or an app wake asked for the frame to come, so far; doesn't count afresh.
     #[cfg(target_os = "macos")]
-    pub(in crate::window) fn untouched(&self) -> bool { !self.touched }
+    pub(in crate::window) fn untouched(&self) -> bool { *self != LoopFrame::Touched }
 }
 
 /// Host conditions that allow a frame woken only by loops to run `Runtime::loop_step` and

@@ -153,7 +153,8 @@ impl FrameHost for WindowFrame<'_> {
         let (Some(l), Some((_, renderer))) = (self.host.win.as_mut(), self.host.gpu.as_ref()) else { return Gate::Skip };
         // Only the window's loops asked for this frame (`LoopFrame`): a step of them may stand
         // for the whole of it (`Runtime::loop_step`), drawn only where they draw (`arm_loop`).
-        let untouched = l.loop_frame.only_loops();
+        let asked = l.loop_frame.take();
+        let untouched = asked != LoopFrame::Touched;
         if !untouched { self.state.profile.set_loop_why("something reached the window"); }
         // The app's waker ran and its event is still on its way: what it brought may be readable now.
         let app_wake_pending = self.host.app_woken.is_pending();
@@ -164,7 +165,7 @@ impl FrameHost for WindowFrame<'_> {
         let native_blocking = l.native.materials.native();
         #[cfg(not(any(target_os = "macos", all(target_os = "windows", feature = "windows-system-material"))))]
         let native_blocking = false;
-        self.state.only_loops = crate::window::surface::LoopGate {
+        let only_loops = crate::window::surface::LoopGate {
             untouched,
             app_wake_pending,
             hidden,
@@ -176,6 +177,7 @@ impl FrameHost for WindowFrame<'_> {
             native_blocking,
         }
         .allowed();
+        self.state.loops = only_loops.then_some(asked);
         // Only a timer woke the resting window: build the frame first, and take no drawable
         // when it draws what's on screen.
         let quiet = l.timer_frame.take_quiet() && !hidden && !live_resize && l.presented.is_some()
@@ -239,7 +241,7 @@ impl FrameHost for WindowFrame<'_> {
         let at = self.state.target.unwrap_or(now);
         #[cfg(target_os = "macos")]
         { self.state.frame_time = Some(at); }
-        let step = if self.state.only_loops { loop_step(&mut self.host.clock, self.host.app.rt_mut(), at) } else { Err("") };
+        let step = match self.state.loops { Some(asked) => self.host.app.loop_step(&mut self.host.clock, at, asked == LoopFrame::Woken), None => Err("") };
         let (animating, dt) = match step {
             Ok((patched, dt)) => {
                 if !patched.is_empty() {
@@ -385,7 +387,7 @@ impl FrameHost for WindowFrame<'_> {
         if self.state.hidden && self.host.win.as_ref().is_some_and(|l| l.first_frame.settles()) {
             self.host.app.rt_mut().settle_reveal();
         }
-        let stepped = if self.state.only_loops { loop_step(&mut self.host.clock, self.host.app.rt_mut(), frame_time) } else { Err("") };
+        let stepped = match self.state.loops { Some(asked) => self.host.app.loop_step(&mut self.host.clock, frame_time, asked == LoopFrame::Woken), None => Err("") };
         if let Err(why) = stepped && !why.is_empty() { self.state.profile.set_loop_why(why); }
         let (animating, dt) = if self.state.hidden {
             self.host.clock.hold(frame_time);
@@ -745,11 +747,12 @@ impl FrameHost for WindowFrame<'_> {
 }
 
 /// A loop-only step for the frame presented at `at` (`Runtime::loop_step`): the instances it
-/// wrote and the seconds it stepped, or why it takes an ordinary frame. The frame clock takes
-/// the step only when the runtime does.
-fn loop_step(clock: &mut FrameClock, rt: &mut RuntimeCore, at: Instant) -> Result<(Vec<u32>, f64), &'static str> {
+/// wrote and the seconds it stepped, or why it takes an ordinary frame. A frame that owes the
+/// app its poll (`woke`: an app wake asked for it, or a timer is due) runs it first
+/// (`Runtime::loop_step_polled`). The frame clock takes the step only when the runtime does.
+pub(in crate::window::host) fn loop_step(clock: &mut FrameClock, rt: &mut RuntimeCore, app: &mut dyn AppDriver, woke: bool, at: Instant) -> Result<(Vec<u32>, f64), &'static str> {
     let dt = at.saturating_duration_since(clock.last()).as_secs_f64();
-    let patched = rt.loop_step(dt)?;
+    let patched = rt.loop_step_polled(app, dt, woke)?;
     clock.frame_step(at, true);
     rt.frame.set_frame_target(at);
     Ok((patched, dt))

@@ -219,9 +219,19 @@ impl RuntimeCore {
     }
 
     fn loop_step_with_check(&mut self, dt: f64, check: bool) -> Result<Vec<u32>, &'static str> {
+        self.loop_step_with(dt, check, None)
+    }
+
+    #[cfg_attr(target_arch = "wasm32", allow(dead_code))]
+    pub(crate) fn loop_step_polled(&mut self, app: &mut dyn AppDriver, dt: f64, woke: bool) -> Result<Vec<u32>, &'static str> {
+        self.loop_step_with(dt, checking(), Some((app, woke)))
+    }
+
+    fn loop_step_with(&mut self, dt: f64, check: bool, poll: Option<(&mut dyn AppDriver, bool)>) -> Result<Vec<u32>, &'static str> {
         // Checked on the virtual clock (headless), the step is due where the frame will be.
         let virtual_check = check && self.wall_start.is_none();
-        let wall = if virtual_check { self.clock + dt } else { self.now_clock() };
+        let mut wall = if virtual_check { self.clock + dt } else { self.now_clock() };
+        let timer_due = self.poll_wake_deadline().is_some_and(|d| d <= wall);
         let keep = &self.paint.keep.cycles;
         let loops = keep.slots.len() + keep.rotations.len() + 2 * keep.slides.len() + self.unseen_loops();
         let has_icons = !keep.icons.is_empty();
@@ -236,7 +246,7 @@ impl RuntimeCore {
             else if keep.mixed || keep.generation != self.commit.commits { "other motion or a commit" }
             else if (self.wall_start.is_none() && !virtual_check) || self.reduced_motion || self.time_scale <= 0.0 || !self.live_visible() || self.tracing() { "not live" }
             else if !dt.is_finite() || dt < 0.0 || ((self.animating || !has_icons) && dt > max_dt) { "late" }
-            else if self.poll_wake_deadline().is_some_and(|d| d <= wall) { "timer due" }
+            else if timer_due && poll.is_none() { "timer due" }
             else if self.commit.virtual_fill.resuming(wall) || self.commit.virtual_items.fill_resuming(wall) { "a list filling" }
             else { self.waiting_work().unwrap_or_default() };
         if !why.is_empty() { return Err(why); }
@@ -252,7 +262,15 @@ impl RuntimeCore {
             return Err(other.iter().find(|(bit, _)| self.motion.anim_sources & bit != 0).map_or("motion: unknown", |o| o.1));
         }
         if self.scene.store().running() { return Err("motion: a track"); }
-        if !self.animating && !due { return Err("no loop due"); }
+        let polled = match poll {
+            Some((app, woke)) if woke || timer_due => {
+                if self.poll_wants_frame(app) { return Err("a poll changed something"); }
+                if !virtual_check { wall = wall.max(self.clock); }
+                true
+            }
+            _ => false,
+        };
+        if !self.animating && !due { return if polled && !check { Ok(Vec::new()) } else { Err("no loop due") }; }
         if !self.slots_hold() || (due && !has_icons && self.ambient.is_none()) { return Err("a slot moved"); }
         if has_icons && !self.icon_slots_ready() { return Err("an animated icon needs an atlas slot"); }
         let mut t = self.t + dt * f64::from(self.time_scale);

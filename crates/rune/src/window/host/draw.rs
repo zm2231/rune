@@ -10,12 +10,13 @@ use super::render::{
 };
 use super::stepping::FrameMove;
 use crate::window::DriverBridge;
+use crate::window::surface::LoopFrame;
 use crate::frame::clock::FrameClock;
 use crate::frame::host_step::{
     self, Acquire, FrameHost, Gate, PostStepCheck, ReacquireReason, RenderPrep, StepInfo,
 };
 use crate::frame::stage::{FrameStage, StageGuard};
-use crate::runtime::RuntimeCore;
+use crate::runtime::{AppDriver, RuntimeCore};
 use crate::time::Instant;
 use crate::window::chrome::sync_platform_core;
 use crate::window::handle::native_window_number;
@@ -32,6 +33,8 @@ use crate::window::win32::{covered_draw::CoveredDrawEvent, slot};
 use crate::window::WakeEvent;
 
 mod frame;
+
+pub(super) use frame::loop_step;
 
 /// The first frame's marks (`crate::marks`), for the first window to draw.
 static FIRST_BUILD: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
@@ -230,7 +233,7 @@ struct FrameState {
     materials_checked: bool,
     #[cfg(target_os = "macos")]
     frame_time: Option<Instant>,
-    only_loops: bool,
+    loops: Option<LoopFrame>,
     looped: Option<Vec<u32>>,
     profile: FrameProfile,
     post_acquire_done: bool,

@@ -273,6 +273,22 @@ fn link_extra(hz: &[f64]) -> String {
 fn finish() {
     say(format!("PERF after_scroll_footprint_mib={:.2}{}{}", probe::footprint_mib(), heap_mib(), gpu_mib()));
     say(format!("PERF memory when=after_scroll{}", probe::memory_split()));
+    #[cfg(target_os = "ios")]
+    {
+        uikit::post_memory_warning();
+        trace::step("memory_warning", String::new);
+        std::thread::spawn(|| {
+            std::thread::sleep(Duration::from_secs(1));
+            say(format!("PERF after_warning_footprint_mib={:.2}{}{}", probe::footprint_mib(), heap_mib(), gpu_mib()));
+            say(format!("PERF memory when=after_warning{}", probe::memory_split()));
+            end();
+        });
+    }
+    #[cfg(not(target_os = "ios"))]
+    end();
+}
+
+fn end() {
     trace::step("finish", || format!("exit={}", args().exit));
     if args().exit { std::process::exit(0); }
 }

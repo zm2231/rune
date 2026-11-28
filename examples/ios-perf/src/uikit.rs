@@ -219,6 +219,18 @@ pub fn stop_link(link: &AnyObject) {
 #[link(name = "UIKit", kind = "framework")]
 unsafe extern "C" {
     fn UIAccessibilityIsReduceMotionEnabled() -> bool;
+    static UIApplicationDidReceiveMemoryWarningNotification: &'static AnyObject;
+}
+
+pub fn post_memory_warning() {
+    // SAFETY: on the main thread, the default notification centre posts UIKit's memory warning
+    // name, an `NSString` that lives for the process, from the shared application, as the
+    // system does; observers hear it before this returns.
+    unsafe {
+        let centre: Retained<AnyObject> = msg_send![class!(NSNotificationCenter), defaultCenter];
+        let app: Retained<AnyObject> = msg_send![class!(UIApplication), sharedApplication];
+        let _: () = msg_send![&*centre, postNotificationName: UIApplicationDidReceiveMemoryWarningNotification, object: &*app];
+    }
 }
 
 #[link(name = "Metal", kind = "framework")]

@@ -11,6 +11,9 @@ use crate::{DiagramStyle, Drawing, Hover, MermaidError};
 pub struct DrawingModel {
     scene: Rc<Scene>,
     style: DiagramStyle,
+    src: Rc<str>,
+    hover: Option<(Hover, Color)>,
+    srgb: bool,
 }
 
 /// Prepare the same layout as [`crate::render_drawing`], retaining it for text lookup.
@@ -23,7 +26,7 @@ pub fn prepare_drawing(src: &str, style: &DiagramStyle, hover: Hover, color: Col
 pub fn try_prepare_drawing(src: &str, style: &DiagramStyle, hover: Hover, color: Color) -> Result<DrawingModel, MermaidError> {
     let hover = (hover != Hover::Off).then_some((hover, color));
     let scene = scenes::built(src, style, hover, None).0?;
-    Ok(DrawingModel { scene, style: *style })
+    Ok(DrawingModel { scene, style: *style, src: src.into(), hover, srgb: rune::theme::blends_srgb() })
 }
 
 impl DrawingModel {
@@ -39,10 +42,14 @@ impl DrawingModel {
     pub fn same_layout(&self, other: &Self) -> bool { Rc::ptr_eq(&self.scene, &other.scene) }
 
     /// Draw with UTF-8 byte ranges local to each label. Keys are the ones returned by
-    /// [`Self::labels`]. A hover copy uses the same marks as the label underneath it.
+    /// [`Self::labels`]. A hover copy uses the same marks as the label underneath it. Colours
+    /// flattened over the card mix in the blend mode of the window drawing it
+    /// ([`rune::theme::blends_srgb`]), whichever mode it was prepared in.
     pub fn draw(&self, marks: impl Fn(&str) -> Vec<TextHighlight>) -> Drawing {
-        let (el, size) = self.scene.drawing(&self.style, Some(&marks));
-        Drawing::new(el, size, self.scene.clone(), self.style)
+        let rebuilt = (rune::theme::blends_srgb() != self.srgb).then(|| scenes::built(&self.src, &self.style, self.hover, None).0.ok()).flatten();
+        let scene = rebuilt.unwrap_or_else(|| self.scene.clone());
+        let (el, size) = scene.drawing(&self.style, Some(&marks));
+        Drawing::new(el, size, scene, self.style)
     }
 
     /// Serializes this laid-out diagram as a static, self-contained framed-card SVG document

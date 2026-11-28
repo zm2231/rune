@@ -23,10 +23,14 @@ pub fn intervals_ms(times_s: &[f64]) -> Vec<f64> {
     times_s.windows(2).map(|w| (w[1] - w[0]) * 1000.0).collect()
 }
 
-pub fn scroll_line(mode: &str, source: &str, times_s: &[f64], extra: &str) -> String {
+fn intervals_within_ms(times_s: &[f64], starts: &[usize]) -> Vec<f64> {
+    intervals_ms(times_s).into_iter().enumerate().filter(|(i, _)| !starts.contains(&(i + 1))).map(|(_, g)| g).collect()
+}
+
+pub fn scroll_line(mode: &str, source: &str, times_s: &[f64], starts: &[usize], extra: &str) -> String {
     let period = period_ms();
     let late = |g: &&f64| **g > period * 1.5;
-    let gaps = intervals_ms(times_s);
+    let gaps = intervals_within_ms(times_s, starts);
     let missed = gaps.iter().filter(late).count();
     let dropped: u64 = gaps.iter().filter(late).map(|g| ((g / period).round() as u64).saturating_sub(1).max(1)).sum();
     let s = sorted(&gaps);
@@ -46,3 +50,7 @@ pub fn say(line: impl AsRef<str>) {
     let mut out = std::io::stdout().lock();
     writeln!(out, "{}", line.as_ref()).and_then(|()| out.flush()).ok();
 }
+
+#[cfg(test)]
+#[path = "stats_tests.rs"]
+mod tests;

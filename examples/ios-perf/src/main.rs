@@ -97,6 +97,7 @@ struct Rec {
     presented: Vec<f64>,
     skipped: usize,
     targets: Vec<f64>,
+    glide_starts: Vec<(usize, usize)>,
     update_ms: Vec<f64>,
     encode_ms: Vec<f64>,
     refresh_hz: Vec<f64>,
@@ -163,6 +164,7 @@ fn poll(s: &mut State, clock: f64, tx: &mut Tx) -> bool {
                 DriveKind::Glide => {
                     let targets = drive::glide_targets();
                     if *glides <= (t / drive::fling_seconds()) as usize && *glides < targets.len() {
+                        mark_glide_start();
                         tx.scroll_to_with("list", 0.0, targets[*glides] as f32, Spring::new(1.2, 0.0));
                         *glides += 1;
                     }
@@ -183,6 +185,14 @@ fn poll(s: &mut State, clock: f64, tx: &mut Tx) -> bool {
         Drive::Idle | Drive::Requested | Drive::Done => {}
     }
     false
+}
+
+fn mark_glide_start() {
+    REC.with(|r| {
+        let mut r = r.borrow_mut();
+        let at = (r.presented.len(), r.targets.len());
+        r.glide_starts.push(at);
+    });
 }
 
 fn beat(t: f64) {
@@ -257,9 +267,10 @@ fn report_rune() {
     REC.with(|r| {
         let r = r.borrow();
         let drive = format!(" drive={:?}", args().drive).to_lowercase();
-        say(stats::scroll_line("rune", "presented", &r.presented, &format!(" skipped={}{drive}", r.skipped)));
-        say(stats::scroll_line("rune", "submit_target", &r.targets, &drive));
-        if !r.link.is_empty() { say(stats::scroll_line("rune", "link", &r.link, &link_extra(&r.link_hz))); }
+        let (presented_starts, target_starts): (Vec<usize>, Vec<usize>) = r.glide_starts.iter().copied().unzip();
+        say(stats::scroll_line("rune", "presented", &r.presented, &presented_starts, &format!(" skipped={}{drive}", r.skipped)));
+        say(stats::scroll_line("rune", "submit_target", &r.targets, &target_starts, &drive));
+        if !r.link.is_empty() { say(stats::scroll_line("rune", "link", &r.link, &[], &link_extra(&r.link_hz))); }
         let refresh = stats::percentile(&stats::sorted(&r.refresh_hz), 50.0);
         say(format!("PERF rune_cpu{}{} refresh_hz_p50={refresh:.1}", stats::spread("update_ms", &r.update_ms), stats::spread("encode_ms", &r.encode_ms)));
     });
@@ -312,7 +323,7 @@ fn drive_uikit() {
             uikit::stop_link(link);
             REC.with(|r| {
                 let r = r.borrow();
-                say(stats::scroll_line("uikit", "link", &r.link, &link_extra(&r.link_hz)));
+                say(stats::scroll_line("uikit", "link", &r.link, &[], &link_extra(&r.link_hz)));
             });
             finish();
             return;

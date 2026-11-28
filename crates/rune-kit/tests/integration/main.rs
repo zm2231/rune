@@ -30,6 +30,7 @@ mod interactive;
 mod keybind;
 mod kit_metrics;
 mod kit_motion;
+mod legible_text;
 mod list_keyboard;
 mod menu_description;
 mod menu_look;

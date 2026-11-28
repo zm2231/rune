@@ -43,6 +43,11 @@ rune_kit::root(body, layer)
 - **Custom palettes & metrics:** `Kit::from_palette(PaletteSeed { bg, fg, accent })` derives
   accessible semantic tokens in OKLab; `k.metrics` overrides per-component heights, padding, radii,
   flat switch chrome, and `PopupBackdrop::frosted(sigma, alpha)` across menus and popovers.
+- **Text contrast:** text the kit derives reads at 4.5:1 (7:1 under Increase Contrast) on
+  `bg_base`, `bg_deep` and `layer_01`; colours an app sets afterwards draw as given. End with
+  `k.legible_text()` (after `k.increased_contrast()` when the system asks for it) to move the text
+  tokens and `k.roles` colours that fall short toward black or white along their hue, and use
+  `rune_kit::legible(fg, fill, 4.5)` for one colour on an app's own surface.
 - **Conventions:** non-overlay builders end in `.build(&k)`; overlays take `.build(&k, &mut layer)`
   and return their trigger element. Disabled controls drop attached handlers automatically;
   `.state(State::Hover | Pressed | Focus | Disabled)` forces visual story states.

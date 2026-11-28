@@ -67,7 +67,7 @@ fn run_flatten<E: FlattenEl>(el: E, foreground: Option<Color>) -> (Vec<Node>, La
         bold_text: false,
         missed_virtual_memo: false,
     };
-    let at = Place { parent: None, index: 0, motion: crate::tok::motion::DEFAULT, in_row: RowLayout::Free, parent_row: true, parent_sx: None };
+    let at = Place { parent: None, index: 0, motion: crate::tok::motion::DEFAULT, in_row: RowLayout::Free, parent_row: true, parent_vp: ViewportChild::default() };
     let _ = flatten_node(el, at, &mut FlattenTarget { path_buf: &mut path_buf, taffy: &mut taffy, nodes: &mut nodes, scale: 2.0, memo_ctx: &mut memo_ctx });
     taffy.finish_flatten();
     (nodes, taffy)

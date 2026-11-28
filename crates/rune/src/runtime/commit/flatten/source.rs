@@ -3,7 +3,7 @@
 use std::borrow::Cow;
 
 use super::*;
-use super::super::viewport::ScrollXChild;
+use super::super::viewport::ViewportChild;
 
 /// An `aspect_fit` element's first layout: it takes the free space along its parent's main axis
 /// and the whole cross side, within its max sizes, as the room its fitted box must fit. Its
@@ -177,7 +177,7 @@ pub(super) struct ChildEnv {
     pub(super) motion: Spring,
     pub(super) in_row: RowLayout,
     pub(super) row: bool,
-    pub(super) sx: Option<ScrollXChild>,
+    pub(super) vp: ViewportChild,
     pub(super) attach_taffy: bool,
 }
 
@@ -185,13 +185,13 @@ impl ChildEnv {
     /// Where its child at `index` goes.
     #[inline(always)]
     pub(super) fn place(self, index: usize) -> Place {
-        Place { parent: Some(self.me), index, motion: self.motion, in_row: self.in_row, parent_row: self.row, parent_sx: self.sx }
+        Place { parent: Some(self.me), index, motion: self.motion, in_row: self.in_row, parent_row: self.row, parent_vp: self.vp }
     }
 }
 
 /// Where an element flattens to: its parent node, its index among the parent's children, the
 /// motion and row layout it inherits, whether its parent lays children out in a row, and the
-/// horizontal scroll its parent hands it.
+/// restyling its scroll viewport parent hands it.
 #[derive(Clone, Copy)]
 pub(in crate::runtime) struct Place {
     pub(super) parent: Option<usize>,
@@ -199,7 +199,7 @@ pub(in crate::runtime) struct Place {
     pub(super) motion: Spring,
     pub(super) in_row: RowLayout,
     pub(super) parent_row: bool,
-    pub(super) parent_sx: Option<ScrollXChild>,
+    pub(super) parent_vp: ViewportChild,
 }
 
 impl Place {
@@ -212,14 +212,14 @@ impl Place {
             motion: crate::tok::motion::DEFAULT,
             in_row: RowLayout::Free,
             parent_row: true,
-            parent_sx: None,
+            parent_vp: ViewportChild::default(),
         }
     }
 
-    /// A child flattened directly under `parent` at `index`, outside a `scroll_x` wrapper.
+    /// A child flattened directly under `parent` at `index`, outside a scroll viewport.
     #[inline(always)]
     pub(in crate::runtime::commit) fn child(parent: usize, index: usize, motion: Spring, in_row: RowLayout, parent_row: bool) -> Self {
-        Self { parent: Some(parent), index, motion, in_row, parent_row, parent_sx: None }
+        Self { parent: Some(parent), index, motion, in_row, parent_row, parent_vp: ViewportChild::default() }
     }
 }
 

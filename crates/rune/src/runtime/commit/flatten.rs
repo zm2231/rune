@@ -1,7 +1,7 @@
 use crate::el::ElFlags;
 
 use super::*;
-use super::viewport::{self, apply_scroll_x_child};
+use super::viewport::{self, ViewportChild};
 
 mod source;
 
@@ -350,10 +350,11 @@ fn flatten_ref(el: &El, at: Place, t: &mut FlattenTarget<'_, '_>) -> (SlotId, bo
 
 #[inline(always)]
 fn flatten_node<E: FlattenEl>(mut el: E, at: Place, t: &mut FlattenTarget<'_, '_>) -> (SlotId, bool) {
-    let Place { parent, index, motion, in_row, parent_row, parent_sx } = at;
+    let Place { parent, index, motion, in_row, parent_row, parent_vp } = at;
+    let restyled = parent_vp.restyles(&el.as_el().style);
     let scale = t.scale;
     let el_ref = el.as_el();
-    let reused = if parent_sx.is_none() { memo_reuse::try_reuse_memo(el_ref, parent, t.path_buf, index, motion, in_row, scale, t.taffy, t.nodes, t.memo_ctx) } else { None };
+    let reused = if !restyled { memo_reuse::try_reuse_memo(el_ref, parent, t.path_buf, index, motion, in_row, scale, t.taffy, t.nodes, t.memo_ctx) } else { None };
     #[cfg(feature = "frame-profile")]
     if el_ref.memo.is_some() && t.memo_ctx.committing {
         crate::frame::live_log::memo_flattened(reused.is_some());
@@ -362,7 +363,7 @@ fn flatten_node<E: FlattenEl>(mut el: E, at: Place, t: &mut FlattenTarget<'_, '_
         return (slot, false);
     }
     if let crate::el::VirtualFlat::Reuse(list_id) = el_ref.cold.virtual_flat {
-        if parent_sx.is_none()
+        if !restyled
             && let Some(slot) = memo_reuse::try_reuse_virtual_list(el_ref, list_id.get(), parent, t.path_buf, index, motion, in_row, scale, t.taffy, t.nodes, t.memo_ctx)
         {
             return (slot, false);
@@ -372,7 +373,7 @@ fn flatten_node<E: FlattenEl>(mut el: E, at: Place, t: &mut FlattenTarget<'_, '_
     if el_ref.flags.has(ElFlags::HAS_VIRTUAL) && el_ref.memo.is_some() {
         t.memo_ctx.missed_virtual_memo = true;
     }
-    let (record_built, record_list) = if parent_sx.is_none() {
+    let (record_built, record_list) = if !restyled {
         let built_pair = el_ref.memo_built().filter(|b| b.reusable && memo_reuse::same_root_el(el_ref, b, false))
             .map(|b| (b.id, false))
             .or_else(|| el_ref.cold.expanded_memo.as_ref().filter(|b| b.reusable && memo_reuse::same_root_el(el_ref, b, true)).map(|b| (b.id, true)));
@@ -418,7 +419,7 @@ fn flatten_node<E: FlattenEl>(mut el: E, at: Place, t: &mut FlattenTarget<'_, '_
     let selection_off = crate::el::selection_off(el_ref.cold.selection_enabled, parent.is_some_and(|p| t.nodes[p].selection_off));
     let mirror = dir_effect == crate::el::DirEffect::Mirror;
     let (mut s, mut input) = el.new_scratch();
-    if let Some(sx) = parent_sx { apply_scroll_x_child(el.style_mut(&mut s), sx); }
+    if restyled { parent_vp.apply(el.style_mut(&mut s)); }
     if t.memo_ctx.bold_text && let Some(text) = el.text_mut(&mut s) {
         super::bold_text::embolden(text);
     }
@@ -464,12 +465,12 @@ fn flatten_node<E: FlattenEl>(mut el: E, at: Place, t: &mut FlattenTarget<'_, '_
             Box::new((af, el.replace_style(&mut s, room)))
         })
     };
-    let child_sx = {
+    let child_vp = {
         let r = el.as_el();
         let c = &*r.cold;
         let total_children = r.memo.as_ref().map_or(0, |b| b.children.children.len()) + r.children.len();
         let (scrolls, axes) = (c.scroll.is_some(), c.scroll_axes);
-        if scrolls { viewport::scroll_x_viewport(el.style_mut(&mut s), axes, total_children) } else { None }
+        if scrolls { viewport::viewport(el.style_mut(&mut s), axes, total_children) } else { ViewportChild::default() }
     };
     let el_r = el.as_el();
     let role = el_r.role_name();
@@ -554,7 +555,7 @@ fn flatten_node<E: FlattenEl>(mut el: E, at: Place, t: &mut FlattenTarget<'_, '_
     let row = matches!(style.as_ref().flex_direction(), FlexDirection::Row | FlexDirection::RowReverse);
     let attach_taffy = t.nodes[me].text.as_ref().is_none_or(|t| t.cold.inline_boxes.is_empty() && t.cold.trailing_last_line.is_none() && t.cold.line_widgets.is_empty());
     let child_mark = t.taffy.begin_children();
-    let env = ChildEnv { me, motion, in_row: child_in_row, row, sx: child_sx, attach_taffy };
+    let env = ChildEnv { me, motion, in_row: child_in_row, row, vp: child_vp, attach_taffy };
     let mut children_dirty = E::flatten_children(children, env, t);
     for (k, extra) in extra_children.into_iter().enumerate() {
         let (kid, kid_dirty) = flatten_owned(extra, env.place(child_count + k), t);

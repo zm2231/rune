@@ -255,7 +255,7 @@ define_class!(
             guarded("layoutSubviews", || {
                 // SAFETY: `UIView` implements it with this signature.
                 let _: () = unsafe { msg_send![super(self), layoutSubviews] };
-                self.laid_out();
+                self.notice(Notice::Layout);
             })
         }
 
@@ -264,7 +264,7 @@ define_class!(
             guarded("didMoveToWindow", || {
                 // SAFETY: `UIView` implements it with this signature.
                 let _: () = unsafe { msg_send![super(self), didMoveToWindow] };
-                self.moved_to_window();
+                self.notice(Notice::Window);
                 self.offer_mirror();
             })
         }
@@ -283,7 +283,7 @@ define_class!(
             guarded("traitCollectionDidChange:", || {
                 // SAFETY: `UIView` implements it with this signature.
                 let _: () = unsafe { msg_send![super(self), traitCollectionDidChange: previous] };
-                self.traits_changed();
+                self.notice(Notice::Traits);
             })
         }
 
@@ -292,7 +292,7 @@ define_class!(
             guarded("tintColorDidChange", || {
                 // SAFETY: `UIView` implements it with this signature.
                 let _: () = unsafe { msg_send![super(self), tintColorDidChange] };
-                self.tint_changed();
+                self.notice(Notice::Tint);
             })
         }
 
@@ -301,7 +301,7 @@ define_class!(
             guarded("safeAreaInsetsDidChange", || {
                 // SAFETY: `UIView` implements it with this signature.
                 let _: () = unsafe { msg_send![super(self), safeAreaInsetsDidChange] };
-                self.safe_area_changed();
+                self.notice(Notice::SafeArea);
             })
         }
 

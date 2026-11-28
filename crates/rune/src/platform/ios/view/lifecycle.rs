@@ -362,6 +362,11 @@ impl RuneView {
                 Notice::ReduceMotion => self.reduce_motion_changed(),
                 Notice::PointerLock => self.pointer_lock_changed(),
                 Notice::Keyboard { overlap, height } => self.keyboard_landed(overlap, height),
+                Notice::Layout => self.laid_out(),
+                Notice::Window => self.moved_to_window(),
+                Notice::Traits => self.traits_changed(),
+                Notice::Tint => self.tint_changed(),
+                Notice::SafeArea => self.safe_area_changed(),
             }
         }
     }

@@ -13,6 +13,11 @@ pub(crate) enum Notice {
     ReduceMotion,
     PointerLock,
     Keyboard { overlap: f64, height: f64 },
+    Layout,
+    Window,
+    Traits,
+    Tint,
+    SafeArea,
 }
 
 #[derive(Debug, Default, PartialEq)]

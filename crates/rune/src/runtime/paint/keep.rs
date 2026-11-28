@@ -395,10 +395,16 @@ impl RuntimeCore {
             if logging() {
                 let why = if !fit { 0 } else if o == NONE { 1 } else if k.moved_at[i] { 2 } else if k.prev[o as usize].epoch != self.tree.nodes[i].epoch { 3 } else if k.prev[o as usize].own != own { 4 } else { 5 };
                 k.why[why] += 1;
-                if (why == 2 || why == 3) && std::env::var_os("RUNE_PAINT_KEEP_LOG").is_some_and(|v| v == "2") {
-                    eprintln!("rune: paint keep:   {} {}", if why == 2 { "moved" } else { "rebuilt" }, self.tree.nodes[i].path);
+                if why <= 3 && why != 1 && std::env::var_os("RUNE_PAINT_KEEP_LOG").is_some_and(|v| v == "2") {
+                    let what = match why {
+                        0 => scan::static_unfit(&self.tree.nodes[i]).or_else(|| scan::dynamic_unfit(self, i, &self.paint.keep.ranged)).unwrap_or("unfit"),
+                        2 => "moved",
+                        _ => "rebuilt",
+                    };
+                    eprintln!("rune: paint keep:   {what} {}", self.tree.nodes[i].path);
                 }
             }
+            let k = &mut self.paint.keep;
             k.clean[i] = fit && o != NONE && !k.moved_at[i] && {
                 let r = &k.prev[o as usize];
                 let up = parent.map_or(0, |p| (i - p) as u32);

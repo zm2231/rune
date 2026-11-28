@@ -250,52 +250,70 @@ pub(super) fn own_key(rt: &RuntimeCore, i: usize) -> u64 {
 /// What a node's own fields say: paint reads nothing for it that changes without a new epoch
 /// or a scene value.
 pub(super) fn static_ok(n: &Node) -> bool {
-    let node_cold_ok = n.cold.get().is_none_or(|c| {
-        c.scroll.is_none()
-            && c.looping.is_none()
-            && c.material.is_none()
-            && c.sticky.is_none()
-            && c.above.is_none()
-            && c.matched.is_none()
-            && !c.help_open
-    });
-    let vis_cold_ok = n.vis.cold.get().is_none_or(|vc| {
-        vc.backdrop_blur <= 0.0
-            && vc.effect.is_none()
-            && vc.shader.is_none()
-            && vc.web_image.is_none()
-    });
-    let text_cold_ok = n.text.as_ref().and_then(|t| t.cold.get()).is_none_or(|tc| {
-        tc.links.is_empty()
-            && tc.advance_in.is_none()
-            && !tc.pills.iter().any(crate::text::PillChip::has_image)
-    });
-    n.input.is_none()
-        && !n.ime_cursor
-        && n.live.is_empty()
-        && n.vis.surface.is_none()
-        && !n.vis_flags.cache()
-        && !n.vis_flags.raise()
-        && n.static_scale == 1.0
-        && !n.scale_track
-        && n.vis.mark == 0
-        && node_cold_ok
-        && vis_cold_ok
-        && text_cold_ok
+    static_unfit(n).is_none()
+}
+
+pub(super) fn static_unfit(n: &Node) -> Option<&'static str> {
+    let why = if n.input.is_some() { "input" }
+        else if n.ime_cursor { "ime cursor" }
+        else if !n.live.is_empty() { "live value" }
+        else if n.vis.surface.is_some() { "surface" }
+        else if n.vis_flags.cache() { "cache" }
+        else if n.vis_flags.raise() { "raise" }
+        else if n.static_scale != 1.0 { "scale" }
+        else if n.scale_track { "tracked scale" }
+        else if n.vis.mark != 0 { "mark" }
+        else if let Some(c) = n.cold.get() && let Some(why) = cold_unfit(c) { why }
+        else if let Some(vc) = n.vis.cold.get() && let Some(why) = vis_cold_unfit(vc) { why }
+        else if let Some(t) = n.text.as_ref() && let Some(why) = text_cold_unfit(t) { why }
+        else { return None };
+    Some(why)
+}
+
+fn cold_unfit(c: &NodeCold) -> Option<&'static str> {
+    Some(if c.scroll.is_some() { "scroll" }
+        else if c.looping.is_some() { "looping" }
+        else if c.material.is_some() { "material" }
+        else if c.sticky.is_some() { "sticky" }
+        else if c.matched.is_some() { "matched" }
+        else if c.help_open { "help" }
+        else { return None })
+}
+
+fn vis_cold_unfit(vc: &crate::el::VisualCold) -> Option<&'static str> {
+    Some(if vc.backdrop_blur > 0.0 { "backdrop blur" }
+        else if vc.effect.is_some() { "effect" }
+        else if vc.shader.is_some() { "shader" }
+        else if vc.web_image.is_some() { "web image" }
+        else { return None })
+}
+
+fn text_cold_unfit(t: &crate::el::TextSpec) -> Option<&'static str> {
+    let tc = t.cold.get()?;
+    Some(if !tc.links.is_empty() { "text links" }
+        else if tc.advance_in.is_some() { "text advance" }
+        else if tc.pills.iter().any(crate::text::PillChip::has_image) { "pill image" }
+        else { return None })
 }
 
 /// What the runtime holds for a node besides it: selection and marks (`ranged`, per node),
 /// reveals, loops, scales settling, sticky holds, exiting subtrees and folds.
 pub(super) fn dynamic_ok(rt: &RuntimeCore, i: usize, ranged: &[bool]) -> bool {
-    if ranged[i] || rt.paint.row_mask[i] >= 0.0 || rt.caret_browse_collapsed_on(i).is_some() {
-        return false;
-    }
+    dynamic_unfit(rt, i, ranged).is_none()
+}
+
+pub(super) fn dynamic_unfit(rt: &RuntimeCore, i: usize, ranged: &[bool]) -> Option<&'static str> {
     let id = rt.tree.nodes[i].id;
-    (!rt.motion.reveal_fading(id))
-        && (rt.motion.loops_is_empty() || !rt.motion.has_loop(id))
-        && (rt.paint.static_scales.is_empty() || !rt.paint.static_scales.contains_key(&id))
-        && (!rt.scroll.requests.has_keeps() || rt.scroll.hold_of(&rt.tree.nodes[i].path).is_none())
-        && (rt.scene.exiting().is_empty() || !rt.subtree_exiting(i))
+    let why = if ranged[i] { "selection or marks" }
+        else if rt.paint.row_mask[i] >= 0.0 { "row mask" }
+        else if rt.caret_browse_collapsed_on(i).is_some() { "caret" }
+        else if rt.motion.reveal_fading(id) { "reveal" }
+        else if !rt.motion.loops_is_empty() && rt.motion.has_loop(id) { "loop" }
+        else if !rt.paint.static_scales.is_empty() && rt.paint.static_scales.contains_key(&id) { "settling scale" }
+        else if rt.scroll.requests.has_keeps() && rt.scroll.hold_of(&rt.tree.nodes[i].path).is_some() { "sticky hold" }
+        else if !rt.scene.exiting().is_empty() && rt.subtree_exiting(i) { "exiting" }
+        else { return None };
+    Some(why)
 }
 
 #[cfg(test)]

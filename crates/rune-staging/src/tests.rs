@@ -483,3 +483,10 @@ fn grow_buffer_past_the_largest_power_of_two_saturates() {
     assert_eq!(grow.capacity(), count);
     assert!(err.is_some(), "a buffer of saturated size is refused");
 }
+
+#[test]
+fn a_removal_names_its_dxgi_reason() {
+    assert_eq!(health::removal_name(0x887A_0006_u32 as i32), "DXGI_ERROR_DEVICE_HUNG (0x887A0006)");
+    assert_eq!(health::removal_name(0x887A_0007_u32 as i32), "DXGI_ERROR_DEVICE_RESET (0x887A0007)");
+    assert_eq!(health::removal_name(0x8000_4005_u32 as i32), "0x80004005");
+}

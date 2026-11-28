@@ -229,8 +229,8 @@ fn canonical_script_cache_key_groups_zh_variants_and_preserves_distinct_cjk_loca
 #[test]
 fn fontconfig_empty_queries_do_not_initialize_or_fail() {
     assert!(super::super::fontconfig::family_files(&[]).is_empty());
-    // Common-script-only characters have no script-specific fontconfig fallback.
-    assert!(super::super::fontconfig::fallback_family_files(&['\u{2603}'], None).is_empty());
+    assert!(super::super::fontconfig::fallback_family_files(&[], None).is_empty());
+    assert_eq!(super::super::fontconfig::try_cached_fallback_family_files(&[], None), Some(Vec::new()));
 }
 
 #[cfg(all(unix, not(target_vendor = "apple"), not(target_os = "android")))]

@@ -20,12 +20,15 @@ use super::blobs;
 use super::coverage::{canonical_script_cache_key, script_tags};
 use super::warm::WarmSlot;
 
+mod symbols;
+
 /// Process-wide fontconfig system collection so building it on any thread (or via
 /// `prewarm_system_fonts`) serves every thread without repeating the fontconfig load.
 static SYSTEM: WarmSlot<Collection> = WarmSlot::new();
 
 const MAX_FAMILY_CACHE_ENTRIES: usize = 256;
 const MAX_SCRIPT_CACHE_ENTRIES: usize = 128;
+const MAX_SYMBOL_CACHE_ENTRIES: usize = 256;
 const MAX_PATH_CACHE_BYTES: usize = 256 * 1024;
 
 struct PathCache<K> {
@@ -85,6 +88,27 @@ fn family_cache() -> &'static Mutex<PathCache<String>> {
 fn script_cache() -> &'static Mutex<PathCache<([u8; 4], Option<Language>)>> {
     static CACHE: OnceLock<Mutex<PathCache<([u8; 4], Option<Language>)>>> = OnceLock::new();
     CACHE.get_or_init(|| Mutex::new(PathCache::new(MAX_SCRIPT_CACHE_ENTRIES, MAX_PATH_CACHE_BYTES)))
+}
+
+fn symbol_cache() -> &'static Mutex<PathCache<(char, Option<Language>)>> {
+    static CACHE: OnceLock<Mutex<PathCache<(char, Option<Language>)>>> = OnceLock::new();
+    CACHE.get_or_init(|| Mutex::new(PathCache::new(MAX_SYMBOL_CACHE_ENTRIES, MAX_PATH_CACHE_BYTES)))
+}
+
+fn symbol_chars(chars: &[char]) -> Vec<char> {
+    use icu_properties::{CodePointMapData, props::Script as UScript};
+    let mut out: Vec<char> = Vec::new();
+    for &ch in chars {
+        let script = CodePointMapData::<UScript>::new().get(ch);
+        if matches!(script, UScript::Common | UScript::Inherited | UScript::Unknown) && !out.contains(&ch) {
+            out.push(ch);
+        }
+    }
+    out
+}
+
+fn symbol_key(ch: char, locale: Option<&str>) -> (char, Option<Language>) {
+    (ch, canonical_script_cache_key(*b"Zyyy", locale).1)
 }
 
 static EMOJI_CACHE: OnceLock<Option<(String, Vec<PathBuf>)>> = OnceLock::new();
@@ -320,25 +344,33 @@ pub(super) fn emoji() -> Option<(String, Vec<PathBuf>)> {
 /// Non-blocking cache-only lookup for `fallback_family_files(chars, locale)`.
 pub(super) fn try_cached_fallback_family_files(chars: &[char], locale: Option<&str>) -> Option<Vec<PathBuf>> {
     let scripts = script_tags(chars);
-    if scripts.is_empty() {
+    let symbols = symbol_chars(chars);
+    if scripts.is_empty() && symbols.is_empty() {
         return Some(Vec::new());
     }
-    let cache = script_cache().lock().unwrap_or_else(|e| e.into_inner());
     let mut out = Vec::new();
-    for script in scripts {
-        let key = canonical_script_cache_key(script, locale);
-        let paths = cache.get(&key)?;
-        push_unique(&mut out, paths);
+    {
+        let cache = script_cache().lock().unwrap_or_else(|e| e.into_inner());
+        for script in scripts {
+            let key = canonical_script_cache_key(script, locale);
+            push_unique(&mut out, cache.get(&key)?);
+        }
+    }
+    let cache = symbol_cache().lock().unwrap_or_else(|e| e.into_inner());
+    for ch in symbols {
+        push_unique(&mut out, cache.get(&symbol_key(ch, locale))?);
     }
     Some(out)
 }
 
 /// The files of the fonts fontconfig matches for the scripts of `chars` in `locale`, each
 /// family whole (its bold and light faces too). A character in no script of its own (symbols,
-/// punctuation) or that no installed font covers adds nothing.
+/// punctuation) goes to the best-ranked text font that has it. A character no installed font
+/// covers adds nothing.
 pub(super) fn fallback_family_files(chars: &[char], locale: Option<&str>) -> Vec<PathBuf> {
     let scripts = script_tags(chars);
-    if scripts.is_empty() {
+    let symbols = symbol_chars(chars);
+    if scripts.is_empty() && symbols.is_empty() {
         return Vec::new();
     }
     if let Some(hit) = try_cached_fallback_family_files(chars, locale) {
@@ -369,6 +401,26 @@ pub(super) fn fallback_family_files(chars: &[char], locale: Option<&str>) -> Vec
                     .lock()
                     .unwrap_or_else(|e| e.into_inner())
                     .insert(key, resolved.clone());
+                resolved
+            }
+        };
+        push_unique(&mut out, paths);
+    }
+    for ch in symbols {
+        let key = symbol_key(ch, locale);
+        let cached = symbol_cache().lock().unwrap_or_else(|e| e.into_inner()).get(&key);
+        let paths = match cached {
+            Some(paths) => paths,
+            None => {
+                let family = symbols::text_family_for(ch, locale);
+                let resolved = with_system(|system| {
+                    let mut paths = Vec::new();
+                    if let Some(id) = family.as_deref().and_then(|f| system.family_id(f)) {
+                        files_of(system, id, &mut paths);
+                    }
+                    paths
+                });
+                symbol_cache().lock().unwrap_or_else(|e| e.into_inner()).insert(key, resolved.clone());
                 resolved
             }
         };

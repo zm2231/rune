@@ -2,6 +2,9 @@
 
 use super::*;
 
+pub(in crate::el) mod scope;
+pub(in crate::el) mod style;
+
 impl El {
     /// Make a byte range of this text pressable (see [`Link`]). Only the range's shaped glyph
     /// boxes take the pointer, which shows a hand over them; the rest of the text stays
@@ -111,7 +114,7 @@ impl El {
     /// ```
     pub fn link_menu(mut self, on: bool) -> Self {
         if let Some(t) = &mut self.text {
-            t.flags.set(crate::el::text_spec::TextFlags::NO_LINK_MENU, !on);
+            t.flags.set(crate::el::text::spec::TextFlags::NO_LINK_MENU, !on);
         }
         self
     }
@@ -185,7 +188,7 @@ impl El {
             i.caret_blink = on;
         }
         if let Some(t) = &mut self.text {
-            t.flags.set(crate::el::text_spec::TextFlags::NO_CARET_BLINK, !on);
+            t.flags.set(crate::el::text::spec::TextFlags::NO_CARET_BLINK, !on);
         }
         self
     }
@@ -212,13 +215,13 @@ impl El {
             t.selectable = on;
             if on && self.handlers.cursor.is_none() {
                 self.handlers.cursor = Some(Cursor::Text);
-                t.flags.set(crate::el::text_spec::TextFlags::SELECTABLE_CURSOR, true);
+                t.flags.set(crate::el::text::spec::TextFlags::SELECTABLE_CURSOR, true);
             } else if !on
-                && t.flags.has(crate::el::text_spec::TextFlags::SELECTABLE_CURSOR)
+                && t.flags.has(crate::el::text::spec::TextFlags::SELECTABLE_CURSOR)
                 && self.handlers.cursor == Some(Cursor::Text)
             {
                 self.handlers.cursor = None;
-                t.flags.set(crate::el::text_spec::TextFlags::SELECTABLE_CURSOR, false);
+                t.flags.set(crate::el::text::spec::TextFlags::SELECTABLE_CURSOR, false);
             }
         }
         self

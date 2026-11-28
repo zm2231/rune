@@ -328,7 +328,7 @@ impl Measurement<'_> {
         v.indexed = source.is_some();
         v.set_pos = el.cold.virtual_row_set_pos.clone();
         v.eager_set_items = (source.is_none() && v.set_pos.is_none())
-            .then(|| crate::el::virtual_rows::EagerSetItems::from_children(&el.children));
+            .then(|| crate::el::virtual_list::rows::EagerSetItems::from_children(&el.children));
         #[cfg(debug_assertions)]
         { v.append_source = el.cold.virtual_append_source; }
         let version = el.cold.virtual_rows_version.filter(|_| source.is_some());
@@ -532,7 +532,7 @@ impl Measurement<'_> {
         &mut self,
         el: &mut El,
         path: &str,
-        source: Option<Rc<crate::el::virtual_rows::RowSource>>,
+        source: Option<Rc<crate::el::virtual_list::rows::RowSource>>,
         inert: bool,
         disabled: bool,
         selection_off: bool,
@@ -550,7 +550,7 @@ impl Measurement<'_> {
         v.selection.stored.clear();
         if let Some(rows) = source {
             if el.cold.focus.reveal_selected {
-                crate::el::virtual_rows::note_selected_row(v, el, path, self.pass.reveals());
+                crate::el::virtual_list::rows::note_selected_row(v, el, path, self.pass.reveals());
             }
             // What the rows read, so a memo holding the list can keep them while it holds.
             let ((), reads) = crate::memo::recording(|| {
@@ -605,9 +605,9 @@ impl Measurement<'_> {
                 el.children = v.mounted_indices().zip(quiet).map(|(i, quiet)| {
                     let mut row = build(i);
                     if pinned_header == Some(i) {
-                        crate::el::virtual_rows::prepare_sticky_row(&mut row, Some((pinned_top.unwrap(), pad_left, pad_right)));
+                        crate::el::virtual_list::rows::prepare_sticky_row(&mut row, Some((pinned_top.unwrap(), pad_left, pad_right)));
                     } else if sticky_headers.as_deref().is_some_and(|hs| hs.binary_search(&i).is_ok()) {
-                        crate::el::virtual_rows::prepare_sticky_row(&mut row, None);
+                        crate::el::virtual_list::rows::prepare_sticky_row(&mut row, None);
                     }
                     row.flags.set(ElFlags::VIRTUAL_MOUNT, quiet);
                     row
@@ -657,9 +657,9 @@ impl Measurement<'_> {
                     return None;
                 }
                 if pinned_header == Some(i) {
-                    crate::el::virtual_rows::prepare_sticky_row(&mut child, Some((pinned_top.unwrap(), pad_left, pad_right)));
+                    crate::el::virtual_list::rows::prepare_sticky_row(&mut child, Some((pinned_top.unwrap(), pad_left, pad_right)));
                 } else if v.is_sticky_header(i) {
-                    crate::el::virtual_rows::prepare_sticky_row(&mut child, None);
+                    crate::el::virtual_list::rows::prepare_sticky_row(&mut child, None);
                 }
                 child.flags.set(ElFlags::VIRTUAL_MOUNT, v.mounts_quietly(i, self.commits));
                 Some(child)

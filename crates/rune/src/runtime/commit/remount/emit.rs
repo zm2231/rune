@@ -18,7 +18,7 @@ pub(super) struct ListPlan {
     pub(super) mounted_rows: HashMap<String, (usize, usize)>,
     pub(super) focused: Option<usize>,
     pub(super) pinned: Vec<usize>,
-    pub(super) rows: Rc<crate::el::virtual_rows::RowSource>,
+    pub(super) rows: Rc<crate::el::virtual_list::rows::RowSource>,
     pub(super) list_group: Option<String>,
     pub(super) inert: bool,
     pub(super) selection_off: bool,

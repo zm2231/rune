@@ -11,7 +11,9 @@ use crate::runtime::HashSet;
 mod append;
 mod axis;
 mod heights;
+pub(crate) mod items;
 mod places;
+pub(crate) mod rows;
 pub(crate) use axis::{VirtualAxis, VirtualGridSpec, child_bounds, child_bounds_x, gap_x, gap_y, grid_gaps, height_bound, resolve_horizontal, width_bound};
 use places::Places;
 
@@ -67,10 +69,10 @@ pub(crate) struct VirtualList {
     overscan_override: Option<(f32, f32)>,
     /// App-supplied accessibility set position callback (`El::virtual_row_set_pos`), invoked
     /// only for mounted rows during a11y passes.
-    pub(crate) set_pos: Option<crate::el::virtual_rows::RowSetPos>,
+    pub(crate) set_pos: Option<crate::el::virtual_list::rows::RowSetPos>,
     /// Ordered-set item counts across all eager `El::virtualize` children (when `set_pos` is
     /// unset), computed before offscreen rows are culled.
-    pub(crate) eager_set_items: Option<crate::el::virtual_rows::EagerSetItems>,
+    pub(crate) eager_set_items: Option<crate::el::virtual_list::rows::EagerSetItems>,
     /// The rows the last applied commit mounted. Every measurement of a commit compares with
     /// these, not with the pass before it.
     pub shown: HashSet<String>,

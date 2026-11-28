@@ -5,7 +5,7 @@
 use super::*;
 use crate::drag_out::{DragOperation, DragOperations};
 use crate::el::{DropDescription, DropFeedback, DropHoverFn, DropInfo, FileDragId, PointerEvent};
-use crate::el::drop::DropMoveFn;
+use crate::el::handlers::drop::DropMoveFn;
 use std::path::PathBuf;
 use std::rc::Rc;
 

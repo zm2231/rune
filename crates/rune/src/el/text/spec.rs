@@ -444,5 +444,5 @@ impl std::fmt::Debug for TextSpec {
 }
 
 #[cfg(test)]
-#[path = "text_spec_tests.rs"]
+#[path = "spec_tests.rs"]
 mod tests;

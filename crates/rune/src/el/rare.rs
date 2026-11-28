@@ -124,7 +124,7 @@ pub(crate) struct ElCold {
     /// 2D wrapped virtual grid configuration (`El::virtual_grid` / `El::virtual_grid_cols`).
     pub(crate) virtual_grid: Option<crate::el::virtual_list::VirtualGridSpec>,
     /// Rows `El::virtual_rows` builds at layout time, in place of `children`.
-    pub(crate) virtual_rows: Option<Rc<crate::el::virtual_rows::RowSource>>,
+    pub(crate) virtual_rows: Option<Rc<crate::el::virtual_list::rows::RowSource>>,
     /// [`El::virtual_rows_version`](crate::El::virtual_rows_version), hashed.
     pub(crate) virtual_rows_version: Option<u64>,
     /// [`El::virtual_rows_append_only`](crate::El::virtual_rows_append_only).
@@ -132,13 +132,13 @@ pub(crate) struct ElCold {
     /// [`El::virtual_overscan`](crate::El::virtual_overscan), clamped `(overscan, edge)` in viewports.
     pub(crate) virtual_overscan: Option<(f32, f32)>,
     /// [`El::virtual_row_heights`](crate::El::virtual_row_heights).
-    pub(crate) virtual_row_heights: Option<crate::el::virtual_rows::RowHeights>,
+    pub(crate) virtual_row_heights: Option<crate::el::virtual_list::rows::RowHeights>,
     /// [`El::virtual_row_set_pos`](crate::El::virtual_row_set_pos).
-    pub(crate) virtual_row_set_pos: Option<crate::el::virtual_rows::RowSetPos>,
+    pub(crate) virtual_row_set_pos: Option<crate::el::virtual_list::rows::RowSetPos>,
     /// [`El::virtual_sticky_headers`](crate::El::virtual_sticky_headers), sorted and deduplicated row indices.
     pub(crate) virtual_sticky_headers: Option<Rc<[usize]>>,
     /// [`El::virtual_items`](crate::El::virtual_items): app-windowed keyed item source.
-    pub(crate) virtual_items: Option<Rc<dyn crate::el::items::VirtualItems>>,
+    pub(crate) virtual_items: Option<Rc<dyn crate::el::virtual_list::items::VirtualItems>>,
     /// The memo this element was expanded from (`El::expand_memo`) to mount virtual rows.
     pub(crate) expanded_memo: Option<Rc<crate::memo::Built>>,
     /// Per-list flattened-slice reuse tag for a `virtual_rows` list inside a kept `region`.
@@ -167,7 +167,7 @@ pub(crate) struct ElCold {
     /// `El::level` and `El::expanded`.
     pub(crate) a11y: A11y,
     /// `El::data`: one value per type.
-    pub(crate) data: Vec<crate::el::data::ElData>,
+    pub(crate) data: Vec<crate::el::handlers::data::ElData>,
     /// `El::selection_enabled`: `Some(false)` turns off the selectable texts in this subtree,
     /// `Some(true)` turns them back on under an ancestor's `false`; `None` inherits.
     pub(crate) selection_enabled: Option<bool>,

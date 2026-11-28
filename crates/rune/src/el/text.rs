@@ -3,8 +3,13 @@
 
 use super::*;
 
+mod highlight_texts;
+pub(super) mod input;
+mod isolates;
+mod paragraphs;
 mod pills;
-mod selection;
+pub(super) mod selection;
+pub(super) mod spec;
 mod spans;
 mod wrap;
 
@@ -55,7 +60,7 @@ impl El {
             if redacted {
                 t.replace_content(content);
                 if let Some(mut src) = t.source.take() {
-                    text_spec::wipe_string(&mut src.text);
+                    spec::wipe_string(&mut src.text);
                 }
             } else {
                 t.content = content;
@@ -216,7 +221,7 @@ impl El {
     pub fn justify_total_fit(mut self) -> Self {
         if let Some(t) = &mut self.text {
             t.justify = true;
-            t.flags.set(crate::el::text_spec::TextFlags::TOTAL_FIT, true);
+            t.flags.set(crate::el::text::spec::TextFlags::TOTAL_FIT, true);
         }
         self
     }
@@ -346,8 +351,8 @@ impl El {
     pub fn set_text_stroke(&mut self, width: f32, color: Color) -> &mut Self {
         if let Some(t) = &mut self.text {
             if width.is_finite() && width > 0.0 && color.a > 0.0 {
-                let next = Some(text_spec::TextStroke::new(
-                    width.min(text_spec::MAX_TEXT_STROKE_WIDTH),
+                let next = Some(spec::TextStroke::new(
+                    width.min(spec::MAX_TEXT_STROKE_WIDTH),
                     color,
                 ));
                 if t.cold.text_stroke != next {
@@ -365,11 +370,11 @@ impl El {
     /// colours are ignored without allocating cold text state.
     #[inline]
     pub fn text_shadow(mut self, dx: f32, dy: f32, blur: f32, color: Color) -> Self {
-        self.add_text_shadow(text_spec::TextShadow::new(dx, dy, blur, color));
+        self.add_text_shadow(spec::TextShadow::new(dx, dy, blur, color));
         self
     }
     /// Appends multiple glyph drop shadows (see [`El::text_shadow`]).
-    pub fn text_shadows(mut self, shadows: impl IntoIterator<Item = text_spec::TextShadow>) -> Self {
+    pub fn text_shadows(mut self, shadows: impl IntoIterator<Item = spec::TextShadow>) -> Self {
         for sh in shadows {
             self.add_text_shadow(sh);
         }
@@ -377,7 +382,7 @@ impl El {
     }
     /// Appends one glyph drop shadow in place (see [`El::text_shadow`]).
     #[inline]
-    pub fn add_text_shadow(&mut self, shadow: text_spec::TextShadow) -> &mut Self {
+    pub fn add_text_shadow(&mut self, shadow: spec::TextShadow) -> &mut Self {
         if shadow.x.is_finite()
             && shadow.y.is_finite()
             && shadow.blur.is_finite()
@@ -385,10 +390,10 @@ impl El {
             && let Some(t) = &mut self.text
         {
             let norm = |v: f32| if v == 0.0 { 0.0 } else { v };
-            let sh = text_spec::TextShadow {
+            let sh = spec::TextShadow {
                 x: norm(shadow.x),
                 y: norm(shadow.y),
-                blur: norm(shadow.blur.clamp(0.0, text_spec::MAX_TEXT_SHADOW_BLUR)),
+                blur: norm(shadow.blur.clamp(0.0, spec::MAX_TEXT_SHADOW_BLUR)),
                 color: shadow.color,
             };
             t.cold.text_shadows.push(sh);
@@ -456,5 +461,4 @@ impl El {
 }
 
 #[cfg(test)]
-#[path = "text_tests.rs"]
 mod tests;

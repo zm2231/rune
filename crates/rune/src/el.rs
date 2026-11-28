@@ -14,44 +14,21 @@ use crate::text::{Icon, Link, Span};
 use crate::tok::TextStyle;
 
 mod a11y;
-mod anchor;
-mod backdrop;
-mod child_exit;
-pub(crate) mod data;
-mod direction;
-pub(crate) mod drop;
-pub(crate) mod effect;
 
 /// An effect slot (`El::effect`): size it like any box.
 pub fn effect(mark: u32) -> El {
     base(FlexDirection::Row).effect(mark)
 }
 mod element_info;
-mod enter_delay;
-mod focus;
 pub(crate) mod grid;
-mod growth;
-mod handler_set;
-mod handlers;
+pub(crate) mod handlers;
 mod help;
-mod highlight_texts;
-mod input;
-mod isolates;
-pub(crate) mod items;
-mod layout;
-pub(crate) mod layout_watch;
-mod live_colors;
+pub(crate) mod layout;
 pub mod motion;
-mod paragraphs;
 mod pills;
-mod pixel_snap;
 mod rare;
-mod ride_trailing;
 mod scroll;
-mod selection_scope;
-mod selection_style;
 mod shader;
-mod sticky;
 mod text;
 
 pub fn text(content: impl Into<String>) -> El {
@@ -60,36 +37,34 @@ pub fn text(content: impl Into<String>) -> El {
     e.text = Some(crate::cold::SharedBox::new(TextSpec::new(content.into())));
     e
 }
-mod text_spec;
 mod tx;
 pub(crate) mod virtual_list;
-pub(crate) mod virtual_rows;
-mod visual;
+pub(crate) mod visual;
 mod visuals;
 
 pub use a11y::{AutoComplete, Current, HasPopup, LiveRegion, Orientation};
 pub(crate) use a11y::{A11y, Checked};
-pub use anchor::{Anchor, Side, anchor_rect, anchor_rect_in};
+pub use layout::anchor::{Anchor, Side, anchor_rect, anchor_rect_in};
 pub(crate) use crate::clipboard::tx::{
     ClipboardFormatRead, ClipboardFormatsRead, ClipboardRead, CopyImageCallback, CopyImageFn,
     FormatReadFn, FormatsFn, PrimaryReadFn, PrimarySelectionRead, ReadFn,
 };
 pub use crate::cursor::{Cursor, CursorImage};
-pub use direction::Direction;
-pub(crate) use direction::{DirEffect, DirEvent, Flow, Pin, mirror_anchor, mirror_side, mirror_visual, step as step_direction};
-pub use drop::{DropDescription, DropDescriptionKind, DropFeedback, DropInfo, FileDragId};
-pub(crate) use drop::{DropHoverFn, DropSpec};
-pub(crate) use focus::FocusSpec;
-pub(crate) use focus::ModalSpec;
-pub(crate) use handler_set::{CustomA11yAction, Handlers};
+pub use layout::direction::Direction;
+pub(crate) use layout::direction::{DirEffect, DirEvent, Flow, Pin, mirror_anchor, mirror_side, mirror_visual, step as step_direction};
+pub use handlers::drop::{DropDescription, DropDescriptionKind, DropFeedback, DropInfo, FileDragId};
+pub(crate) use handlers::drop::{DropHoverFn, DropSpec};
+pub(crate) use handlers::focus::FocusSpec;
+pub(crate) use handlers::focus::ModalSpec;
+pub(crate) use handlers::set::{CustomA11yAction, Handlers};
 pub use grid::{GridRow, grid};
 pub use handlers::{Drag, Phase, PointerEvent, PointerPress, SwipeEdge};
 pub(crate) use handlers::{A11yActionFn, AnyPressFn, DragEndFn, DragFn, DragOutFn, InputKeyFn, PointerFn, PointerMotionFn, PressFn, SetExpandedFn, SetValueFn, StepFn, StepLimitFn, WindowDrag};
 pub use help::HelpKey;
 pub(crate) use help::{HELP_KEY, HELP_ROW, HelpKeyIcon, help_words};
-pub use input::{Autofill, InputMode, InputSpec, TextGeometryLine, auto_grow, edit_access, text_input};
-pub(crate) use input::InputModelFlags;
-pub use items::VirtualItems;
+pub use text::input::{Autofill, InputMode, InputSpec, TextGeometryLine, auto_grow, edit_access, text_input};
+pub(crate) use text::input::InputModelFlags;
+pub use virtual_list::items::VirtualItems;
 pub use layout::GridTrack;
 #[doc(hidden)]
 pub use layout::PathBind;
@@ -103,19 +78,19 @@ pub(crate) use scroll::FadeStyle;
 pub use scroll::ScrollFade;
 pub use scroll::ScrollSpec;
 pub(crate) use scroll::{AtBottomFn, ScrollAxes, ScrollEdges, VisibleRowsFn};
-pub(crate) use selection_scope::{apply_selection_off, selection_off};
-pub use selection_style::SelectionStyle;
+pub(crate) use text::selection::scope::{apply_selection_off, selection_off};
+pub use text::selection::style::SelectionStyle;
 pub use shader::ElementShader;
 pub use shader::MAX_SHADER_UNIFORM_BYTES;
 pub use shader::MAX_SHADER_UNIFORM_FLOATS;
 pub use shader::ShaderSpec;
 pub use shader::ShaderUniforms;
-pub(crate) use sticky::{Sticky, StickyEdge};
-pub(crate) use text_spec::{Elide, Extract, InlineAnchor, LinkIds, TextDir, TextDirEvent, TextFlags, TrailingLastLine, step_text_dir, wipe_links, wipe_string};
-pub use text_spec::LineFill;
-pub use text_spec::TextShadow;
-pub use text_spec::TextSpec;
-pub use text_spec::TextStroke;
+pub(crate) use scroll::sticky::{Sticky, StickyEdge};
+pub(crate) use text::spec::{Elide, Extract, InlineAnchor, LinkIds, TextDir, TextDirEvent, TextFlags, TrailingLastLine, step_text_dir, wipe_links, wipe_string};
+pub use text::spec::LineFill;
+pub use text::spec::TextShadow;
+pub use text::spec::TextSpec;
+pub use text::spec::TextStroke;
 pub(crate) use tx::{Commit, FocusAsk, FullScreenRequest, HoverSnapshot, MotionSource, SelectRequest, SharedWindowRequest, SubtreeCaptureFn, SubtreeCaptureRequest, TraceCalls, innermost_hover_key};
 pub use tx::{Shell, Tx};
 #[cfg(feature = "test-support")]

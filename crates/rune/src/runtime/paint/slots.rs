@@ -9,7 +9,7 @@ use crate::render::{Instance, KIND_BACKDROP_BLUR, KIND_EFFECT, LayerSpec, NO_CLI
 /// that applies the opacity, instead of a factor it could forget. When `effect.applies_opacity`
 /// is set, the slot skips that layer and carries `o` in `fill[3]` (`EffectSite::opacity`).
 /// Returns the index of the slot when wrapped in an isolated layer.
-pub(in crate::runtime) fn push_effect(instances: &mut Vec<Instance>, (effect, mark): (crate::el::effect::EffectSlot, u32),
+pub(in crate::runtime) fn push_effect(instances: &mut Vec<Instance>, (effect, mark): (crate::el::visual::effect::EffectSlot, u32),
     (rect, radii, clip, fade): ([f32; 4], [f32; 4], [f32; 4], [u32; 4]), k_px: f32, o: f32) -> Option<usize> {
     let o = o.clamp(0.0, 1.0);
     if effect.applies_opacity && o <= 0.001 {
@@ -43,7 +43,7 @@ pub(in crate::runtime) fn push_effect(instances: &mut Vec<Instance>, (effect, ma
 /// Returns the signed corner radius an outer shadow leaves clear over the slot.
 pub(in crate::runtime) fn push_backdrop_effect(
     instances: &mut Vec<Instance>,
-    (effect, mark): (crate::el::effect::EffectSlot, u32),
+    (effect, mark): (crate::el::visual::effect::EffectSlot, u32),
     (rect, radii, continuous): ([f32; 4], [f32; 4], bool),
     (clip, fade, fade_origin): ([f32; 4], [f32; 4], [f32; 4]),
     rounded: Option<([f32; 4], [f32; 4])>,

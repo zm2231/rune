@@ -677,21 +677,21 @@ pub(crate) fn prepare_sticky_row(row: &mut El, pinned_out_of_window: Option<(f32
 }
 
 #[cfg(test)]
-#[path = "virtual_rows_tests.rs"]
+#[path = "rows_tests.rs"]
 mod tests;
 
 #[cfg(test)]
-#[path = "virtual_rows_append_tests.rs"]
+#[path = "rows_append_tests.rs"]
 mod append_tests;
 
 #[cfg(test)]
-#[path = "virtual_rows_heights_tests.rs"]
+#[path = "rows_heights_tests.rs"]
 mod heights_tests;
 
 #[cfg(test)]
-#[path = "virtual_rows_overscan_tests.rs"]
+#[path = "rows_overscan_tests.rs"]
 mod overscan_tests;
 
 #[cfg(test)]
-#[path = "virtual_rows_reveal_tests.rs"]
+#[path = "rows_reveal_tests.rs"]
 mod reveal_tests;

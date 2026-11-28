@@ -23,7 +23,7 @@ pub(in crate::runtime) enum RemountOutcome {
 }
 
 fn build_indexed_row(
-    rows: &crate::el::virtual_rows::RowSource,
+    rows: &crate::el::virtual_list::rows::RowSource,
     state: crate::states::StatesRef<'_>,
     path: &str,
     key: &str,
@@ -359,9 +359,9 @@ impl Measurement<'_> {
                                 break;
                             }
                             if plan.pinned_header == Some(row_i) {
-                                crate::el::virtual_rows::prepare_sticky_row(&mut row, Some((plan.pinned_top, v.pad_left, v.pad_right)));
+                                crate::el::virtual_list::rows::prepare_sticky_row(&mut row, Some((plan.pinned_top, v.pad_left, v.pad_right)));
                             } else if v.is_sticky_header(row_i) {
-                                crate::el::virtual_rows::prepare_sticky_row(&mut row, None);
+                                crate::el::virtual_list::rows::prepare_sticky_row(&mut row, None);
                             }
                             plan.built_rows.push((pos, row_i, row));
                         }

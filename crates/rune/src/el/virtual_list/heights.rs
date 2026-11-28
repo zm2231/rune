@@ -114,7 +114,7 @@ impl VirtualList {
 
     pub(crate) fn sync_known_heights(
         &mut self,
-        heights: Option<&crate::el::virtual_rows::RowHeights>,
+        heights: Option<&crate::el::virtual_list::rows::RowHeights>,
         state: crate::states::StatesRef<'_>,
         whole_rows: bool,
     ) -> bool {

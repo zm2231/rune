@@ -11,6 +11,10 @@ use crate::el::{Outline, RadialGradient, Shadow};
 use crate::shape::Shape;
 use crate::text::Icon;
 
+mod backdrop;
+pub(crate) mod effect;
+mod live_colors;
+
 /// Paint-time pixel-snapping containment mode (`El::paint_contained` / `El::paint_contained_self`).
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub(crate) enum PaintContain {
@@ -127,7 +131,7 @@ pub struct VisualCold {
     /// Opt-in image context menu (`El::image_menu`).
     pub(crate) image_menu: Option<Rc<crate::ImageMenu>>,
     /// An effect slot (`El::effect`).
-    pub(crate) effect: Option<crate::el::effect::EffectSlot>,
+    pub(crate) effect: Option<crate::el::visual::effect::EffectSlot>,
     /// A custom per-element WGSL fragment shader (`El::shader`).
     pub(crate) shader: Option<Rc<crate::el::ElementShader>>,
     /// Backdrop blur standard deviation in points (`El::backdrop_blur`); 0 is off.

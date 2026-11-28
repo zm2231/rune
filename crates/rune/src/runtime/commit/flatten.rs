@@ -1,13 +1,14 @@
 use crate::el::ElFlags;
 
 use super::*;
+use super::viewport::{self, apply_scroll_x_child};
 
 mod source;
 
 pub(in crate::runtime) use source::{fit_room, fitted, pixel_ratio};
 pub(in crate::runtime) use source::{FlattenTarget, Place};
 use source::{
-    ChildEnv, ColdMeta, FlattenEl, Picture, ScrollXChild, StyleBuf, apply_scroll_x_child,
+    ChildEnv, ColdMeta, FlattenEl, Picture, StyleBuf,
     merge_path_handlers, picture_key, picture_side,
 };
 
@@ -466,19 +467,9 @@ fn flatten_node<E: FlattenEl>(mut el: E, at: Place, t: &mut FlattenTarget<'_, '_
     let child_sx = {
         let r = el.as_el();
         let c = &*r.cold;
-        if c.scroll.is_some() && c.scroll_axes.x() {
-            let scroll_axes = c.scroll_axes;
-            let total_children = r.memo.as_ref().map_or(0, |b| b.children.children.len()) + r.children.len();
-            if total_children == 1 {
-                el.style_mut(&mut s).set_flex_direction(FlexDirection::Row);
-                Some(ScrollXChild::Single { vertical: scroll_axes.y() })
-            } else {
-                if !scroll_axes.y() { el.style_mut(&mut s).set_flex_direction(FlexDirection::Row); }
-                Some(ScrollXChild::Many { vertical: scroll_axes.y() })
-            }
-        } else {
-            None
-        }
+        let total_children = r.memo.as_ref().map_or(0, |b| b.children.children.len()) + r.children.len();
+        let (scrolls, axes) = (c.scroll.is_some(), c.scroll_axes);
+        if scrolls { viewport::scroll_x_viewport(el.style_mut(&mut s), axes, total_children) } else { None }
     };
     let el_r = el.as_el();
     let role = el_r.role_name();

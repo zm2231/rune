@@ -3,6 +3,7 @@
 use std::borrow::Cow;
 
 use super::*;
+use super::super::viewport::ScrollXChild;
 
 /// An `aspect_fit` element's first layout: it takes the free space along its parent's main axis
 /// and the whole cross side, within its max sizes, as the room its fitted box must fit. Its
@@ -84,36 +85,6 @@ pub(super) enum Picture {
 /// A measured picture's measure key: its ratio, so a new one measures again.
 #[inline(always)]
 pub(super) fn picture_key(ratio: f32) -> u64 { 0x7069_6300_0000_0000 | u64::from(ratio.to_bits()) }
-
-#[derive(Clone, Copy)]
-pub(super) enum ScrollXChild {
-    Single { vertical: bool },
-    Many { vertical: bool },
-}
-
-#[inline]
-pub(super) fn apply_scroll_x_child(style: &mut CompactStyle, sx: ScrollXChild) {
-    match sx {
-        ScrollXChild::Single { vertical } => unwrapped_width(style, vertical),
-        ScrollXChild::Many { vertical } => {
-            let w = style.size().width;
-            let w_full = w == Dimension::percent(1.0);
-            if w.is_auto() || w_full {
-                style.set_width(Dimension::max_content());
-                if !vertical && style.flex_basis() == Dimension::ZERO {
-                    style.set_flex_basis(auto());
-                }
-                if w_full && style.min_size().width.is_auto() {
-                    style.set_min_width(percent(1.0));
-                }
-            }
-            style.set_flex_shrink(0.0);
-            if vertical && style.align_self().is_none() {
-                style.set_align_self(Some(AlignSelf::FLEX_START));
-            }
-        }
-    }
-}
 
 #[cold]
 #[inline(never)]

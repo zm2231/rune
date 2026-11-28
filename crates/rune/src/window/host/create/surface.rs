@@ -52,7 +52,7 @@ impl Host {
         }
         evict_stale_gpu_pool(&self.gpu_pool, old_gpu.as_ref());
         self.app.release_compositor_gpu();
-        drop(old_gpu);
+        let old_gpu = old_gpu.map(|gpu| Arc::downgrade(&gpu));
         {
             let rt = self.app.rt_mut();
             rt.text.atlas.invalidate();
@@ -110,7 +110,7 @@ impl Host {
                 setup_surface,
             )
             .map_err(|e| ReattachError {
-                no_software: e.kind == crate::gpu::fallback::Failure::SurfaceUnsupported,
+                no_software: super::super::gpu_loss::software_missing(e.kind, old_gpu.as_ref().is_some_and(|old| old.strong_count() > 0)),
                 message: format_window_setup_error(e),
             })?,
         };

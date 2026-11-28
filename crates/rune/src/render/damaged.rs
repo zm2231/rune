@@ -188,9 +188,9 @@ pub(super) struct DamageState {
     runs: Option<std::sync::Arc<Vec<Vec<std::ops::Range<u32>>>>>,
     /// The paint and target size `arm_cycle` last found its rectangles and runs for, and them.
     cycle: PaintCache<Result<std::sync::Arc<Cull>, &'static str>>,
-    /// The paint and target size `arm_loop` last found the units of, and them.
+    /// The paint and target size `arm_loop` last looked for layers in, and whether it holds any.
     #[cfg(not(target_arch = "wasm32"))]
-    loop_units: PaintCache<Result<std::sync::Arc<Units>, &'static str>>,
+    loop_layers: PaintCache<bool>,
     /// Whether a run of the armed rectangles holds a layer's scope.
     layers_reached: bool,
     clear: [f32; 4],
@@ -216,7 +216,7 @@ impl DamageState {
         self.armed.clear();
         (self.layers_reached, self.slots) = (false, Slots::Off);
         #[cfg(not(target_arch = "wasm32"))]
-        { (self.loop_units, self.pixel, self.looped) = (None, None, false); }
+        { (self.loop_layers, self.pixel, self.looped) = (None, None, false); }
     }
 }
 
@@ -397,9 +397,9 @@ impl Renderer {
 
     /// A window's loop-only frame (`Runtime::loop_step`): only the instances at `patched`
     /// (ascending) changed since the frame the kept texture and the instance buffer hold, both
-    /// paint `paint`'s. Arms the pixels they drew on and draw on now, each with only the instances
-    /// that reach it (what the rest drew there stays as drawn). Returns those rectangles (x0, y0,
-    /// x1, y1) to present, or why this frame draws whole.
+    /// paint `paint`'s. Arms the pixels they drew on and draw on now, each redrawn with every
+    /// instance in one draw clipped to it, the way the whole frame draws there. Returns those
+    /// rectangles (x0, y0, x1, y1) to present, or why this frame draws whole.
     #[cfg(not(target_arch = "wasm32"))]
     #[allow(clippy::too_many_arguments)]
     pub(crate) fn arm_loop(&mut self, device: &wgpu::Device, queue: &wgpu::Queue, paint: u64, instances: &[Instance], patched: &[u32], clear: [f32; 4], size: (u32, u32), format: wgpu::TextureFormat, copy_dst: bool) -> Result<Vec<[i32; 4]>, &'static str> {
@@ -418,8 +418,10 @@ impl Renderer {
             let mut rects = gather(patched.iter().flat_map(|&i| [&held[i as usize], &instances[i as usize]]), size);
             // Nothing on screen changed: one pixel keeps the present, which DWM composes again as is.
             if rects.is_empty() { rects.push([0, 0, 1, 1]); }
-            let units = this.cached_by_paint((paint, size), |d| &mut d.loop_units, || units(instances, size).map(std::sync::Arc::new))?;
-            Ok((cull_runs(instances, &units, &rects, &patched), rects))
+            let layers = this.cached_by_paint((paint, size), |d| &mut d.loop_layers, || instances.iter().any(|i| i.kind() == Some(Kind::Layer)));
+            let draw: Vec<[u32; 4]> = rects.iter().map(|r| [r[0] as u32, r[1] as u32, (r[2] - r[0]) as u32, (r[3] - r[1]) as u32]).collect();
+            let runs = std::sync::Arc::new(vec![vec![0..instances.len() as u32]; draw.len()]);
+            Ok(((draw, runs, layers), rects))
         })?;
         if super::pixel_check::on() { self.pixel_check_arm(device, size, format); }
         Ok(rects)

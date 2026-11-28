@@ -1232,7 +1232,8 @@ Staying fast afterwards is "Fast apps" (`site/src/FastApps.tsx`) and "Smooth scr
   for `rune`, `rune-fx` and `rune-light` pipelines on native Metal. The WGSL path is the fallback
   when the adapter lacks passthrough support, when `RUNE_DISABLE_METALLIB=1`, when the fingerprint
   doesn't match or when Metal rejects the library. On iOS, native Metal loads precompiled
-  `builtin_native_ios.metallib` / `builtin_native_ios_sim.metallib` (including the uber shader),
+  `builtin_native_ios.metallib` / `builtin_native_ios_sim.metallib` (including Classic) and
+  Windfoil from `uber_windfoil_native_ios.metallib` / `uber_windfoil_native_ios_sim.metallib`,
   and iOS on wgpu, the iOS default, loads Classic and Windfoil from `uber_ios.metallib` /
   `uber_windfoil_ios.metallib` on a device and the `_ios_sim` ones on the simulator, built from
   the same MSL as macOS's. On Windows, DX12 loads precompiled DXBC uber shaders

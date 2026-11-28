@@ -32,6 +32,18 @@ fn default_backends_restricts_windows_to_dx12() {
     assert!(Gpu::enumerate_adapters_serialized(&Gpu::wgpu_instance()).iter().all(|a| a.get_info().backend == wgpu::Backend::Dx12));
 }
 
+#[test]
+fn a_dx12_instance_compiles_optimized_shaders_in_every_build() {
+    let all = wgpu::InstanceFlags::debugging() | wgpu::InstanceFlags::VALIDATION_INDIRECT_CALL;
+    let dx12 = Gpu::instance_flags(wgpu::Backends::DX12, all);
+    assert!(!dx12.contains(wgpu::InstanceFlags::DEBUG));
+    assert!(dx12.contains(wgpu::InstanceFlags::VALIDATION));
+    assert!(!dx12.contains(wgpu::InstanceFlags::VALIDATION_INDIRECT_CALL));
+    let others = Gpu::instance_flags(wgpu::Backends::VULKAN | wgpu::Backends::GL, all);
+    assert!(others.contains(wgpu::InstanceFlags::DEBUG | wgpu::InstanceFlags::VALIDATION));
+    assert!(!others.contains(wgpu::InstanceFlags::VALIDATION_INDIRECT_CALL));
+}
+
 #[cfg(not(target_arch = "wasm32"))]
 #[test]
 fn required_device_limits_falls_back_to_downlevel_for_16k_uniform_buffer_adapters() {

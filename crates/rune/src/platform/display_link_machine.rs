@@ -68,9 +68,7 @@ pub(crate) fn power_poll_due(last_check: Option<Instant>, now: Instant) -> bool 
     last_check.is_none_or(|at| now.saturating_duration_since(at) >= POWER_POLL_INTERVAL)
 }
 
-/// How long after the last live user input motion stays at full display rate even if no
-/// unbroken run of presents started immediately after that input.
-pub(crate) const STEERED_IDLE: Duration = Duration::from_millis(600);
+pub(crate) use crate::frame::clock::STEERED_IDLE;
 /// Maximum gap between the last input and the first present of a steered run, and between
 /// consecutive presents in that run.
 pub(crate) const STEERED_RUN_GAP: Duration = Duration::from_millis(100);

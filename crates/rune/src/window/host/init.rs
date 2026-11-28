@@ -169,7 +169,6 @@ impl Host {
             Some(native_handle.key()),
         );
         let on_frame_presented = app.on_frame_presented.take();
-        #[cfg(target_os = "macos")]
         let ambient_period = app.ambient_period;
         #[cfg(target_os = "macos")]
         let unfocused_period = app.unfocused_period;
@@ -254,6 +253,7 @@ impl Host {
         rt.core_mut().set_resize_edges_config(resize_edges, options.borderless);
         rt.core_mut().set_trackpad_momentum(shared_defaults.trackpad_momentum.unwrap_or(crate::runtime::NATIVE_TRACKPAD_MOMENTUM));
         if let Some(attach) = attach_playground { attach(&mut rt, playground, &spec, args.playground.clone(), args.variant.clone(), true); }
+        rt.core_mut().set_ambient_period(ambient_period);
         if let Some(seed) = layout_seed.clone() { rt.core_mut().offer_layout_seed(seed); }
         shared.core.connect(prepared.waker.clone());
         let shortcuts = crate::shortcuts::Guard::attach(&shared, prepared.waker.clone(), false, wayland);

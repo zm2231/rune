@@ -555,6 +555,7 @@ impl crate::runtime::tracks::MotionState {
             if let Some(dt) = track.frame_interval().filter(|_| track.active(lnow)) {
                 if wall_clock || (time_scale > 0.0 && node_k > 0.0) {
                     *ambient = Some(ambient.map_or(dt as f32, |a| a.min(dt as f32)));
+                    let dt = self.paced(dt, clock);
                     let wake = clock + dt;
                     self.arm_loop_wake(wake, now + dt * time_scale as f64);
                 }

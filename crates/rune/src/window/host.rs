@@ -216,6 +216,7 @@ impl Host {
     /// Notes live user input reaching this window so an opt-in `App::ambient_fps` or
     /// `App::unfocused_fps` cap lifts immediately on the next display refresh.
     pub(in crate::window) fn note_input(&mut self, at: Instant) {
+        self.app.rt_mut().note_steering_input();
         #[cfg(target_os = "macos")]
         if let Some(w) = &mut self.win
             && let Some(pacing) = &mut w.native.pacing

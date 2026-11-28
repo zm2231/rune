@@ -32,8 +32,11 @@ mod shell_rows;
 pub(crate) mod sidebar;
 mod split_view;
 mod table;
+#[path = "stories/text/roles.rs"]
 mod text_roles;
+#[path = "stories/text/scales.rs"]
 mod text_scales;
+#[path = "stories/text/stories.rs"]
 mod text_stories;
 
 use controls::{button_all_states, button_focus, button_icon, button_playground, button_shortcuts, button_sizes, button_variants, checkbox_basic, checkbox_custom_icon, checkbox_hidden_label, checkbox_states, icon_button_all_states, icon_button_playground, icon_button_sizes, icon_button_variants, radio_basic, radio_controlled, radio_states, radio_surfaces, slider_basic, slider_sizes, slider_states, switch_appearances, switch_basic, switch_hidden_label, switch_sizes, switch_states, switch_web};

@@ -30,6 +30,7 @@ mod line_widget;
 mod live_size_frac;
 mod live_velocity;
 mod loop_dots;
+mod loop_slide_box;
 mod loop_sleep;
 mod loop_step_icons;
 mod matched_in_place;

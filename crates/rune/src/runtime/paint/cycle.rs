@@ -2,7 +2,8 @@
 //! ordinary paint records the instances each eligible loop drew: a spinner's dot (a hidden,
 //! decorative leaf with one plain fill and an opacity cycle, nothing else about it moving), each
 //! dot of a dots loop (`LoopKind::Dots`), a turning icon leaf (`LoopKind::Rotation`, outside any
-//! cached, turned or self-isolated layer), and a shimmer's sliding window (`slide.rs`). A step
+//! cached, turned or self-isolated layer), a shimmer's sliding window and a box sliding on its
+//! own (`slide.rs`). A step
 //! samples the loops into those instances, and nothing else runs. Every paint starts the record
 //! again; a subtree paint keep copies brings its dots' record along, sampled at the paint's clock.
 //! The host draws only what changed (`Renderer::arm_cycle` on the web, `Renderer::arm_loop` in a
@@ -31,6 +32,8 @@ pub(in crate::runtime) struct CyclePaint {
     loops: usize,
     rotations: Vec<RotationSlot>,
     pub(super) slides: Vec<super::slide::Slide>,
+    pub(super) boxes: Vec<super::slide::SlideBox>,
+    pub(super) open_box: Option<usize>,
     pub(super) icons: Vec<IconSlot>,
     mixed: bool,
     /// The node paint last reached, and how many instances it had drawn by then.
@@ -109,6 +112,8 @@ impl CyclePaint {
         self.loops = 0;
         self.rotations.clear();
         self.slides.clear();
+        self.boxes.clear();
+        self.open_box = None;
         self.icons.clear();
         self.open = None;
         self.missed = None;
@@ -192,6 +197,14 @@ impl CyclePaint {
             }
             if self.open != Some(k) && sl.instances.end > start {
                 sl.instances.end -= 1;
+            }
+        }
+        for (k, b) in self.boxes.iter_mut().enumerate() {
+            if b.instances.start > start {
+                b.instances.start -= 1;
+            }
+            if self.open_box != Some(k) && b.instances.end > start {
+                b.instances.end -= 1;
             }
         }
         debug_assert!(self.slots.iter().all(|s| s.at != start + 1));
@@ -296,7 +309,7 @@ impl RuntimeCore {
         let mut wall = if virtual_check { self.clock + dt } else { self.now_clock() };
         let timer_due = self.poll_wake_deadline().is_some_and(|d| d <= wall);
         let keep = &self.paint.keep.cycles;
-        let loops = keep.loops + keep.rotations.len() + 2 * keep.slides.len() + self.unseen_loops();
+        let loops = keep.loops + keep.rotations.len() + 2 * keep.slides.len() + keep.boxes.len() + self.unseen_loops();
         let has_icons = !keep.icons.is_empty();
         let has_loops = !self.motion.loops_is_empty();
         let max_dt = if !self.animating && keep.slides.is_empty() && let Some(step) = self.ambient {
@@ -342,6 +355,7 @@ impl RuntimeCore {
             t = t.max(elapsed);
         }
         let poses = self.paint.slide_poses(&self.tree.nodes, &self.motion, &self.scene, &self.instances, self.t, self.reduced_motion, t)?;
+        let boxes = self.paint.box_poses(&self.tree.nodes, &self.motion, &self.scene, &self.instances, self.t, self.reduced_motion, t)?;
         let turns = self.rotation_turns(wall, t)?;
         if check {
             // What the step would draw, for the ordinary frame that runs instead (`loop_checked`).
@@ -356,6 +370,9 @@ impl RuntimeCore {
             }
             for (sl, &(clip, fade)) in self.paint.keep.cycles.slides.iter().zip(&poses) {
                 for q in &mut predicted[sl.instances.clone()] { q.clip = clip; q.fade = fade; }
+            }
+            for (b, &rect) in self.paint.keep.cycles.boxes.iter().zip(&boxes) {
+                for q in &mut predicted[b.instances.clone()] { q.rect = rect; }
             }
             if has_icons {
                 self.predict_icon_slots(t, &mut predicted);
@@ -373,6 +390,7 @@ impl RuntimeCore {
         self.sample_cycle_slots(&mut patched);
         self.apply_rotations(&turns, &mut patched);
         self.paint.apply_slides(&poses, &mut self.instances, &mut patched);
+        self.paint.apply_boxes(&boxes, &mut self.instances, &mut patched);
         let icon_wake = if has_icons { self.sample_icon_slots(&mut patched) } else { None };
         self.rearm_loop_wake(icon_wake);
         patched.sort_unstable();
@@ -406,6 +424,7 @@ impl RuntimeCore {
                 || c.slots.iter().any(|s| s.node == i)
                 || c.rotations.iter().any(|s| s.node == i)
                 || c.slides.iter().any(|s| s.window == i || s.counter == i)
+                || c.boxes.iter().any(|b| b.node == i)
             {
                 continue;
             }
@@ -429,6 +448,7 @@ impl RuntimeCore {
                         else if n.vis.icon.is_none() { "a rotation without an icon" }
                         else { "a rotation paint didn't record" };
                 }
+                Some(rune_motion::LoopKind::Slide { .. } | rune_motion::LoopKind::SlideEased { .. }) => return "a slide that isn't a window or a box",
                 _ => return "a loop that isn't a cycle, a rotation or a window",
             }
         }

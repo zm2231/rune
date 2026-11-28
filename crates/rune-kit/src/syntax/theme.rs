@@ -4,7 +4,7 @@ use rune::{Color, Span, oklch};
 
 use super::{Highlight, Paint, Syntax};
 use crate::Kit;
-use crate::tokens::palette::legible;
+use crate::tokens::legible::{legible_on_all, opaque_over};
 
 /// A colour per kind of token, and optionally a weight. [`SyntaxTheme::from_kit`] follows the
 /// kit's light or dark theme; [`SyntaxTheme::with`] overrides one kind's colour.
@@ -55,9 +55,7 @@ impl SyntaxTheme {
         s[Syntax::Variable as usize] = c.text_base.mix(c.text_contrast, 0.25);
         let floor = k.text_floor();
         for color in &mut s {
-            for surface in [c.bg_base, c.bg_deep, c.layer_01] {
-                *color = legible(*color, surface, floor);
-            }
+            *color = legible_on_all(opaque_over(*color, c.bg_base), &c.text_surfaces(), floor);
         }
         SyntaxTheme { colors: s, weights: [0; Syntax::COUNT] }
     }

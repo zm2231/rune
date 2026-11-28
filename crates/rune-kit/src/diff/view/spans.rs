@@ -5,7 +5,7 @@ use std::ops::Range;
 
 use rune::{Color, Span};
 
-use crate::tokens::palette::legible;
+use crate::tokens::legible::legible;
 
 /// Expands tabs in `code` to four-column stops identically to `tabbed(code, ..., false)`, for
 /// measuring unwrapped line widths without allocating spans or pad ranges.

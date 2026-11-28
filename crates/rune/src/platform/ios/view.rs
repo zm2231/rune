@@ -19,6 +19,7 @@ use objc2::{DefinedClass, MainThreadMarker, MainThreadOnly, class, define_class,
 use super::accessibility::Accessibility;
 use super::edit_menu;
 use super::keys;
+use super::notices::Notice;
 use super::pacing::{self, Effect, Event};
 use super::surface::{Mount, Surface};
 use super::text::input::RuneTextInput;
@@ -130,6 +131,7 @@ pub(crate) struct Ivars {
     control: RefCell<Option<Rc<RefCell<crate::overlay::ios::Control>>>>,
     pointer_lock: Cell<super::pointer_lock::State>,
     pointer_lock_seq: Cell<Seq>,
+    notices: RefCell<super::notices::State>,
 }
 
 define_class!(
@@ -381,47 +383,47 @@ define_class!(
 
         #[unsafe(method(runeTextSize:))]
         fn text_size(&self, _notification: &AnyObject) {
-            guarded("runeTextSize:", || { self.text_size_changed(); })
+            guarded("runeTextSize:", || { self.notice(Notice::TextSize); })
         }
 
         #[unsafe(method(runeDisplayOptions:))]
         fn display_options(&self, _notification: &AnyObject) {
-            guarded("runeDisplayOptions:", || { self.display_options_changed(); })
+            guarded("runeDisplayOptions:", || { self.notice(Notice::DisplayOptions); })
         }
 
         #[unsafe(method(runeReduceMotion:))]
         fn reduce_motion(&self, _notification: &AnyObject) {
-            guarded("runeReduceMotion:", || { self.reduce_motion_changed(); })
+            guarded("runeReduceMotion:", || { self.notice(Notice::ReduceMotion); })
         }
 
         #[unsafe(method(runeMemoryWarning:))]
         fn memory_warning(&self, _notification: &AnyObject) {
-            guarded("runeMemoryWarning:", || { self.memory_warned(); })
+            guarded("runeMemoryWarning:", || { self.notice(Notice::MemoryWarning); })
         }
 
         #[unsafe(method(runeForeground:))]
         fn foreground(&self, _notification: &AnyObject) {
-            guarded("runeForeground:", || { self.entered_foreground(); })
+            guarded("runeForeground:", || { self.notice(Notice::Foreground); })
         }
 
         #[unsafe(method(runeBackground:))]
         fn background(&self, _notification: &AnyObject) {
-            guarded("runeBackground:", || { self.entered_background(); })
+            guarded("runeBackground:", || { self.notice(Notice::Background); })
         }
 
         #[unsafe(method(runeActive:))]
         fn active(&self, _notification: &AnyObject) {
-            guarded("runeActive:", || { self.became_active(); })
+            guarded("runeActive:", || { self.notice(Notice::Active); })
         }
 
         #[unsafe(method(runeInactive:))]
         fn inactive(&self, _notification: &AnyObject) {
-            guarded("runeInactive:", || { self.resigning_active(); })
+            guarded("runeInactive:", || { self.notice(Notice::Inactive); })
         }
 
         #[unsafe(method(runePointerLock:))]
         fn pointer_lock_state(&self, _notification: &AnyObject) {
-            guarded("runePointerLock:", || { self.pointer_lock_changed(); })
+            guarded("runePointerLock:", || { self.notice(Notice::PointerLock); })
         }
 
         #[unsafe(method(runeMouse:))]
@@ -431,7 +433,7 @@ define_class!(
 
         #[unsafe(method(runeTerminate:))]
         fn terminate(&self, _notification: &AnyObject) {
-            guarded("runeTerminate:", || { self.terminating(); })
+            guarded("runeTerminate:", || { self.notice(Notice::Terminate); })
         }
 
         /// The view is a container: a reader lands on its elements, never on it.
@@ -509,6 +511,7 @@ impl RuneView {
             control: RefCell::new(None),
             pointer_lock: Cell::new(super::pointer_lock::State::Free),
             pointer_lock_seq: Cell::new(Seq::default()),
+            notices: RefCell::default(),
         });
         let frame = CGRect::new(CGPoint::new(0.0, 0.0), CGSize::new(0.0, 0.0));
         // SAFETY: `initWithFrame:` is `UIView`'s designated initializer.
@@ -542,10 +545,12 @@ impl RuneView {
     }
 
     pub(super) fn with_surface<R>(&self, f: impl FnOnce(&mut dyn Surface) -> R) -> Option<R> {
-        match &mut *self.ivars().stage.borrow_mut() {
+        let result = match &mut *self.ivars().stage.borrow_mut() {
             Stage::Live(surface) => Some(super::surface::in_turn(surface.as_mut(), f)),
             Stage::Waiting(_) | Stage::Failed => None,
-        }
+        };
+        self.turn_ended();
+        result
     }
 
     /// Draws the frame the display link's next refresh shows, and tells the pacing how it went.

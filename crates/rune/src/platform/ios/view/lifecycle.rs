@@ -25,6 +25,7 @@ use super::super::accessibility::Accessibility;
 use super::super::controller::RuneViewController;
 use super::super::keys;
 use super::super::lifecycle::{self, Phase};
+use super::super::notices::{self, Notice};
 use super::super::pacing::Event;
 use super::{RuneView, Stage};
 use crate::platform::preferences::{bold_text, contrast, increased_contrast_with, reduced_motion, text_scale};
@@ -168,6 +169,7 @@ impl RuneView {
             Stage::Failed => Stage::Failed,
         };
         drop(stage);
+        self.turn_ended();
         if waiting { self.offer_pointer_lock(); }
         self.adopt_overlays(overlays);
         self.place_overlays();
@@ -288,6 +290,10 @@ impl RuneView {
             let bounds: CGRect = msg_send![self, bounds];
             ((bounds.origin.y + bounds.size.height - frame.origin.y).clamp(0.0, bounds.size.height), bounds.size.height)
         };
+        self.notice(Notice::Keyboard { overlap, height });
+    }
+
+    fn keyboard_landed(&self, overlap: f64, height: f64) {
         self.ivars().keyboard.set(overlap as f32);
         let insets = self.safe_area();
         let visible = (overlap > 0.0).then_some((0.0, (height - overlap) as f32));
@@ -328,6 +334,36 @@ impl RuneView {
         let stale = self.with_surface(|surface| surface.memory_warning(window.is_some())).unwrap_or(false);
         self.touched();
         if stale { self.pace(Event::Wake); }
+    }
+
+    pub(in crate::platform::ios) fn notice(&self, notice: Notice) {
+        let busy = self.ivars().stage.try_borrow_mut().is_err();
+        let effects = notices::step(&mut self.ivars().notices.borrow_mut(), notices::Event::Arrived { notice, busy });
+        self.handle_notices(effects);
+    }
+
+    pub(in crate::platform::ios) fn turn_ended(&self) {
+        if self.ivars().stage.try_borrow_mut().is_err() { return; }
+        let effects = notices::step(&mut self.ivars().notices.borrow_mut(), notices::Event::TurnEnded);
+        self.handle_notices(effects);
+    }
+
+    fn handle_notices(&self, effects: crate::machine::Effects<notices::Effect>) {
+        for notices::Effect::Handle(notice) in effects {
+            match notice {
+                Notice::MemoryWarning => self.memory_warned(),
+                Notice::Foreground => self.entered_foreground(),
+                Notice::Background => self.entered_background(),
+                Notice::Active => self.became_active(),
+                Notice::Inactive => self.resigning_active(),
+                Notice::Terminate => self.terminating(),
+                Notice::TextSize => self.text_size_changed(),
+                Notice::DisplayOptions => self.display_options_changed(),
+                Notice::ReduceMotion => self.reduce_motion_changed(),
+                Notice::PointerLock => self.pointer_lock_changed(),
+                Notice::Keyboard { overlap, height } => self.keyboard_landed(overlap, height),
+            }
+        }
     }
 
     /// The view's scene is coming back to the front.

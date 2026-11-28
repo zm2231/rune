@@ -19,6 +19,7 @@ pub(crate) mod lifecycle;
 pub(crate) mod links;
 #[cfg(target_os = "ios")]
 mod mount;
+pub(crate) mod notices;
 pub(crate) mod overlay;
 pub(crate) mod pacing;
 pub(crate) mod park;

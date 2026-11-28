@@ -1,5 +1,6 @@
-//! Built scenes, kept by source, style and hover, so a diagram rebuilt with nothing new costs a
-//! lookup, and a diagram streaming in builds each line held to the one before (see [`steady`]).
+//! Built scenes, kept by source, style, hover and blend mode, so a diagram rebuilt with nothing
+//! new costs a lookup, and a diagram streaming in builds each line held to the one before (see
+//! [`steady`]).
 //!
 //! The cache keeps at most [`CACHE_LEN`] scenes and about [`CACHE_BYTES`], the least recently
 //! used going first, and compares keys whole, so sources whose hashes collide never share a
@@ -34,6 +35,8 @@ pub(crate) struct Lookup<'a> {
     pub(crate) growing: bool,
     /// Layout measures labels in the app's fonts.
     pub(crate) font_epoch: u64,
+    /// Flattened colours mix in the window's blend mode.
+    pub(crate) srgb_blend: bool,
 }
 
 impl<'a> Lookup<'a> {
@@ -42,18 +45,20 @@ impl<'a> Lookup<'a> {
     }
 
     pub(crate) fn with_epoch(src: &'a str, style: &'a DiagramStyle, hover: Option<(Hover, Color)>, growing: bool, font_epoch: u64) -> Self {
+        let srgb_blend = rune::theme::blends_srgb();
         let mut h = std::collections::hash_map::DefaultHasher::new();
         src.hash(&mut h);
         style.hash(&mut h);
         hover.hash(&mut h);
         growing.hash(&mut h);
         font_epoch.hash(&mut h);
-        Lookup { hash: h.finish(), src, style, hover, growing, font_epoch }
+        srgb_blend.hash(&mut h);
+        Lookup { hash: h.finish(), src, style, hover, growing, font_epoch, srgb_blend }
     }
 
     /// Whether `self` and `other` match on every key field except `src` and `font_epoch`.
     fn same_but_source_and_epoch(&self, other: &Lookup<'_>) -> bool {
-        self.growing == other.growing && self.hover == other.hover && same_style(self.style, other.style)
+        self.growing == other.growing && self.srgb_blend == other.srgb_blend && self.hover == other.hover && same_style(self.style, other.style)
     }
 
     /// Whether `self` and `other` differ only in source.
@@ -77,6 +82,7 @@ struct Entry {
     hover: Option<(Hover, Color)>,
     growing: bool,
     font_epoch: u64,
+    srgb_blend: bool,
     built: Built,
     bytes: usize,
     /// When it was last looked up or kept, in [`Cache::clock`] ticks.
@@ -87,7 +93,7 @@ struct Entry {
 
 impl Entry {
     fn key(&self) -> Lookup<'_> {
-        Lookup { hash: self.hash, src: &self.src, style: &self.style, hover: self.hover, growing: self.growing, font_epoch: self.font_epoch }
+        Lookup { hash: self.hash, src: &self.src, style: &self.style, hover: self.hover, growing: self.growing, font_epoch: self.font_epoch, srgb_blend: self.srgb_blend }
     }
 
     fn is(&self, k: &Lookup<'_>) -> bool {
@@ -157,6 +163,7 @@ impl Cache {
             hover: k.hover,
             growing: k.growing,
             font_epoch: k.font_epoch,
+            srgb_blend: k.srgb_blend,
             built,
             bytes,
             used: self.clock,

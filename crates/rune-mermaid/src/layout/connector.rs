@@ -6,7 +6,7 @@ use rune::{Align, Color, TextStyle};
 use super::draw::{Edge, Head, Line};
 use super::route::{Ctx, Route};
 use crate::canvas::parts::{Kind, Part};
-use crate::canvas::{Canvas, Measured, arrowhead, diamond_head, ellipse, lerp, over_color, rounded_rect, smooth, unit};
+use crate::canvas::{Canvas, Measured, arrowhead, diamond_head, ellipse, lerp, rounded_rect, smooth, unit};
 use crate::{DiagramStyle, adapt_stroke};
 
 /// An arrowhead's length past its line's width, about Mermaid's 8 px marker.
@@ -43,7 +43,7 @@ fn label_ink(paint: &DiagramStyle) -> Color {
 
 /// The chip under an edge label: `back` (what it sits on) lifted a shade toward the text.
 fn label_chip(back: Color, paint: &DiagramStyle) -> Color {
-    over_color(paint.text.alpha(0.05), back)
+    rune::theme::over(paint.text.alpha(0.05), back)
 }
 
 /// The colour and width `e` draws in.

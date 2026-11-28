@@ -333,7 +333,7 @@ pub(in crate::runtime) fn compute_layout_with_trailing(
                 lw = lw.min(a);
             }
             if let Some(inp) = nodes[i].input.as_deref() {
-                lh = lh.max(placeholder_height(text, inp, spec, scale, w.map(|w| w * scale + FIT_SLACK)) / scale);
+                lh = lh.max(placeholder_height(text, inp, spec, scale, w.map(|w| w * scale)) / scale);
             }
             Size {
                 width: known.width.unwrap_or(lw),
@@ -356,12 +356,32 @@ pub(in crate::runtime) fn placeholder_measure_key(inp: Option<&crate::el::InputS
     h.finish() | 1
 }
 
+pub(in crate::runtime) fn placeholder_indent(spec: &TextSpec, scale: f32) -> f32 {
+    let ti = if spec.cold.text_indent == 0.0 { 0.0 } else { (spec.cold.text_indent * scale).clamp(-1e7, 1e7).round() };
+    if spec.cold.blocks.first() == Some(&crate::edit::Block::Code) {
+        let code_layout = spec.cold.code_block_style.layout();
+        let digits = if code_layout.line_numbers { crate::text::code_run_digits(&spec.cold.blocks, 0) } else { 0 };
+        code_layout.line_geometry(spec.style.size, scale, digits).text_x + ti
+    } else {
+        spec.cold.blocks.first().map_or(0.0, |b| (b.indent_pt(spec.style.size) * scale).round()) + ti
+    }
+}
+
+pub(in crate::runtime) fn placeholder_options(spec: &TextSpec) -> crate::text::RichLayoutOptions {
+    match spec.dir {
+        crate::el::TextDir::ByteOrder => crate::text::RichLayoutOptions::new().byte_order(true),
+        crate::el::TextDir::Fixed(f) if !spec.by_paragraph(true) => crate::text::RichLayoutOptions::new().flow(Some(f)),
+        _ => crate::text::RichLayoutOptions::new(),
+    }
+}
+
 fn placeholder_height(text: &mut TextSystem, inp: &crate::el::InputSpec, spec: &TextSpec, scale: f32, wrap: Option<f32>) -> f32 {
     if !measures_placeholder(inp) {
         return 0.0;
     }
     let style = inp.placeholder_style.unwrap_or(spec.style);
-    let l = text.layout_rich_with(&inp.placeholder, &[], style, scale, wrap, crate::text::RichLayoutOptions::new());
+    let wrap = wrap.map(|w| (w - placeholder_indent(spec, scale)).max(0.0) + FIT_SLACK);
+    let l = text.layout_rich_with(&inp.placeholder, &[], style, scale, wrap, placeholder_options(spec));
     crate::text::spec_height(&l, style, scale, spec.exact_lines)
 }
 

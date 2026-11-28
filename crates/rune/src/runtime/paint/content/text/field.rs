@@ -31,30 +31,16 @@ impl RuntimeCore {
         });
         let pl_alpha = self.motion.launches().placeholder_alpha(n.id, self.t, self.reduced_motion);
         if e.text.is_empty() && e.preedit().is_none() && !inp.placeholder.is_empty() && !departing && pl_alpha > 0.001 {
-            let ti = if spec.cold.text_indent == 0.0 {
-                0.0
-            } else {
-                (spec.cold.text_indent * s).clamp(-1e7, 1e7).round() * tk
-            };
             let code_layout = spec.cold.code_block_style.layout();
             let pl_code = spec.cold.blocks.first() == Some(&crate::edit::Block::Code);
-            let pl_indent = if pl_code {
-                let digits = if code_layout.line_numbers { crate::text::code_run_digits(&spec.cold.blocks, 0) } else { 0 };
-                code_layout.line_geometry(spec.style.size, s, digits).text_x * tk + ti
-            } else {
-                spec.cold.blocks.first().map_or(0.0, |b| (b.indent_pt(spec.style.size) * s).round() * tk) + ti
-            };
+            let pl_indent = crate::runtime::commit::text_layout::placeholder_indent(spec, s) * tk;
             // A one-line field's placeholder stays on its line, cut by the field's clip, as its
             // text does; a multi-line field's wraps at its width.
             let wrap = (!inp.single_line).then(|| (x1 - x0 - pl_indent).max(0.0) / tk.max(1e-4) + FIT_SLACK);
             // A by-paragraph field's placeholder is a `dir="auto"` text of its own, as
             // Desktop's composer draws it: in its own direction, its field's padding with it.
             let own = spec.by_paragraph(true);
-            let options = match spec.dir {
-                crate::el::TextDir::ByteOrder => crate::text::RichLayoutOptions::new().byte_order(true),
-                crate::el::TextDir::Fixed(f) if !own => crate::text::RichLayoutOptions::new().flow(Some(f)),
-                _ => crate::text::RichLayoutOptions::new(),
-            };
+            let options = crate::runtime::commit::text_layout::placeholder_options(spec);
             let pl_style = inp.placeholder_style.unwrap_or(spec.style);
             let pl = self.text.layout_rich_with(&inp.placeholder, &[], pl_style, s, wrap, options);
             let pl_flow = crate::el::Flow::of_layout(&pl);

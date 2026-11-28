@@ -403,6 +403,8 @@ impl Renderer {
     #[cfg(not(target_arch = "wasm32"))]
     #[allow(clippy::too_many_arguments)]
     pub(crate) fn arm_loop(&mut self, device: &wgpu::Device, queue: &wgpu::Queue, paint: u64, instances: &[Instance], patched: &[u32], clear: [f32; 4], size: (u32, u32), format: wgpu::TextureFormat, copy_dst: bool) -> Result<Vec<[i32; 4]>, &'static str> {
+        #[cfg(feature = "frame-profile")]
+        let _part = crate::frame::encode_parts::Scope::new(crate::frame::encode_parts::Part::Arm);
         let rects = self.arm_culled(device, queue, DamageTarget { clear, size, format, copy_dst }, |this| {
             let compositor = this.armed_for_compositor();
             this.redraws_in_place(compositor)?;
@@ -566,6 +568,8 @@ impl Renderer {
             return false;
         }
         let partial = kept.current;
+        #[cfg(feature = "frame-profile")]
+        let kept_part = crate::frame::encode_parts::Scope::new(crate::frame::encode_parts::Part::Kept);
         // Behind until it's drawn: a frame that panics drawing leaves the next to draw whole.
         kept.current = false;
         let (kept_texture, kept_view, blit_bind) = (kept.texture.clone(), kept.view.clone(), kept.blit_bind.clone());
@@ -632,6 +636,10 @@ impl Renderer {
         // `RUNE_LOOP_CHECK=2`: this loop-only frame's picture, and the whole frame's beside it.
         #[cfg(not(target_arch = "wasm32"))]
         if let Some(c) = pixel.as_mut() { self.pixel_check_encode(encoder, c, &kept_texture, clear, &rects, slots.then_some(&mut *hook)); }
+        #[cfg(feature = "frame-profile")]
+        drop(kept_part);
+        #[cfg(feature = "frame-profile")]
+        let _part = crate::frame::encode_parts::Scope::new(crate::frame::encode_parts::Part::Copy);
         if can_copy {
             let whole = wgpu::Extent3d { width: dst.width(), height: dst.height(), depth_or_array_layers: 1 };
             encoder.copy_texture_to_texture(kept_texture.as_image_copy(), dst.as_image_copy(), whole);

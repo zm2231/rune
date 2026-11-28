@@ -75,6 +75,12 @@ struct TaskVmInfo {
     ledger_tag_media_nofootprint_compressed: i64,
     ledger_tag_graphics_footprint: i64,
     ledger_tag_graphics_footprint_compressed: i64,
+    ledger_tag_graphics_nofootprint: i64,
+    ledger_tag_graphics_nofootprint_compressed: i64,
+    ledger_tag_neural_footprint: i64,
+    ledger_tag_neural_footprint_compressed: i64,
+    ledger_tag_neural_nofootprint: i64,
+    ledger_tag_neural_nofootprint_compressed: i64,
 }
 
 #[cfg(target_vendor = "apple")]
@@ -93,9 +99,10 @@ const NATURALS: usize = std::mem::size_of::<TaskVmInfo>() / std::mem::size_of::<
 fn vm_info() -> Option<(TaskVmInfo, usize)> {
     let mut info = TaskVmInfo::default();
     let mut count = NATURALS as libc::mach_msg_type_number_t;
-    // SAFETY: `info` is a `task_vm_info` through `ledger_tag_graphics_footprint_compressed`
-    // (the first 3 revisions' fields), and `count` says how many naturals it holds; the kernel
-    // fills at most that many and answers how many it filled.
+    // SAFETY: `info` is a `task_vm_info` through `ledger_tag_neural_nofootprint_compressed`,
+    // all of revision 3 (TASK_VM_INFO_REV3_COUNT naturals, the least the kernel fills revision
+    // 3's ledgers for), and `count` says how many naturals it holds; the kernel fills at most
+    // that many and answers how many it filled.
     let status = unsafe { libc::task_info(mach_task_self_, TASK_VM_INFO, (&mut info as *mut TaskVmInfo).cast(), &mut count) };
     (status == libc::KERN_SUCCESS).then_some((info, count as usize))
 }

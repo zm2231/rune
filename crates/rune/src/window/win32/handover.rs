@@ -114,12 +114,13 @@ pub(crate) fn idle_handover_action(
     mode: CpuFirst,
     policy: Policy,
     ready_and_due: bool,
+    compositor: bool,
     probe_hardware_dxgi: impl FnOnce() -> Option<bool>,
 ) -> IdleHandover {
-    if !mode.gpu_owed(ready_and_due) {
+    if !mode.gpu_owed(ready_and_due, compositor) {
         return IdleHandover::Skip;
     }
-    if mode == CpuFirst::Auto && policy == Policy::Automatic {
+    if mode.idle_defers_software(policy, compositor) {
         if probe_hardware_dxgi() == Some(false) {
             return IdleHandover::DeferSoftware;
         }

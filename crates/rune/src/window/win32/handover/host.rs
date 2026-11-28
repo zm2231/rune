@@ -19,6 +19,7 @@ impl Host {
             self.effective_cpu_first(),
             crate::gpu::pick::env_policy(),
             due,
+            self.app.has_compositor(),
             crate::gpu::pick::dxgi_has_hardware_adapter,
         ) {
             IdleHandover::Skip => {}
@@ -38,7 +39,7 @@ impl Host {
     pub(in crate::window) fn gpu_owed(&self) -> bool {
         let now = crate::time::now();
         let due = self.win.as_ref().is_some_and(|w| matches!(w.native.mode, SurfaceMode::Cpu { job: GpuJob::Waiting { retry_at, .. }, .. } if retry_at.is_none_or(|at| at <= now)) && w.first_frame.ready());
-        self.effective_cpu_first().gpu_owed(due)
+        self.effective_cpu_first().gpu_owed(due, self.app.has_compositor())
     }
 
     /// Starts or escalates GPU handover when a frame hits `NeedsGpu`: allows software adapters,

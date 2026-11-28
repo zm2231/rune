@@ -30,11 +30,9 @@ use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
 use super::cpu_frame::{Cpu, RetiredCpu};
-use crate::gpu::fallback::Policy;
 use crate::machine::Effects;
 use crate::render::{Gpu, Instance, Renderer};
 use crate::time::Instant;
-use crate::window::CpuFirst;
 use crate::window::WakeEvent;
 use crate::window::host::Host;
 use crate::window::surface::Win;
@@ -70,7 +68,7 @@ pub(in crate::window) enum GpuJob {
     /// so `BUILD_SLOW` marks a slow background build once instead of spinning silently.
     Building { tries: u8, latest: Arc<Mutex<Latest>>, pick: Arc<Pick>, since: Instant, slow_logged: bool },
     /// The GPU made after the first frame was a software one, and the window stays on the CPU
-    /// (`defers_software`). Not tried again on idle; a frame that needs the GPU takes it
+    /// (`CpuFirst::idle_defers_software`). Not tried again on idle; a frame that needs the GPU takes it
     /// (`Host::start_gpu_for_needs_gpu`).
     SoftwareDeferred,
     /// It failed `TRIES` times: the window stays on the CPU.
@@ -185,13 +183,6 @@ impl Pick {
         let mut state = self.state.lock().unwrap_or_else(|e| e.into_inner());
         step_pick(&mut state, event)
     }
-}
-
-/// Whether an idle hand-over leaves a software GPU (`wgpu::DeviceType::Cpu`) alone: under
-/// `CpuFirst::Auto` with the adapter Rune's own choice. A named adapter (`Policy::Pinned`) is
-/// what was asked for, and `Only` starts no idle hand-over at all.
-pub(super) fn defers_software(mode: CpuFirst, policy: Policy) -> bool {
-    mode == CpuFirst::Auto && policy == Policy::Automatic
 }
 
 /// Past this, a GPU thread still making the GPU is logged as slow (it can't be stopped),
@@ -342,7 +333,7 @@ impl Host {
 
     /// Whether a hand-over started on idle (or retried) leaves a software GPU alone.
     fn idle_defers_software(&self) -> bool {
-        defers_software(self.effective_cpu_first(), crate::gpu::pick::env_policy())
+        self.effective_cpu_first().idle_defers_software(crate::gpu::pick::env_policy(), self.app.has_compositor())
     }
 
     /// A frame needs what only the GPU draws: the GPU starts now if it hasn't, software or not.
@@ -368,11 +359,11 @@ impl Host {
         let Some(w) = self.win.as_ref() else { return false };
         let SurfaceMode::Cpu { job: GpuJob::Waiting { retry_at, .. }, .. } = &w.native.mode else { return false };
         let due = w.first_frame.ready() && retry_at.is_none_or(|at| at <= crate::time::now());
-        self.effective_cpu_first().gpu_owed(due)
+        self.effective_cpu_first().gpu_owed(due, self.app.has_compositor())
     }
 
     /// Starts making the GPU for this window on a thread. `defer`: a software GPU leaves the
-    /// window on the CPU (`defers_software`).
+    /// window on the CPU (`CpuFirst::idle_defers_software`).
     pub(super) fn start_gpu(&mut self, defer: bool) {
         if self.poll_gpu_loss() { return; }
         let Some(w) = self.win.as_ref() else { return };

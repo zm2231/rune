@@ -24,7 +24,7 @@ Modes:
 
 `--exit` quits after the scroll summary and, on iOS, the memory-warning sample a second later; `--rows N` changes the list's length.
 
-With `IOS_PERF_TRACE=1` in the environment, each lifecycle step also prints `PERF trace t_ms=… thread=… step=…`, on the same clock as `first_frame_ms`: `main` (with the arguments), `app_run`, `ready`, `visibility` and `focus` changes, `first_encoded`, `present_without_time` (a presented frame Metal gave no time for), `idle_wait`, `idle_sample`, `drive_asked` (from the idle thread), `drive_start`, `drive_running`, a `drive_beat` each second while scrolling (polls, frames encoded and presented, skipped presents, link ticks), `drive_end`, `settling`, `done`, `watch_link`, `watch_link_stop`, `memory_warning` and `finish`. Native mode adds `native_main`, `scene_connected`, `table_shown` and `first_link_tick`. A run that stops short shows the last step it reached.
+With `IOS_PERF_TRACE=1` in the environment, each lifecycle step also prints `PERF trace t_ms=… thread=… step=…`, on the same clock as `first_frame_ms`: `main` (with the arguments), `app_run`, `ready`, `visibility` and `focus` changes, `first_encoded`, `present_without_time` (a presented frame Metal gave no time for), `idle_wait`, `idle_sample`, `drive_asked` (from the idle thread), `drive_start`, `drive_running`, a `drive_beat` each second while scrolling (polls, frames encoded and presented, skipped presents, link ticks, the footprint and its `graphics_mib`), `drive_end`, `settling`, `done`, `watch_link`, `watch_link_stop`, `memory_warning` and `finish`. Native mode adds `native_main`, `scene_connected`, `table_shown` and `first_link_tick`. A run that stops short shows the last step it reached.
 
 ## Run it on a device
 

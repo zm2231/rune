@@ -182,6 +182,17 @@ fn dirty_by_tag(page: u64) -> Vec<(u32, u64)> {
 }
 
 #[cfg(target_vendor = "apple")]
+pub fn graphics_mib() -> f64 {
+    match vm_info() {
+        Some((info, filled)) if filled >= NATURALS => (info.ledger_tag_graphics_footprint.max(0) + info.ledger_tag_graphics_footprint_compressed.max(0)) as f64 / MIB,
+        _ => f64::NAN,
+    }
+}
+
+#[cfg(not(target_vendor = "apple"))]
+pub fn graphics_mib() -> f64 { f64::NAN }
+
+#[cfg(target_vendor = "apple")]
 pub fn memory_split() -> String {
     let Some((info, filled)) = vm_info() else { return " split=unavailable".into() };
     let mib = |bytes: u64| bytes as f64 / MIB;

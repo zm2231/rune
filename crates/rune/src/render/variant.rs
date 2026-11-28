@@ -199,22 +199,21 @@ pub(super) struct Built {
 }
 
 /// What [`Renderer::build_windfoil`] makes beside the uber pipeline, from its pipeline layout,
-/// bind group layout and shader. On Windows it runs on a thread of its own.
-#[cfg(target_os = "windows")]
+/// bind group layout and shader. On Windows, macOS and iOS it runs on a thread of its own.
+#[cfg(any(target_os = "windows", target_vendor = "apple"))]
 pub(super) type With<'a> = dyn Fn(&wgpu::PipelineLayout, &wgpu::BindGroupLayout, &dxbc::Shaders) + Sync + 'a;
-#[cfg(not(target_os = "windows"))]
+#[cfg(not(any(target_os = "windows", target_vendor = "apple")))]
 pub(super) type With<'a> = dyn Fn(&wgpu::PipelineLayout, &wgpu::BindGroupLayout, &dxbc::Shaders) + 'a;
 
-/// `make`'s result, with `other` run too: on Windows on a thread of its own while `make` runs,
-/// elsewhere after it. A DX12 driver compiles each pipeline when it's created, and the first
-/// time a machine sees one that takes hundreds of milliseconds (Iris Xe: 341 ms for the uber
-/// pipeline and 266 ms for the atlas fill's, one after the other, on the thread a window's GPU is
-/// made on, so its first GPU frame waited for both). The thread runs at the caller's priority.
-/// `RUNE_GPU_PIPELINES=serial` makes them one after the other, as before.
-#[cfg(target_os = "windows")]
-#[allow(unsafe_code)]
+/// `make`'s result, with `other` run too: on Windows, macOS and iOS on a thread of its own while
+/// `make` runs, elsewhere after it. A DX12 driver compiles each pipeline when it's created, and
+/// the first time a machine sees one that takes hundreds of milliseconds (Iris Xe: 341 ms for the
+/// uber pipeline and 266 ms for the atlas fill's, one after the other, on the thread a window's
+/// GPU is made on, so its first GPU frame waited for both). Metal compiles a pipeline's GPU code
+/// the first time a device sees it too, as on an iOS app's first launch after install. The thread
+/// runs at the caller's priority. `RUNE_GPU_PIPELINES=serial` makes them one after the other.
+#[cfg(any(target_os = "windows", target_vendor = "apple"))]
 fn beside<T>(other: impl FnOnce() + Send, make: impl FnOnce() -> T) -> T {
-    use windows_sys::Win32::System::Threading::{GetCurrentThread, GetThreadPriority, SetThreadPriority};
     static SERIAL: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
     // A slot the thread empties: when it can't start, `other` is still here to run.
     let other = std::sync::Mutex::new(Some(other));
@@ -224,12 +223,10 @@ fn beside<T>(other: impl FnOnce() + Send, make: impl FnOnce() -> T) -> T {
         if let Some(other) = take() { other(); }
         return made;
     }
-    // SAFETY: this thread's pseudo-handle.
-    let priority = unsafe { GetThreadPriority(GetCurrentThread()) };
+    let priority = crate::platform::thread_priority::current();
     std::thread::scope(|scope| {
         let thread = std::thread::Builder::new().name("rune-gpu-pipeline".into()).spawn_scoped(scope, || {
-            // SAFETY: this thread's pseudo-handle; a priority another thread of this process has.
-            unsafe { SetThreadPriority(GetCurrentThread(), priority) };
+            crate::platform::thread_priority::adopt(priority);
             if let Some(other) = take() { other(); }
         });
         let made = make();
@@ -242,7 +239,7 @@ fn beside<T>(other: impl FnOnce() + Send, make: impl FnOnce() -> T) -> T {
     })
 }
 
-#[cfg(not(target_os = "windows"))]
+#[cfg(not(any(target_os = "windows", target_vendor = "apple")))]
 fn beside<T>(other: impl FnOnce(), make: impl FnOnce() -> T) -> T {
     let made = make();
     other();
@@ -337,7 +334,10 @@ impl Renderer {
         }
         let bind_layout = device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor { label: None, entries: &windfoil_bind_entries() });
         let layout = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor { label: None, bind_group_layouts: &[Some(&bind_layout)], immediate_size: 0 });
-        let make_pipeline = |shader: &dxbc::Shaders| beside(|| with(&layout, &bind_layout, shader), || Self::pipeline(device, &layout, shader, format, vertex_entry, Blend::SourceOver));
+        let make_pipeline = |shader: &dxbc::Shaders| beside(
+            || { with(&layout, &bind_layout, shader); crate::marks::mark("render.windfoil.fill"); },
+            || { let pipeline = Self::pipeline(device, &layout, shader, format, vertex_entry, Blend::SourceOver); crate::marks::mark("render.windfoil.frame"); pipeline },
+        );
         #[cfg(target_os = "windows")]
         if let Some((shader, pipeline)) = dxbc::uber(device, make_pipeline) {
             return Ok(Built { bind_layout, layout, shader, pipeline, source: Source::Precompiled });

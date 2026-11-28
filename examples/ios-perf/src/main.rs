@@ -193,7 +193,7 @@ fn beat(t: f64) {
         if t - r.beat < 1.0 { return; }
         r.beat = t;
         let (polls, encoded, presented, skipped, link) = (r.polls, r.targets.len(), r.presented.len(), r.skipped, r.link.len());
-        trace::step("drive_beat", || format!("t={t:.3} polls={polls} encoded={encoded} presented={presented} skipped={skipped} link_ticks={link}"));
+        trace::step("drive_beat", || format!("t={t:.3} polls={polls} encoded={encoded} presented={presented} skipped={skipped} link_ticks={link} footprint_mib={:.2} graphics_mib={:.2}", probe::footprint_mib(), probe::graphics_mib()));
     });
 }
 

@@ -15,7 +15,9 @@ fn building() -> MutexGuard<'static, Option<JoinHandle<Option<Ahead>>>> {
 pub(super) fn start() {
     static STARTED: OnceLock<()> = OnceLock::new();
     STARTED.get_or_init(|| {
-        let thread = std::thread::Builder::new().name("rune-embed-prewarm".into()).spawn(|| {
+        let priority = crate::platform::thread_priority::current();
+        let thread = std::thread::Builder::new().name("rune-embed-prewarm".into()).spawn(move || {
+            crate::platform::thread_priority::adopt(priority);
             objc2::rc::autoreleasepool(|_| {
                 crate::marks::mark("embed.prewarm.begin");
                 let ahead = super::shared_gpu().ok().and_then(|gpu| Ahead::build(&gpu.device, FORMAT));

@@ -1,3 +1,6 @@
+mod change_tint_contrast;
+#[path = "../support/contrast.rs"]
+mod contrast;
 // `Runtime<String>` view function pointers require `fn(&String, &mut Cx<String>) -> El`.
 #[allow(clippy::ptr_arg)]
 mod markdown;

@@ -38,6 +38,7 @@ pub(super) struct Check {
     device: wgpu::Device,
     size: (u32, u32),
     format: wgpu::TextureFormat,
+    view_format: wgpu::TextureFormat,
     texture: wgpu::Texture,
     view: wgpu::TextureView,
     kept: rune_staging::Readback,
@@ -64,7 +65,7 @@ impl Check {
         let view = texture.create_view(&wgpu::TextureViewDescriptor { format: Some(view_format), ..Default::default() });
         let kept = rune_staging::Readback::new(device, "loop pixel check: kept", size.0, size.1, 4);
         let whole = rune_staging::Readback::new(device, "loop pixel check: whole", size.0, size.1, 4);
-        Check { device: device.clone(), size, format, texture, view, kept, whole, pending: None, checks: 0, differ: 0 }
+        Check { device: device.clone(), size, format, view_format, texture, view, kept, whole, pending: None, checks: 0, differ: 0 }
     }
 
     /// Reads back and compares what the last loop-only frame left, if anything.
@@ -139,14 +140,14 @@ impl Renderer {
         if let Some(c) = pixel.as_mut() {
             c.resolve();
         }
-        if pixel.as_ref().is_none_or(|c| c.size != size || c.format != format) {
+        if pixel.as_ref().is_none_or(|c| c.size != size || c.format != format || c.view_format != self.format) {
             drop(pixel);
             pixel = Some(Check::new(device, size, format, self.format));
         }
         let stale = {
             let mut d = self.lock_damage();
             d.looped = true;
-            if d.pixel.as_ref().is_none_or(|c| c.size != size || c.format != format) {
+            if d.pixel.as_ref().is_none_or(|c| c.size != size || c.format != format || c.view_format != self.format) {
                 d.pixel.replace(pixel.expect("fresh or matching Check"))
             } else {
                 pixel

@@ -165,6 +165,8 @@ fn precompiled_ios_uber_metallibs_are_fresh() {
     for (name, library) in [
         ("uber_windfoil_ios.metallib", include_bytes!("../shaders/uber_windfoil_ios.metallib").as_slice()),
         ("uber_windfoil_ios_sim.metallib", include_bytes!("../shaders/uber_windfoil_ios_sim.metallib").as_slice()),
+        ("uber_windfoil_native_ios.metallib", include_bytes!("../shaders/uber_windfoil_native_ios.metallib").as_slice()),
+        ("uber_windfoil_native_ios_sim.metallib", include_bytes!("../shaders/uber_windfoil_native_ios_sim.metallib").as_slice()),
     ] {
         assert!(library.starts_with(b"MTLB") && library.len() > 1024,
             "crates/rune/src/shaders/{name} must be a Metal library; run scripts/precompile-metal-shaders.sh on a Mac");

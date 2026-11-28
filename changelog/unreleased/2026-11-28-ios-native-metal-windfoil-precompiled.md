@@ -1,0 +1,1 @@
+- iOS on Rune's own Metal backend (`RUNE_GPU_BACKEND=metal`) loads the Windfoil text shader precompiled from `uber_windfoil_native_ios.metallib` (and `_ios_sim` on the simulator) instead of compiling it from WGSL at launch.

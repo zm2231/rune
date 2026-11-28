@@ -16,8 +16,10 @@ const LIBRARY: &[u8] = include_bytes!("../shaders/uber_windfoil_ios.metallib");
 const LIBRARY: &[u8] = include_bytes!("../shaders/uber_windfoil_ios_sim.metallib");
 #[cfg(all(target_os = "macos", feature = "metal-backend"))]
 const NATIVE_LIBRARY: &[u8] = include_bytes!("../shaders/uber_windfoil_native.metallib");
-#[cfg(all(target_os = "ios", feature = "metal-backend"))]
-const NATIVE_LIBRARY: &[u8] = &[];
+#[cfg(all(target_os = "ios", not(target_abi = "sim"), feature = "metal-backend"))]
+const NATIVE_LIBRARY: &[u8] = include_bytes!("../shaders/uber_windfoil_native_ios.metallib");
+#[cfg(all(target_os = "ios", target_abi = "sim", feature = "metal-backend"))]
+const NATIVE_LIBRARY: &[u8] = include_bytes!("../shaders/uber_windfoil_native_ios_sim.metallib");
 
 /// Whether the libraries were built from the WGSL this build joined (render/uber_wgsl.rs).
 const WGSL_MATCHES: bool = super::uber_wgsl::same(super::uber_wgsl::WINDFOIL_BLAKE3, WINDFOIL_WGSL_BLAKE3);

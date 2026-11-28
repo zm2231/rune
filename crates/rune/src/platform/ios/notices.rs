@@ -18,6 +18,7 @@ pub(crate) enum Notice {
     Traits,
     Tint,
     SafeArea,
+    Accessibility,
 }
 
 #[derive(Debug, Default, PartialEq)]

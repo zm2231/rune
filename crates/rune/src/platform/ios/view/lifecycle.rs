@@ -367,6 +367,7 @@ impl RuneView {
                 Notice::Traits => self.traits_changed(),
                 Notice::Tint => self.tint_changed(),
                 Notice::SafeArea => self.safe_area_changed(),
+                Notice::Accessibility => self.accessibility_start(),
             }
         }
     }

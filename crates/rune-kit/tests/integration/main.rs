@@ -79,6 +79,7 @@ mod text_input_focus_change;
 mod text_input_hooks;
 mod text_input_press;
 mod text_input_read_only;
+mod text_role_contrast;
 mod text_scale_repaint;
 mod toolbar_fade;
 mod tooltip;

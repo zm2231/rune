@@ -364,6 +364,7 @@ impl RuntimeCore {
         if !k.on {
             return;
         }
+        k.cycles.resample_prev(&mut k.instances, self.clock, self.reduced_motion);
         k.moved_at.clear();
         k.moved_at.resize(n, false);
         for id in &k.moved {
@@ -486,9 +487,14 @@ impl RuntimeCore {
                 return None;
             }
             if !self.images.hold_all(&self.paint.keep.prev_images[imgs]) { return None; }
+            let at = self.instances.len();
             self.keep_copy(i, o, end, glyph_count);
             self.paint.keep.hi = self.paint.keep.hi.max(end);
+            self.paint.keep.cycles.carry(o, end - i, i, r.inst[0] as usize, at);
             return Some(end - i);
+        }
+        if self.paint.keep.cycles.holds_dots_in(o, end - i) {
+            return None;
         }
         let pcold = pcold_buf.unwrap_or_else(|| self.paint.inh_cold_of(pinh));
         let plan = shift::plan(self, i, o, pinh, pcold, inh, inh_base)?;
@@ -619,7 +625,7 @@ impl RuntimeCore {
         }
         let k = &mut self.paint.keep;
         let start = k.recs[i].inst[0] as usize;
-        let (mut ok, mut img_insts) = (painted_ok, 0usize);
+        let (mut ok, mut img_insts) = (painted_ok && cycle::dots(&self.tree.nodes[i]).is_none_or(|d| k.cycles.holds_dots(i, d.len())), 0usize);
         for q in &self.instances[start..] {
             let kind = q.params[1];
             if kind == KIND_IMAGE {
@@ -847,3 +853,6 @@ mod modal_tests;
 #[cfg(test)]
 #[path = "keep_pixels_tests.rs"]
 mod pixels_tests;
+#[cfg(test)]
+#[path = "keep_dots_tests.rs"]
+mod dots_tests;

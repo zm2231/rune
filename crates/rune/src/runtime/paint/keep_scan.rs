@@ -191,7 +191,7 @@ fn dynamic_ok_with(rt: &RuntimeCore, ctx: &ScanCtx, i: usize, ranged: &[bool]) -
     if ctx.has_reveals || ctx.has_loops || ctx.has_static_scales {
         let id = rt.tree.nodes[i].id;
         if (ctx.has_reveals && rt.motion.reveal_fading(id))
-            || (ctx.has_loops && rt.motion.has_loop(id))
+            || (ctx.has_loops && rt.motion.has_loop(id) && super::cycle::dots(&rt.tree.nodes[i]).is_none())
             || (ctx.has_static_scales && rt.paint.static_scales.contains_key(&id))
         {
             return false;
@@ -263,16 +263,16 @@ pub(super) fn static_unfit(n: &Node) -> Option<&'static str> {
         else if n.static_scale != 1.0 { "scale" }
         else if n.scale_track { "tracked scale" }
         else if n.vis.mark != 0 { "mark" }
-        else if let Some(c) = n.cold.get() && let Some(why) = cold_unfit(c) { why }
+        else if let Some(c) = n.cold.get() && let Some(why) = cold_unfit(c, n) { why }
         else if let Some(vc) = n.vis.cold.get() && let Some(why) = vis_cold_unfit(vc) { why }
         else if let Some(t) = n.text.as_ref() && let Some(why) = text_cold_unfit(t) { why }
         else { return None };
     Some(why)
 }
 
-fn cold_unfit(c: &NodeCold) -> Option<&'static str> {
+fn cold_unfit(c: &NodeCold, n: &Node) -> Option<&'static str> {
     Some(if c.scroll.is_some() { "scroll" }
-        else if c.looping.is_some() { "looping" }
+        else if c.looping.is_some() && super::cycle::dots(n).is_none() { "looping" }
         else if c.material.is_some() { "material" }
         else if c.sticky.is_some() { "sticky" }
         else if c.matched.is_some() { "matched" }
@@ -308,7 +308,7 @@ pub(super) fn dynamic_unfit(rt: &RuntimeCore, i: usize, ranged: &[bool]) -> Opti
         else if rt.paint.row_mask[i] >= 0.0 { "row mask" }
         else if rt.caret_browse_collapsed_on(i).is_some() { "caret" }
         else if rt.motion.reveal_fading(id) { "reveal" }
-        else if !rt.motion.loops_is_empty() && rt.motion.has_loop(id) { "loop" }
+        else if !rt.motion.loops_is_empty() && rt.motion.has_loop(id) && super::cycle::dots(&rt.tree.nodes[i]).is_none() { "loop" }
         else if !rt.paint.static_scales.is_empty() && rt.paint.static_scales.contains_key(&id) { "settling scale" }
         else if rt.scroll.requests.has_keeps() && rt.scroll.hold_of(&rt.tree.nodes[i].path).is_some() { "sticky hold" }
         else if !rt.scene.exiting().is_empty() && rt.subtree_exiting(i) { "exiting" }

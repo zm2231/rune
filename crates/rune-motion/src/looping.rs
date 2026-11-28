@@ -1,6 +1,6 @@
 //! Clock-driven periodic and finite motion. Visibility is a renderer decision, not a second clock.
 use crate::sequence::{SequenceMode, normalize_sequence_fps};
-use crate::{Animated, Beat, Cycle, Easing, PropClass, Sequence, ShadowBeat, ShadowSequence, Spring};
+use crate::{Animated, Beat, Cycle, CycleDot, Easing, PropClass, Sequence, ShadowBeat, ShadowSequence, Spring};
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum LoopKind {
@@ -11,6 +11,9 @@ pub enum LoopKind {
     Scale { low: f32, high: f32 },
     /// A `Scale` loop sampled on its own timer at `fps` Hz ([`LoopSpec::fps`]).
     ScalePaced { low: f32, high: f32, fps: f32 },
+    /// Dots drawn by the element itself, each fading on its own wall-clock [`Cycle`]: one
+    /// element in place of a child per dot. It draws its fill colour as the dots, not as a box.
+    Dots(&'static [CycleDot]),
     /// Finite or repeating opacity/scale/translate/rotate choreography.
     Sequence(Sequence),
     /// Finite or repeating box-shadow keyframe sequence (offset, blur, spread, alpha).
@@ -42,6 +45,12 @@ impl LoopSpec {
     }
     pub fn cycle(cycle: Cycle) -> Self {
         Self { period: f64::from(cycle.period), delay: 0.0, kind: LoopKind::OpacityCycle(cycle) }
+    }
+    /// An element that draws `dots` in its fill colour, each on its own cycle. The dots wake
+    /// the window at the fastest of their cycles' rates.
+    pub fn dots(dots: &'static [CycleDot]) -> Self {
+        let period = dots.iter().map(|d| d.cycle.period).fold(0.0f32, f32::max);
+        Self { period: f64::from(if period > 0.0 { period } else { 1.0 }), delay: 0.0, kind: LoopKind::Dots(dots) }
     }
     pub const fn opacity(period: f64, delay: f64, low: f32, high: f32) -> Self {
         Self { period, delay, kind: LoopKind::Opacity { low, high } }
@@ -312,6 +321,7 @@ impl LoopTrack {
     pub fn frame_interval(&self) -> Option<f64> {
         match self.spec.kind {
             LoopKind::OpacityCycle(c) => c.frame_interval(),
+            LoopKind::Dots(dots) => dots.iter().map(|d| d.cycle.frame_interval()).try_fold(f64::INFINITY, |m, i| i.map(|i| m.min(i))).filter(|m| m.is_finite()),
             LoopKind::RotationPaced { fps } | LoopKind::ScalePaced { fps, .. } => {
                 let hz = normalize_fps(fps);
                 (hz != Cycle::DISPLAY_RATE).then(|| 1.0 / f64::from(hz))
@@ -339,7 +349,7 @@ impl LoopTrack {
             LoopKind::Rotation | LoopKind::RotationPaced { .. } => phase * core::f32::consts::TAU,
             LoopKind::Slide { .. } | LoopKind::SlideEased { .. }
             | LoopKind::Scale { .. } | LoopKind::ScalePaced { .. }
-            | LoopKind::Shadow(_) => 1.0,
+            | LoopKind::Shadow(_) | LoopKind::Dots(_) => 1.0,
             LoopKind::Opacity { low, high } => {
                 let triangle = if phase < 0.5 { phase * 2.0 } else { (1.0 - phase) * 2.0 };
                 low + (high - low) * Easing::EASE_IN_OUT.eval(triangle) * self.amplitude.sample(now)

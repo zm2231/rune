@@ -71,6 +71,24 @@ const _: fn() = || {
     assert_send::<WarmRenderer>();
 };
 
+#[cfg(target_vendor = "apple")]
+pub(crate) struct Ahead(WarmRenderer);
+
+#[cfg(target_vendor = "apple")]
+impl Ahead {
+    pub(crate) fn build(device: &wgpu::Device, format: wgpu::TextureFormat) -> Option<Ahead> {
+        Renderer::try_new_warm(device, format).ok().map(Ahead)
+    }
+
+    pub(crate) fn format(&self) -> wgpu::TextureFormat {
+        self.0.format
+    }
+
+    pub(crate) fn into_renderer(self) -> Renderer {
+        Renderer::from_warm(self.0)
+    }
+}
+
 impl Renderer {
     /// Attaches a `WarmRenderer` as a `Renderer` with no native surface renderer.
     pub(super) fn from_warm(warm: WarmRenderer) -> Renderer {

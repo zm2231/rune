@@ -344,9 +344,11 @@ impl Renderer {
         }
         #[cfg(any(target_os = "macos", target_os = "ios"))]
         if let Some((shader, pipeline)) = windfoil_metallib::load(device, make_pipeline) {
+            crate::marks::mark("render.windfoil.precompiled");
             return Ok(Built { bind_layout, layout, shader: dxbc::Shaders::one(shader), pipeline, source: Source::Precompiled });
         }
         let (shader, pipeline) = compile(device, windfoil_wgsl(), make_pipeline)?;
+        crate::marks::mark("render.windfoil.compiled");
         Ok(Built { bind_layout, layout, shader, pipeline, source: Source::Compiled })
     }
 

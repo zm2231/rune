@@ -248,6 +248,7 @@ fn screen(_: MainThreadMarker) -> crate::Display {
 }
 
 fn run_entries(entries: Vec<Entry>) -> Result<(), String> {
+    crate::embed::prewarm();
     scenes::start(entries);
     // The app's views listen by now if they have the hook; without it a link is dropped.
     crate::open_url::incoming::settle();

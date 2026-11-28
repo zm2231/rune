@@ -17,6 +17,8 @@ use crate::time::Instant;
 use crate::tooling::{AppSpec, runtime_for};
 use crate::window::{Backoff, BackoffEvent, Missed};
 
+mod prewarm;
+
 static SHARED_GPU: OnceLock<Result<Arc<Gpu>, String>> = OnceLock::new();
 
 fn shared_gpu() -> Result<Arc<Gpu>, String> {
@@ -25,17 +27,11 @@ fn shared_gpu() -> Result<Arc<Gpu>, String> {
         .clone()
 }
 
-/// Warms the shared Metal device and compiles the default `Bgra8Unorm` uber pipeline on a
-/// background thread so the first embedded `LayerHost` opens without shader-compile latency.
+/// Makes the shared Metal device and builds a `Bgra8Unorm` renderer on a background thread,
+/// once per process. The first embedded `LayerHost` drawing in that format takes the renderer,
+/// waiting for it if it is still building, instead of compiling its pipelines again.
 pub fn prewarm() {
-    static STARTED: OnceLock<()> = OnceLock::new();
-    STARTED.get_or_init(|| {
-        std::thread::Builder::new().name("rune-embed-prewarm".into()).spawn(|| {
-            if let Ok(gpu) = shared_gpu() {
-                Renderer::try_new(&gpu.device, wgpu::TextureFormat::Bgra8Unorm).ok();
-            }
-        }).ok();
-    });
+    prewarm::start();
 }
 
 /// Outcome of one [`LayerHost::frame`] pass.
@@ -126,7 +122,10 @@ impl LayerHostCore {
         crate::window::configure(&surface, &gpu, &config)?;
         let target_format = config.format.remove_srgb_suffix();
         crate::marks::mark("embed.renderer.begin");
-        let mut renderer = Renderer::try_new(&gpu.device, target_format)?;
+        let mut renderer = match prewarm::take(target_format) {
+            Some(renderer) => renderer,
+            None => Renderer::try_new(&gpu.device, target_format)?,
+        };
         crate::marks::mark("embed.renderer.ready");
         renderer.attach_gpu(&gpu);
         renderer.set_srgb_blend(true);

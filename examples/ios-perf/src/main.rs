@@ -272,6 +272,7 @@ fn link_extra(hz: &[f64]) -> String {
 
 fn finish() {
     say(format!("PERF after_scroll_footprint_mib={:.2}{}{}", probe::footprint_mib(), heap_mib(), gpu_mib()));
+    say(format!("PERF memory when=after_scroll{}", probe::memory_split()));
     trace::step("finish", || format!("exit={}", args().exit));
     if args().exit { std::process::exit(0); }
 }
@@ -369,6 +370,7 @@ fn run_native() -> ! {
             native::after(args().idle, || {
                 trace::step("idle_sample", String::new);
                 say(format!("PERF idle_footprint_mib={:.2} idle_s={}{}", probe::footprint_mib(), args().idle, heap_mib()));
+                say(format!("PERF memory when=idle{}", probe::memory_split()));
                 if args().auto_scroll { drive_uikit(); }
             });
         }));
@@ -405,6 +407,7 @@ fn main() {
         std::thread::sleep(Duration::from_secs_f64(args().idle));
         trace::step("idle_sample", String::new);
         say(format!("PERF idle_footprint_mib={:.2} idle_s={}{}{}", probe::footprint_mib(), args().idle, heap_mib(), gpu_mib()));
+        say(format!("PERF memory when=idle{}", probe::memory_split()));
         let marks: String = rune::marks::marks().into_iter()
             .map(|(name, at)| format!(" {name}={}", ms(probe::since_start_ms(probe::wall_of(at))))).collect();
         say(format!("PERF marks{marks}"));

@@ -222,6 +222,7 @@ pub(super) fn uber_shader_and_pipeline(
         && let Some((shader, pipeline)) = try_uber_metallib(device, uber_metallib(device), UBER_WGSL_BLAKE3, |shader| make_pipeline(&super::dxbc::Shaders::one(shader.clone())))
     {
         METALLIB_LOADS.with(|n| n.set(n.get() + 1));
+        crate::marks::mark("render.uber.precompiled");
         return Ok((super::dxbc::Shaders::one(shader), pipeline));
     }
     #[cfg(test)]
@@ -229,11 +230,13 @@ pub(super) fn uber_shader_and_pipeline(
     #[cfg(not(test))]
     let wgsl = uber_wgsl();
     // Windows ships bytecode for Windfoil alone (render/dxbc.rs): Classic compiles its WGSL there.
-    super::shader_check::checked_sync(device, || {
+    let built = super::shader_check::checked_sync(device, || {
         let shaders = super::dxbc::Shaders::one(wgsl_shader(device, wgsl));
         let pipeline = make_pipeline(&shaders);
         (shaders, pipeline)
-    })
+    });
+    if built.is_ok() { crate::marks::mark("render.uber.compiled"); }
+    built
 }
 
 #[cfg(any(target_os = "macos", target_os = "ios"))]

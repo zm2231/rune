@@ -332,12 +332,24 @@ pub(in crate::runtime) fn compute_layout_with_trailing(
             {
                 lw = lw.min(a);
             }
+            if let Some(inp) = nodes[i].input.as_deref() {
+                lh = lh.max(placeholder_height(text, inp, spec, scale, w.map(|w| w * scale + FIT_SLACK)) / scale);
+            }
             Size {
                 width: known.width.unwrap_or(lw),
                 height: known.height.unwrap_or(lh),
             }
         })
     });
+}
+
+fn placeholder_height(text: &mut TextSystem, inp: &crate::el::InputSpec, spec: &TextSpec, scale: f32, wrap: Option<f32>) -> f32 {
+    if inp.single_line || inp.placeholder.is_empty() || !inp.edit.text.is_empty() || inp.edit.preedit().is_some() {
+        return 0.0;
+    }
+    let style = inp.placeholder_style.unwrap_or(spec.style);
+    let l = text.layout_rich_with(&inp.placeholder, &[], style, scale, wrap, crate::text::RichLayoutOptions::new());
+    crate::text::spec_height(&l, style, scale, spec.exact_lines)
 }
 
 /// A measured picture's size (`flatten::Picture::Measured`): the side it's given, and the other

@@ -1,0 +1,1 @@
+- `ios-perf --drive glide` counts missed and dropped frames, and the interval percentiles and maximum, only while a glide is moving: the `presented` and `submit_target` lines leave out the wait between glides, when Rune rightly draws nothing, which read as hundreds of dropped refreshes and a multi-second `max_ms`. Curve drives and the `link` line are unchanged.

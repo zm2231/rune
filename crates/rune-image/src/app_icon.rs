@@ -4,7 +4,9 @@
 
 use super::{Image, ImageCache, ImageError, Input};
 #[cfg(not(target_arch = "wasm32"))]
-use super::{DecodeFailure, Decoded, mip_chain};
+use super::{DecodeFailure, Decoded};
+#[cfg(any(target_os = "macos", target_os = "windows", target_os = "linux"))]
+use super::mip_chain;
 #[cfg(target_os = "linux")]
 use super::mip_chain_with_intrinsic;
 

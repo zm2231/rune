@@ -94,9 +94,10 @@ struct Rec {
     first_present: bool,
     driving: bool,
     seqs: Option<(u64, u64)>,
-    presented: Vec<f64>,
+    presented: Vec<(u64, f64)>,
     skipped: usize,
-    targets: Vec<f64>,
+    targets: Vec<(u64, f64)>,
+    glide_seqs: Vec<u64>,
     update_ms: Vec<f64>,
     encode_ms: Vec<f64>,
     refresh_hz: Vec<f64>,
@@ -163,6 +164,7 @@ fn poll(s: &mut State, clock: f64, tx: &mut Tx) -> bool {
                 DriveKind::Glide => {
                     let targets = drive::glide_targets();
                     if *glides <= (t / drive::fling_seconds()) as usize && *glides < targets.len() {
+                        mark_glide_start();
                         tx.scroll_to_with("list", 0.0, targets[*glides] as f32, Spring::new(1.2, 0.0));
                         *glides += 1;
                     }
@@ -183,6 +185,14 @@ fn poll(s: &mut State, clock: f64, tx: &mut Tx) -> bool {
         Drive::Idle | Drive::Requested | Drive::Done => {}
     }
     false
+}
+
+fn mark_glide_start() {
+    REC.with(|r| {
+        let mut r = r.borrow_mut();
+        let first = r.seqs.map_or(0, |(_, last)| last + 1);
+        r.glide_seqs.push(first);
+    });
 }
 
 fn beat(t: f64) {
@@ -209,7 +219,7 @@ fn on_encoded(f: &FrameEncoded, started: &mut Option<std::sync::mpsc::Sender<()>
         }
         if !r.driving { return; }
         r.seqs = Some(r.seqs.map_or((f.seq(), f.seq()), |(first, _)| (first, f.seq())));
-        if let Some(target) = f.presents_at() { let t = r.secs(target); r.targets.push(t); }
+        if let Some(target) = f.presents_at() { let t = r.secs(target); r.targets.push((f.seq(), t)); }
         if let Some(ms) = f.update_ms() { r.update_ms.push(ms); }
         if let Some(ms) = f.encode_ms() { r.encode_ms.push(ms); }
         if let Some(hz) = f.refresh_hz() { r.refresh_hz.push(hz); }
@@ -221,7 +231,7 @@ fn on_presented(p: &FramePresented) {
         let mut r = r.borrow_mut();
         if let Some((first, last)) = r.seqs && (first..=last).contains(&p.seq()) {
             match p.presented_at() {
-                Some(at) => { let t = r.secs(at); r.presented.push(t); }
+                Some(at) => { let t = r.secs(at); r.presented.push((p.seq(), t)); }
                 None => r.skipped += 1,
             }
         }
@@ -257,9 +267,11 @@ fn report_rune() {
     REC.with(|r| {
         let r = r.borrow();
         let drive = format!(" drive={:?}", args().drive).to_lowercase();
-        say(stats::scroll_line("rune", "presented", &r.presented, &format!(" skipped={}{drive}", r.skipped)));
-        say(stats::scroll_line("rune", "submit_target", &r.targets, &drive));
-        if !r.link.is_empty() { say(stats::scroll_line("rune", "link", &r.link, &link_extra(&r.link_hz))); }
+        let (presented, presented_starts) = stats::split_by_seq(&r.presented, &r.glide_seqs);
+        let (targets, target_starts) = stats::split_by_seq(&r.targets, &r.glide_seqs);
+        say(stats::scroll_line("rune", "presented", &presented, &presented_starts, &format!(" skipped={}{drive}", r.skipped)));
+        say(stats::scroll_line("rune", "submit_target", &targets, &target_starts, &drive));
+        if !r.link.is_empty() { say(stats::scroll_line("rune", "link", &r.link, &[], &link_extra(&r.link_hz))); }
         let refresh = stats::percentile(&stats::sorted(&r.refresh_hz), 50.0);
         say(format!("PERF rune_cpu{}{} refresh_hz_p50={refresh:.1}", stats::spread("update_ms", &r.update_ms), stats::spread("encode_ms", &r.encode_ms)));
     });
@@ -329,7 +341,7 @@ fn drive_uikit() {
             uikit::stop_link(link);
             REC.with(|r| {
                 let r = r.borrow();
-                say(stats::scroll_line("uikit", "link", &r.link, &link_extra(&r.link_hz)));
+                say(stats::scroll_line("uikit", "link", &r.link, &[], &link_extra(&r.link_hz)));
             });
             finish();
             return;

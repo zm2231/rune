@@ -665,6 +665,7 @@ impl LayerSurface {
         start: DragOutStart,
         snapshot: Option<DragImage>,
         scale: f32,
+        srgb_blend: bool,
         done: Done,
     ) {
         if self.state.readiness.closed() || self.state.readiness.closing() {
@@ -685,7 +686,7 @@ impl LayerSurface {
         };
         let offers: Vec<OfferedMime> = offers_from_item(&start.item);
         let actions_mask = dnd_action_mask(start.item.operations());
-        let picture = crate::drag_out::picture(&start.item, snapshot);
+        let picture = crate::drag_out::picture(&start.item, snapshot, srgb_blend);
         let has_viewporter = self.globals.has_viewporter();
         let mut prepared_icon: Option<PreparedIcon> = picture.as_ref().and_then(|img| {
             prepare_icon_with_viewport(img, start.bounds, start.press, scale, has_viewporter)

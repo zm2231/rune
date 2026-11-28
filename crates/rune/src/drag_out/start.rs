@@ -40,7 +40,7 @@ pub(crate) fn begin_from(
     let (sink, path) = (rt.drag_end_sink(), start.path.clone());
     let wake: std::sync::Arc<dyn Fn() + Send + Sync> = std::sync::Arc::new(wake);
     let wake_done = wake.clone();
-    super::begin(window, start, image, wake, Box::new(move |outcome| {
+    super::begin(window, start, image, rt.srgb_blend(), wake, Box::new(move |outcome| {
         sink.borrow_mut().push((path, outcome));
         wake_done();
     }));

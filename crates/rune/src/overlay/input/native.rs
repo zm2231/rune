@@ -65,12 +65,13 @@ impl OverlayCore {
         if matches!(self.surface.live().map(|l| &l.backing), Some(Backing::Layer(_))) {
             let image = crate::drag_out::capture_and_notify(&start.item, rt.clear_color(), start.rect, source);
             let (sink, path) = (rt.drag_end_sink(), start.path.clone());
+            let srgb_blend = rt.srgb_blend();
             let done: Box<dyn FnOnce(crate::DragOutcome)> = Box::new(move |outcome| {
                 sink.borrow_mut().push((path, outcome));
                 if let Some(wake) = &wake { wake(); }
             });
             if let Some(Live { backing: Backing::Layer(layer), scale, .. }) = self.surface.live_mut() {
-                layer.begin_drag(start, image, *scale, done);
+                layer.begin_drag(start, image, *scale, srgb_blend, done);
             } else {
                 done(crate::DragOutcome::Cancelled);
             }

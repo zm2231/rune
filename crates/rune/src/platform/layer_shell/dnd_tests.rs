@@ -621,7 +621,7 @@ fn layer_shell_drag_out_uses_press_serial_viewport_icon_streams_pipe_and_reports
         press: (10.0, 5.0),
     };
     // Fractional 1.5x scale should upload the 30x15 buffer with wp_viewport destination 20x10.
-    layer.begin_drag(start, None, 1.5, Box::new(move |o| out_cb.lock().unwrap().push(o)));
+    layer.begin_drag(start, None, 1.5, true, Box::new(move |o| out_cb.lock().unwrap().push(o)));
 
     let events = log.wait_for(|s| s.events.iter().any(|e| matches!(e, DndWire::StartDrag { .. })));
     let source_id = log.shared.lock().unwrap().source_id;
@@ -737,7 +737,7 @@ fn layer_shell_foreign_enter_does_not_reject_and_drop_cancels_active_drag() {
         bounds: [0.0, 0.0, 20.0, 10.0],
         press: (10.0, 5.0),
     };
-    layer.begin_drag(start, None, 1.0, Box::new(move |o| out_cb.lock().unwrap().push(o)));
+    layer.begin_drag(start, None, 1.0, true, Box::new(move |o| out_cb.lock().unwrap().push(o)));
     log.wait_for(|s| s.events.iter().any(|e| matches!(e, DndWire::StartDrag { serial: 81, .. })));
 
     drop(layer);

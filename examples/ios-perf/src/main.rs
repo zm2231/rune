@@ -32,6 +32,7 @@ enum Mode {
 enum DriveKind {
     Curve,
     Glide,
+    Still,
 }
 
 #[derive(Clone, Debug)]
@@ -44,7 +45,7 @@ struct Args {
     exit: bool,
 }
 
-const USAGE: &str = "ios-perf [--mode rune|uikit|native] [--auto-scroll] [--drive curve|glide] [--rows N] [--idle SECONDS] [--exit]";
+const USAGE: &str = "ios-perf [--mode rune|uikit|native] [--auto-scroll] [--drive curve|glide|still] [--rows N] [--idle SECONDS] [--exit]";
 
 impl Args {
     fn parse(argv: impl IntoIterator<Item = String>) -> Result<Args, String> {
@@ -54,7 +55,7 @@ impl Args {
             let mut value = || it.next().ok_or_else(|| format!("{flag} needs a value"));
             match flag.as_str() {
                 "--mode" => args.mode = match value()?.as_str() { "rune" => Mode::Rune, "uikit" => Mode::Uikit, "native" => Mode::Native, other => return Err(format!("unknown mode {other}")) },
-                "--drive" => args.drive = match value()?.as_str() { "curve" => DriveKind::Curve, "glide" => DriveKind::Glide, other => return Err(format!("unknown drive {other}")) },
+                "--drive" => args.drive = match value()?.as_str() { "curve" => DriveKind::Curve, "glide" => DriveKind::Glide, "still" => DriveKind::Still, other => return Err(format!("unknown drive {other}")) },
                 "--rows" => args.rows = value()?.parse().map_err(|e| format!("--rows: {e}"))?,
                 "--idle" => args.idle = value()?.parse().map_err(|e| format!("--idle: {e}"))?,
                 "--auto-scroll" => args.auto_scroll = true,
@@ -75,7 +76,7 @@ enum Drive {
     #[default]
     Idle,
     Requested,
-    Running { start: f64, glides: usize },
+    Running { start: f64, steps: usize },
     Settling { until: f64 },
     Done,
 }
@@ -143,10 +144,10 @@ fn poll(s: &mut State, clock: f64, tx: &mut Tx) -> bool {
         set_driving(true);
         #[cfg(target_os = "ios")]
         watch_link();
-        s.drive = Drive::Running { start: clock, glides: 0 };
+        s.drive = Drive::Running { start: clock, steps: 0 };
     }
     match &mut s.drive {
-        Drive::Running { start, glides } => {
+        Drive::Running { start, steps } => {
             let t = clock - *start;
             beat(t);
             if t >= drive::total_seconds() {
@@ -163,12 +164,17 @@ fn poll(s: &mut State, clock: f64, tx: &mut Tx) -> bool {
                 }
                 DriveKind::Glide => {
                     let targets = drive::glide_targets();
-                    if *glides <= (t / drive::fling_seconds()) as usize && *glides < targets.len() {
+                    if *steps <= (t / drive::fling_seconds()) as usize && *steps < targets.len() {
                         mark_glide_start();
-                        tx.scroll_to_with("list", 0.0, targets[*glides] as f32, Spring::new(1.2, 0.0));
-                        *glides += 1;
+                        tx.scroll_to_with("list", 0.0, targets[*steps] as f32, Spring::new(1.2, 0.0));
+                        *steps += 1;
                     }
-                    tx.wake_at(*start + *glides as f64 * drive::fling_seconds());
+                    tx.wake_at(*start + *steps as f64 * drive::fling_seconds());
+                }
+                DriveKind::Still => {
+                    tx.scroll_to_y("list", (*steps % 2) as f32);
+                    *steps += 1;
+                    tx.wake_at(clock);
                 }
             }
         }

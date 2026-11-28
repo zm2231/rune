@@ -48,7 +48,7 @@ pub(crate) mod warm_machine;
 pub(crate) mod warmup;
 #[cfg(test)]
 mod wgsl_minify;
-#[cfg(target_os = "macos")]
+#[cfg(any(target_os = "macos", target_os = "ios"))]
 mod windfoil_metallib;
 
 #[cfg(not(target_arch = "wasm32"))]

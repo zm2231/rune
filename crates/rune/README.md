@@ -252,8 +252,9 @@ Run `scripts/app-audit <repo>` to scan an app for common startup and frame-budge
 
 - **Prewarm GPU & shaders:** call `rune::prewarm_gpu()` first in `main` on macOS (or
   `prewarm_gpu_on(GpuBackend::Wgpu)` when opting out of the default native `metal-backend`). Rune
-  ships precompiled `.metallib` shaders on macOS/iOS native Metal (refresh with
-  `scripts/precompile-metal-shaders.sh` after editing WGSL) and precompiled DXBC uber shaders on
+  ships precompiled `.metallib` shaders on macOS, on iOS native Metal and for the uber shader on
+  iOS's default wgpu backend (refresh with `scripts/precompile-metal-shaders.sh`, which needs
+  Xcode's Metal toolchain with the iOS platform, after editing WGSL) and precompiled DXBC uber shaders on
   Windows. Opt into background effect compilation after first present with `App::prewarm_effects`.
 - **CPU-first startup (`CpuFirst`):** on Windows, Linux, and full-window web pages, opaque windows
   paint frame 1 immediately on `CpuPainter` / 2D canvas and hand over to the GPU in the background

@@ -27,6 +27,13 @@ fn intervals_within_ms(times_s: &[f64], starts: &[usize]) -> Vec<f64> {
     intervals_ms(times_s).into_iter().enumerate().filter(|(i, _)| !starts.contains(&(i + 1))).map(|(_, g)| g).collect()
 }
 
+pub fn split_by_seq(frames: &[(u64, f64)], first_seqs: &[u64]) -> (Vec<f64>, Vec<usize>) {
+    let mut frames = frames.to_vec();
+    frames.sort_by_key(|&(seq, _)| seq);
+    let starts = first_seqs.iter().map(|&first| frames.partition_point(|&(seq, _)| seq < first)).collect();
+    (frames.into_iter().map(|(_, t)| t).collect(), starts)
+}
+
 pub fn scroll_line(mode: &str, source: &str, times_s: &[f64], starts: &[usize], extra: &str) -> String {
     let period = period_ms();
     let late = |g: &&f64| **g > period * 1.5;

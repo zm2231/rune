@@ -30,3 +30,19 @@ fn a_continuous_drive_counts_every_interval() {
     assert_eq!(field(&line, "dropped"), "2");
     assert_eq!(field(&line, "max_ms"), "25.00");
 }
+
+#[test]
+fn a_presentation_reported_after_the_next_glide_starts_stays_with_its_own_glide() {
+    let period = 1.0 / 120.0;
+    let first: Vec<(u64, f64)> = run(0.0, 100, period).into_iter().zip(0..).map(|(t, seq)| (seq, t)).collect();
+    let second: Vec<(u64, f64)> = run(3.5, 100, period).into_iter().zip(200..).map(|(t, seq)| (seq, t)).collect();
+    let mut delivered = first[..99].to_vec();
+    delivered.extend(second[..3].iter().copied());
+    delivered.push(first[99]);
+    delivered.extend(second[3..].iter().copied());
+    let (times, starts) = split_by_seq(&delivered, &[0, 150]);
+    let line = scroll_line("rune", "presented", &times, &starts, "");
+    assert_eq!(field(&line, "frames"), "200");
+    assert_eq!(field(&line, "missed"), "0");
+    assert_eq!(field(&line, "max_ms"), "8.33");
+}

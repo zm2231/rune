@@ -300,7 +300,7 @@ impl RuntimeCore {
         let has_icons = !keep.icons.is_empty();
         let has_loops = !self.motion.loops_is_empty();
         let max_dt = if !self.animating && keep.slides.is_empty() && let Some(step) = self.ambient {
-            f64::from(step) + crate::frame::clock::MAX_GAP
+            self.motion.paced(f64::from(step), wall) + crate::frame::clock::MAX_GAP
         } else {
             crate::frame::clock::MAX_GAP
         };

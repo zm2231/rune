@@ -102,7 +102,27 @@ pub enum Syntax {
 }
 
 impl Syntax {
-    pub(crate) const COUNT: usize = 17;
+    /// Every kind, in declaration order.
+    pub const ALL: [Syntax; 17] = [
+        Syntax::Keyword,
+        Syntax::String,
+        Syntax::Number,
+        Syntax::Comment,
+        Syntax::Type,
+        Syntax::Function,
+        Syntax::Property,
+        Syntax::Punctuation,
+        Syntax::Inserted,
+        Syntax::Deleted,
+        Syntax::Parameter,
+        Syntax::Heading,
+        Syntax::Link,
+        Syntax::Operator,
+        Syntax::Regex,
+        Syntax::Attribute,
+        Syntax::Variable,
+    ];
+    pub(crate) const COUNT: usize = Syntax::ALL.len();
 }
 
 /// What colours a highlighted range: a kind of token, coloured by the [`SyntaxTheme`] in use,

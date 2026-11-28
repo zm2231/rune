@@ -27,3 +27,4 @@ mod sibling_roots;
 #[allow(dead_code)]
 #[path = "../integration/support.rs"]
 mod support;
+mod syntax_contrast;

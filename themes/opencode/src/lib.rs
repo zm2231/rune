@@ -269,6 +269,7 @@ fn build(dark: bool) -> Kit {
         segments_fit_labels: false,
         popover_escape: false,
         forced: None,
+        increased_contrast: false,
         metrics: rune_kit::Metrics::default(),
         text_scale: 1.0,
         roles,

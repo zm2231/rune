@@ -4,6 +4,7 @@ use rune::{Color, Span, oklch};
 
 use super::{Highlight, Paint, Syntax};
 use crate::Kit;
+use crate::tokens::palette::legible;
 
 /// A colour per kind of token, and optionally a weight. [`SyntaxTheme::from_kit`] follows the
 /// kit's light or dark theme; [`SyntaxTheme::with`] overrides one kind's colour.
@@ -22,7 +23,10 @@ impl SyntaxTheme {
     /// Muted token colours: the familiar hues (violet keywords, green strings, orange numbers,
     /// teal types, blue functions, rose properties) at one lightness a step from the text's, so
     /// contrast follows the theme. Comments and punctuation are the theme's quieter text greys,
-    /// and a diff's lines its success and danger colours.
+    /// and a diff's lines its success and danger colours. Each colour reads at 4.5:1 on the
+    /// surfaces code sits on (`bg_base`, `bg_deep` and `layer_01`), or 7:1 with the kit's
+    /// [`increased_contrast`](Kit::increased_contrast): one that would fall short moves toward
+    /// black or white along its hue until it does.
     ///
     /// The hues are fixed rather than taken from the theme's status colours: those vary too much
     /// between themes (some palettes use magenta for "info") to keep the token kinds apart.
@@ -49,6 +53,12 @@ impl SyntaxTheme {
         s[Syntax::Regex as usize] = paint(170.0);
         s[Syntax::Attribute as usize] = paint(40.0);
         s[Syntax::Variable as usize] = c.text_base.mix(c.text_contrast, 0.25);
+        let floor = k.text_floor();
+        for color in &mut s {
+            for surface in [c.bg_base, c.bg_deep, c.layer_01] {
+                *color = legible(*color, surface, floor);
+            }
+        }
         SyntaxTheme { colors: s, weights: [0; Syntax::COUNT] }
     }
 

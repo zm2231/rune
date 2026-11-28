@@ -143,6 +143,7 @@ impl Kit {
             segments_fit_labels: false,
             popover_escape: false,
             forced: None,
+            increased_contrast: false,
             metrics: crate::Metrics::default(),
             text_scale: 1.0,
             roles,

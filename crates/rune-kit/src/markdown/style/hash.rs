@@ -83,6 +83,7 @@ impl std::hash::Hash for MarkdownStyle {
             diff_remove_text,
             diff_hues,
             diff_hunk,
+            text_floor,
             syntax,
             highlight,
             selection,
@@ -115,7 +116,7 @@ impl std::hash::Hash for MarkdownStyle {
                 }
             }
         }
-        (diff_add, diff_remove, diff_add_text, diff_remove_text, diff_hues, diff_hunk, syntax, highlight, selection).hash(state);
+        (diff_add, diff_remove, diff_add_text, diff_remove_text, diff_hues, diff_hunk, f32_bits(text_floor), syntax, highlight, selection).hash(state);
         (
             highlight_bg,
             highlight_fg,

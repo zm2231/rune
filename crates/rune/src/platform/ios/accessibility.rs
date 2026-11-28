@@ -271,13 +271,14 @@ pub(crate) struct Accessibility {
     list: Retained<AnyObject>,
     /// A client asked: the runtime builds its tree.
     asked: bool,
+    early: bool,
 }
 
 impl Accessibility {
     pub(crate) fn new() -> Self {
         // SAFETY: `+[NSArray array]` takes nothing and returns a new array, never nil.
         let list = unsafe { msg_send![class!(NSArray), array] };
-        Accessibility { mirror: Mirror::default(), made: HashMap::default(), list, asked: false }
+        Accessibility { mirror: Mirror::default(), made: HashMap::default(), list, asked: false, early: false }
     }
 
     /// Whether VoiceOver runs now: a view that joins a window then builds its tree at once.
@@ -292,10 +293,15 @@ impl Accessibility {
 
     pub(crate) fn list(&self) -> Retained<AnyObject> { self.list.clone() }
 
+    pub(crate) fn answered_early(&mut self) {
+        self.early = !self.asked;
+    }
+
     pub(crate) fn answer(&mut self, mtm: MainThreadMarker, host: &RuneView, reading: Reading) -> Posts {
         let posts = self.apply(mtm, host, reading);
         match posts.start {
             Some(start) if posts.screen => Posts { screen: true, start: Some(start), ..Posts::default() },
+            _ if std::mem::take(&mut self.early) => Posts { layout: true, ..Posts::default() },
             _ => Posts::default(),
         }
     }

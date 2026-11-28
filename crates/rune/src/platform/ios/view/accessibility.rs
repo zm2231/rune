@@ -14,6 +14,7 @@ use crate::a11y::ios::Gesture;
 
 impl RuneView {
     pub(super) fn accessibility_asked(&self) -> Retained<AnyObject> {
+        if self.ivars().stage.try_borrow_mut().is_err() { self.ivars().accessibility.borrow_mut().answered_early(); }
         self.notice(Notice::Accessibility);
         self.ivars().accessibility.borrow().list()
     }

@@ -115,6 +115,8 @@ impl Host {
         #[cfg(feature = "frame-profile")]
         crate::frame::live_log::missed(match missed { Missed::Occluded => 0, Missed::Timeout => 1, Missed::Outdated => 2, Missed::Unconfigured => 3 });
         let Some(l) = self.win.as_mut() else { return };
+        #[cfg(target_os = "windows")]
+        crate::platform::win32::probe(Some(&l.window), format_args!("missed_frame {missed:?} stepped={stepped}"));
         l.timer_frame.drawn();
         let now = crate::time::now();
         let occluded = missed == Missed::Occluded;
@@ -158,6 +160,8 @@ impl Host {
     /// reports with no event lands here first, and the frame that next draws settles.
     pub(in crate::window) fn covered_frame(&mut self) {
         let Some(l) = self.win.as_mut() else { return };
+        #[cfg(target_os = "windows")]
+        crate::platform::win32::probe(Some(&l.window), format_args!("covered_frame shown={} covered={}", self.life.shown(), self.life.covered()));
         l.timer_frame.drawn();
         l.presented = None;
         l.stop_pacing();
@@ -181,6 +185,8 @@ impl Host {
     /// Draws a frame. `resizing` draws one for a size the user just dragged the window to, at
     /// once: AppKit shows the new size when the event returns, with or without it.
     pub(in crate::window) fn draw(&mut self, resizing: bool) {
+        #[cfg(target_os = "windows")]
+        crate::platform::win32::probe(self.win.as_ref().map(|w| &*w.window), format_args!("draw shown={} covered={} cpu={} has_view={} cloak_held={}", self.life.shown(), self.life.covered(), self.win.as_ref().is_some_and(|w| w.native.mode.cpu_draws()), self.app.rt().has_view(), self.win.as_ref().is_some_and(|w| w.native.cloak.held())));
         if self.poll_gpu_loss() { return; }
         // Windows: a window still on the CPU renderer draws there (`cpu_frame`).
         #[cfg(target_os = "windows")]

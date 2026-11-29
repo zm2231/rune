@@ -890,6 +890,8 @@ impl Host {
     }
 
     fn hide_window(&mut self, event_loop: &ActiveEventLoop, already_hidden: bool) {
+        #[cfg(target_os = "windows")]
+        crate::platform::win32::probe(self.win.as_ref().map(|w| &*w.window), format_args!("host hide already_hidden={already_hidden} release_gpu={}", self.release_gpu));
         if !already_hidden {
             self.record_live_window_state();
         }
@@ -1042,6 +1044,8 @@ impl Host {
     /// no longer live; uncovered, its first frame paints the settled state of what changed
     /// meanwhile (guarantee 8).
     pub(in crate::window) fn set_cover(&mut self, cover: Cover, on: bool) {
+        #[cfg(target_os = "windows")]
+        crate::platform::win32::probe(self.win.as_ref().map(|w| &*w.window), format_args!("cover {cover:?} on={on}"));
         let Some(l) = self.win.as_mut() else { return };
         #[cfg(target_os = "macos")]
         { l.native.prime.stop(); }
@@ -1081,6 +1085,8 @@ impl Host {
     }
 
     pub(in crate::window) fn rest_step(&mut self, event: RestEvent) {
+        #[cfg(target_os = "windows")]
+        crate::platform::win32::probe(self.win.as_ref().map(|w| &*w.window), format_args!("rest {event:?}"));
         for effect in rest::step(&mut self.rest, event) {
             match effect {
                 RestEffect::GiveBackUnused => self.give_back(false),

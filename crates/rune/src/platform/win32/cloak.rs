@@ -129,7 +129,10 @@ impl Cloak {
     }
 
     fn apply(&self, window: &winit::window::Window, event: CloakEvent) {
+        let was = self.state.get();
+        let tick = matches!(event, CloakEvent::Tick { .. });
         let (next, effect) = self.state.get().step(event);
+        if !tick || effect != CloakEffect::None { super::probe(Some(window), format_args!("cloak {was:?} -> {next:?} {effect:?}")); }
         self.state.set(next);
         match effect {
             CloakEffect::None => {}

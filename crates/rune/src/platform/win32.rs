@@ -85,6 +85,13 @@ pub(crate) fn load_system_dll(name: &str) -> windows_sys::Win32::Foundation::HMO
     unsafe { LoadLibraryExW(wide.as_ptr(), std::ptr::null_mut(), LOAD_LIBRARY_SEARCH_SYSTEM32) }
 }
 
+pub(crate) fn probe(window: Option<&winit::window::Window>, msg: std::fmt::Arguments) {
+    static START: std::sync::OnceLock<crate::time::Instant> = std::sync::OnceLock::new();
+    let t = START.get_or_init(crate::time::now).elapsed().as_secs_f64();
+    let title = window.map(|w| w.title()).unwrap_or_default();
+    eprintln!("rune-probe {t:>8.3}s [{title}] {msg}");
+}
+
 pub(crate) fn hwnd(window: &winit::window::Window) -> Option<HWND> {
     let RawWindowHandle::Win32(h) = window.window_handle().ok()?.as_raw() else { return None };
     Some(h.hwnd.get() as HWND)

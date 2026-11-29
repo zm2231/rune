@@ -30,6 +30,7 @@ fn color_of(hwnd: HWND) -> Option<u32> {
 pub(super) fn paint(window: &winit::window::Window, rgb: [u8; 3]) {
     let Some(hwnd) = super::super::hwnd(window) else { return };
     let color = colorref(rgb);
+    super::super::probe(Some(window), format_args!("bare paint {rgb:?}"));
     let installed = BARE.with_borrow_mut(|bare| bare.insert(hwnd as usize, color).is_some());
     // SAFETY: a window this thread owns; the DC and brush are released before returning.
     unsafe {
@@ -48,6 +49,7 @@ pub(super) fn paint(window: &winit::window::Window, rgb: [u8; 3]) {
 /// Stops painting the background: the window's frames cover it from now on.
 pub(super) fn stop(window: &winit::window::Window) {
     let Some(hwnd) = super::super::hwnd(window) else { return };
+    super::super::probe(Some(window), format_args!("bare stop"));
     remove(hwnd);
 }
 

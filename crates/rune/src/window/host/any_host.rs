@@ -340,6 +340,7 @@ impl Host {
         {
             let now = crate::time::now();
             if self.win.as_ref().is_some_and(|w| w.native.cloak.paints_at(now)) && !self.app.rt().has_view() {
+                if let Some(w) = &self.win { crate::platform::win32::probe(Some(&w.window), format_args!("give-up builds view")); }
                 self.clock.hold(now);
                 self.app.frame(0.0);
             }

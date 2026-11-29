@@ -46,10 +46,13 @@ impl Reshow {
             let now = rune::time::now();
             match *self {
                 Reshow::Hide(at) if now >= at => {
+                    eprintln!("lab-probe hide_now start");
                     window.hide_now();
+                    eprintln!("lab-probe hide_now done");
                     *self = Reshow::Show(rune::time::now() + HIDDEN_FOR);
                 }
                 Reshow::Show(at) if now >= at => {
+                    eprintln!("lab-probe show");
                     window.show();
                     *self = Reshow::Idle;
                 }

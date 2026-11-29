@@ -107,6 +107,7 @@ impl crate::window::host::Host {
 
     fn look_found(&mut self, seen: bool, moving: bool, now: Instant) {
         let Some(w) = self.win.as_mut() else { return };
+        crate::platform::win32::probe(Some(&w.window), format_args!("look seen={seen} moving={moving}"));
         w.native.look = w.native.look.step(LookEvent::Found { seen, moving, now }).0;
         if self.life.covered_by(crate::window::state::Cover::Windows) != seen { return; }
         // Covered mid-move: land, so the window comes back at its new place.

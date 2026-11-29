@@ -333,12 +333,20 @@ pub(super) fn prepare_window_render(
             }
         });
         if let Some((p, present)) = armed {
+            #[cfg(target_os = "windows")]
+            crate::platform::win32::probe(Some(&l.window), format_args!("frame loop rects={} instances={}", present.len(), rt.instances.len()));
             l.native.damage.patched(&rt.instances, p);
             Some(present)
         } else {
             match l.native.damage.plan(&rt.instances, size, rt.clear_color(), swap, atlas, whole.is_none()) {
-                damage::Plan::All(why) => { profile.set_whole_why(whole.unwrap_or(why)); None }
+                damage::Plan::All(why) => {
+                    #[cfg(target_os = "windows")]
+                    crate::platform::win32::probe(Some(&l.window), format_args!("frame all why={} instances={}", whole.unwrap_or(why), rt.instances.len()));
+                    profile.set_whole_why(whole.unwrap_or(why)); None
+                }
                 damage::Plan::Part { draw, present } => {
+                    #[cfg(target_os = "windows")]
+                    crate::platform::win32::probe(Some(&l.window), format_args!("frame part draw={} present={} instances={}", draw.len(), present.len(), rt.instances.len()));
                     renderer.arm_damage(&gpu.device, &gpu.queue, &draw, rt.clear_color(), size, l.config.format);
                     Some(present)
                 }
@@ -569,6 +577,8 @@ pub(super) fn submit_and_present_window(
         #[cfg(target_os = "windows")]
         crate::platform::win32::unidle_d3d_threads_soon();
     }
+    #[cfg(target_os = "windows")]
+    crate::platform::win32::probe(Some(&l.window), format_args!("gpu present {}x{} held={}", l.config.width, l.config.height, l.native.cloak.held()));
     // The window shows once the GPU has finished the frame it presents.
     #[cfg(target_os = "windows")]
     if l.native.cloak.held()

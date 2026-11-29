@@ -194,7 +194,11 @@ impl Win {
         self.redraw.set(next);
         #[cfg(feature = "frame-profile")]
         if matches!(event, RedrawEvent::Ask(_)) || effect != RedrawEffect::None { crate::frame::live_log::asked(std::panic::Location::caller()); }
-        if effect == RedrawEffect::Request { self.window.request_redraw(); }
+        if effect == RedrawEffect::Request {
+            #[cfg(target_os = "windows")]
+            crate::platform::win32::probe(Some(&self.window), format_args!("redraw requested"));
+            self.window.request_redraw();
+        }
     }
 
     /// Matches the drawable to the window's size; false when it already did or when the reported
@@ -333,6 +337,7 @@ impl Win {
         // What it presented before it was hidden is gone, or never was: cloaked until it draws.
         #[cfg(target_os = "windows")]
         {
+            crate::platform::win32::probe(Some(&self.window), format_args!("win show focus={focus}"));
             self.native.cloak.hold(&self.window, crate::time::now() + READY_FALLBACK, false);
             self.request_redraw();
         }

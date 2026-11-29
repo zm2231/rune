@@ -368,6 +368,10 @@ impl Host {
             }
             _ => {}
         }
+        #[cfg(target_os = "windows")]
+        if matches!(event, WindowEvent::Focused(_) | WindowEvent::Occluded(_) | WindowEvent::Resized(_)) {
+            crate::platform::win32::probe(self.win.as_ref().map(|w| &*w.window), format_args!("event {event:?}"));
+        }
         // Occluded or minimised mid-move: land, so the window comes back at its new size.
         let stops = match &event {
             WindowEvent::Occluded(occluded) => *occluded && !(self.macos_window.launcher && cfg!(target_os = "macos")),

@@ -100,13 +100,16 @@ impl RuntimeCore {
 
 impl RuntimeCore {
     #[cfg(any(target_os = "windows", test))]
+    pub(crate) fn has_view(&self) -> bool {
+        self.tree.nodes.get(self.app_root()).is_some()
+    }
+
+    #[cfg(any(target_os = "windows", test))]
     pub(crate) fn window_background_rgb8(&self) -> Option<[u8; 3]> {
         if self.transparent { return None; }
-        let c = self.tree.nodes.get(self.app_root())
-            .map(|n| self.color(n.id, P_FILL, n.vis.fill))
-            .filter(|c| c.a > 0.0)
-            .unwrap_or_else(|| crate::tok::theme(self.env.system_dark).bg);
-        Some([c.r, c.g, c.b].map(|v| (srgb_encode(v).clamp(0.0, 1.0) * 255.0).round() as u8))
+        let [r, g, b, _] = self.clear_color();
+        let encoded = self.paint.srgb_blend;
+        Some([r, g, b].map(|v| ((if encoded { v } else { srgb_encode(v) }).clamp(0.0, 1.0) * 255.0).round() as u8))
     }
 }
 

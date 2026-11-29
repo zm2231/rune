@@ -150,55 +150,70 @@ fn thrown(s: &mut Lab) {
     s.card.release(Vec2 { x: 2400.0, y: -900.0 }, Vec2 { x: 470.0, y: 160.0 }, Spring::new(0.6, 0.0), 0.0);
 }
 
+static SCENES: &[(&str, fn(&mut Lab))] = &[
+    ("lamp", |s| s.scene = Scene::Lamp),
+    ("flashlight", |s| s.scene = Scene::Flashlight),
+    ("gi", |s| s.scene = Scene::Gi),
+    ("keys", |s| s.scene = Scene::Keys),
+    ("godrays", |s| s.scene = Scene::GodRays),
+    ("glow", |s| s.scene = Scene::Glow),
+    ("pulses", |s| s.scene = Scene::Pulses),
+    ("electric", |s| s.scene = Scene::Electric),
+    ("fire", |s| s.scene = Scene::Fire),
+    ("motion", |s| s.scene = Scene::Motion),
+    ("lens", |s| s.scene = Scene::Lens),
+    ("lens-frost", |s| {
+        s.scene = Scene::Lens;
+        let i = specs(Scene::Lens).iter().position(|k| k.id == "frost").unwrap();
+        s.vals[Scene::Lens.idx()][i] = 1.0;
+    }),
+    ("lens-veil", |s| {
+        s.scene = Scene::Lens;
+        let set = |vals: &mut [f32], id: &str, v: f32| {
+            let i = specs(Scene::Lens).iter().position(|k| k.id == id).unwrap();
+            vals[i] = v;
+        };
+        let row = &mut s.vals[Scene::Lens.idx()];
+            set(row, "frost", 1.0);
+            set(row, "frost_sigma", 28.0);
+            set(row, "veil", 0.6);
+        }),
+        ("extras", |s| s.scene = Scene::Extras),
+        ("motion-thrown", thrown),
+        ("fire-reduced", |s| {
+            s.scene = Scene::Fire;
+            s.reduced = true;
+        }),
+];
+
+fn spec(title: &'static str) -> AppSpec<Lab> {
+    AppSpec::<Lab> {
+        min_size: Some((1080.0, 640.0)),
+        scenes: SCENES,
+        fonts: &[
+            include_bytes!("../../../crates/rune/assets/Inter-Regular.ttf"),
+            include_bytes!("../../../crates/rune/assets/Inter-Medium.ttf"),
+            include_bytes!("../../../crates/rune/assets/Inter-SemiBold.ttf"),
+            include_bytes!("../../../themes/opencode/assets/fonts/IBMPlexMono-Medium.ttf"),
+        ],
+        families: ("Inter", "IBM Plex Mono"),
+        on_key: Some(on_key),
+        ..AppSpec::new(title, (1320.0, 800.0), Lab::new, ui::view)
+    }
+}
+
 fn main() {
-    let app = rune::App::new(
-        AppSpec::<Lab> {
-            min_size: Some((1080.0, 640.0)),
-            scenes: &[
-                ("lamp", |s| s.scene = Scene::Lamp),
-                ("flashlight", |s| s.scene = Scene::Flashlight),
-                ("gi", |s| s.scene = Scene::Gi),
-                ("keys", |s| s.scene = Scene::Keys),
-                ("godrays", |s| s.scene = Scene::GodRays),
-                ("glow", |s| s.scene = Scene::Glow),
-                ("pulses", |s| s.scene = Scene::Pulses),
-                ("electric", |s| s.scene = Scene::Electric),
-                ("fire", |s| s.scene = Scene::Fire),
-                ("motion", |s| s.scene = Scene::Motion),
-                ("lens", |s| s.scene = Scene::Lens),
-                ("lens-frost", |s| {
-                    s.scene = Scene::Lens;
-                    let i = specs(Scene::Lens).iter().position(|k| k.id == "frost").unwrap();
-                    s.vals[Scene::Lens.idx()][i] = 1.0;
-                }),
-                ("lens-veil", |s| {
-                    s.scene = Scene::Lens;
-                    let set = |vals: &mut [f32], id: &str, v: f32| {
-                        let i = specs(Scene::Lens).iter().position(|k| k.id == id).unwrap();
-                        vals[i] = v;
-                    };
-                    let row = &mut s.vals[Scene::Lens.idx()];
-                    set(row, "frost", 1.0);
-                    set(row, "frost_sigma", 28.0);
-                    set(row, "veil", 0.6);
-                }),
-                ("extras", |s| s.scene = Scene::Extras),
-                ("motion-thrown", thrown),
-                ("fire-reduced", |s| {
-                    s.scene = Scene::Fire;
-                    s.reduced = true;
-                }),
-            ],
-            fonts: &[
-                include_bytes!("../../../crates/rune/assets/Inter-Regular.ttf"),
-                include_bytes!("../../../crates/rune/assets/Inter-Medium.ttf"),
-                include_bytes!("../../../crates/rune/assets/Inter-SemiBold.ttf"),
-                include_bytes!("../../../themes/opencode/assets/fonts/IBMPlexMono-Medium.ttf"),
-            ],
-            families: ("Inter", "IBM Plex Mono"),
-            on_key: Some(on_key),
-            ..AppSpec::new("Rune Lab", (1320.0, 800.0), Lab::new, ui::view)
-        },
-    ).compositor(gfx::LabGfx::default()).modifier_keys();
+    let mut app = rune::App::new(spec("Rune Lab")).compositor(gfx::LabGfx::default()).modifier_keys();
+    if let Some(set) = std::env::var("LAB_SECOND").ok().and_then(|name| SCENES.iter().find(|(n, _)| *n == name).map(|(_, f)| *f)) {
+        let second = rune::App::new(spec("Rune Lab 2"))
+            .init(move || {
+                let mut s = Lab::new();
+                set(&mut s);
+                s
+            })
+            .compositor(gfx::LabGfx::default())
+            .modifier_keys();
+        app.window(rune::WindowSpec::from_app("second", second));
+    }
     app.run();
 }

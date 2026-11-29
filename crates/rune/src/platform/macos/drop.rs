@@ -294,7 +294,7 @@ unsafe fn write_image(item: &NSPasteboardItem, kind: &str, ext: &str, dir: &Path
     let bytes = unsafe { data.as_bytes_unchecked() };
     let png;
     let bytes = if kind == "public.tiff" {
-        png = crate::clipboard::tiff_to_png(bytes)?;
+        png = crate::clipboard::image_to_png(bytes)?;
         png.png()
     } else { bytes };
     let path = free_name(dir, &image_stem(item), ext);

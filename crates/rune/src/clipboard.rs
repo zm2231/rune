@@ -39,7 +39,7 @@ mod primary;
 mod web;
 pub(crate) mod web_file;
 #[cfg(target_os = "macos")]
-pub(crate) use macos::tiff_to_png;
+pub(crate) use macos::image_to_png;
 pub use content::{ClipboardContent, ClipboardImage, CopyImageError, MAX_IMAGE_BYTES};
 pub(crate) use content::valid_image_size;
 pub use html::sanitize_html;

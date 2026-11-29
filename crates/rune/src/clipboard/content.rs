@@ -148,7 +148,8 @@ pub(crate) fn valid_image_size(width: u32, height: u32) -> bool {
 }
 
 /// An image as PNG bytes: one to copy, or one a paste found in whatever form the clipboard held
-/// it (TIFF on macOS, a DIB on Windows). Cheap to clone. Debug output shows only its size.
+/// it (TIFF, HEIC, JPEG or GIF on macOS, a DIB on Windows). Cheap to clone. Debug output
+/// shows only its size.
 ///
 /// ```
 /// # use rune::clipboard::{ClipboardContent, ClipboardImage};

@@ -1,9 +1,9 @@
 //! The macOS pasteboard's rich forms. Every form is written after one `clearContents`, so the
 //! change count moves once; RTF from apps that offer nothing richer (TextEdit, Notes, Pages)
 //! is converted to HTML. Runs on the clipboard worker: AppKit's RTF reader and HTML writer
-//! don't need the main thread (its HTML *reader* does, and isn't used). A TIFF image (what
-//! most Mac apps copy) is converted to PNG there too, by `NSBitmapImageRep`, and a copied PNG
-//! to TIFF.
+//! don't need the main thread (its HTML *reader* does, and isn't used). A TIFF, HEIC, JPEG or
+//! GIF image (TIFF is what most Mac apps copy) is decoded by ImageIO and converted to PNG there
+//! too, and a copied PNG to TIFF.
 
 #![allow(unsafe_code)]
 
@@ -16,8 +16,13 @@ use objc2_app_kit::{
     NSCharacterEncodingDocumentAttribute, NSDocumentTypeDocumentAttribute, NSHTMLTextDocumentType, NSPasteboard, NSPasteboardItem,
     NSPasteboardTypeFileURL, NSPasteboardTypeHTML, NSPasteboardTypePNG, NSPasteboardTypeRTF, NSPasteboardTypeString, NSPasteboardTypeTIFF,
 };
+use objc2_core_foundation::{CFBoolean, CFData, CFDictionary, CFNumber, CFRetained, CFString, CFType};
 use objc2_foundation::{
     NSArray, NSAttributedString, NSData, NSDictionary, NSNumber, NSRange, NSString, NSURL, NSUTF8StringEncoding,
+};
+use objc2_image_io::{
+    CGImageSource, kCGImagePropertyOrientation, kCGImagePropertyPixelHeight, kCGImagePropertyPixelWidth,
+    kCGImageSourceCreateThumbnailFromImageAlways, kCGImageSourceCreateThumbnailWithTransform, kCGImageSourceThumbnailMaxPixelSize,
 };
 use zeroize::Zeroizing;
 use super::{ClipboardContent, ClipboardImage, MAX_IMAGE_BYTES};
@@ -100,84 +105,58 @@ fn png_to_tiff(png: &[u8]) -> Option<Retained<NSData>> {
     NSBitmapImageRep::imageRepWithData(&NSData::with_bytes(png))?.TIFFRepresentation()
 }
 
-const MAX_TIFF_BYTES: usize = 8 * MAX_IMAGE_BYTES;
+const MAX_ENCODED_BYTES: usize = 8 * MAX_IMAGE_BYTES;
 
-/// The pasteboard's PNG as is, else its TIFF converted.
+const DECODED_TYPES: [&str; 4] = ["public.tiff", "public.heic", "public.jpeg", "com.compuserve.gif"];
+
 fn read_image(pb: &NSPasteboard) -> Option<ClipboardImage> {
     let fits = |d: &Retained<NSData>| !d.is_empty() && d.len() <= MAX_IMAGE_BYTES;
-    // SAFETY: `pb` is a live `NSPasteboard` and the PNG/TIFF type constants are immutable AppKit statics.
+    // SAFETY: `pb` is a live `NSPasteboard`, `NSPasteboardTypePNG` is an immutable AppKit static,
+    // and each `NSData` stays retained while its bytes are borrowed.
     unsafe {
         if let Some(png) = pb.dataForType(NSPasteboardTypePNG).filter(fits).and_then(|d| ClipboardImage::from_png(d.as_bytes_unchecked())) {
             return Some(png);
         }
-        // TIFF is uncompressed more often than not: allow it more room than the PNG it becomes.
-        let tiff = pb.dataForType(NSPasteboardTypeTIFF).filter(|d| !d.is_empty() && d.len() <= MAX_TIFF_BYTES)?;
-        tiff_to_png(tiff.as_bytes_unchecked())
+        DECODED_TYPES.iter().find_map(|kind| image_to_png(pb.dataForType(&NSString::from_str(kind))?.as_bytes_unchecked()))
     }
 }
 
-/// PNG for TIFF bytes (the first image of a multi-page TIFF), through `NSBitmapImageRep`.
-pub(crate) fn tiff_to_png(tiff: &[u8]) -> Option<ClipboardImage> {
-    if tiff.is_empty() || tiff.len() > MAX_TIFF_BYTES || !tiff_dimensions_ok(tiff) {
+pub(crate) fn image_to_png(bytes: &[u8]) -> Option<ClipboardImage> {
+    if bytes.is_empty() || bytes.len() > MAX_ENCODED_BYTES {
         return None;
     }
-    // SAFETY: `NSData::with_bytes` owns a copy of `tiff`, dimensions were validated above,
-    // and `autoreleasepool` bounds autoreleased AppKit temporaries.
+    // SAFETY: `CFData::from_bytes` owns a copy of `bytes`, every dictionary is keyed by `CFString`
+    // with `CFType` values as ImageIO's option and property dictionaries are, the pixel size was
+    // validated before ImageIO decodes, and `autoreleasepool` bounds autoreleased AppKit temporaries.
     autoreleasepool(|_| unsafe {
-        let rep = NSBitmapImageRep::imageRepWithData(&NSData::with_bytes(tiff))?;
-        let (w, h) = (rep.pixelsWide(), rep.pixelsHigh());
-        if w <= 0 || h <= 0 || !super::valid_image_size(w as u32, h as u32) {
+        let source = CGImageSource::with_data(&CFData::from_bytes(bytes), None)?;
+        if source.count() == 0 {
             return None;
         }
+        let index = source.primary_image_index();
+        let properties: CFRetained<CFDictionary<CFString, CFType>> = CFRetained::cast_unchecked(source.properties_at_index(index, None)?);
+        let number = |key: &CFString| properties.get(key)?.downcast::<CFNumber>().ok()?.as_i64();
+        let size = |key: &CFString| number(key).and_then(|n| u32::try_from(n).ok());
+        let (w, h) = (size(kCGImagePropertyPixelWidth)?, size(kCGImagePropertyPixelHeight)?);
+        if !super::valid_image_size(w, h) {
+            return None;
+        }
+        let image = if number(kCGImagePropertyOrientation).is_some_and(|o| o > 1) {
+            let yes: &CFType = CFBoolean::new(true).as_ref();
+            let side = CFNumber::new_i64(i64::from(w.max(h)));
+            let options = CFDictionary::<CFString, CFType>::from_slices(
+                &[kCGImageSourceCreateThumbnailFromImageAlways, kCGImageSourceCreateThumbnailWithTransform, kCGImageSourceThumbnailMaxPixelSize],
+                &[yes, yes, side.as_ref()],
+            );
+            source.thumbnail_at_index(index, Some(options.as_opaque()))?
+        } else {
+            source.image_at_index(index, None)?
+        };
+        let rep = NSBitmapImageRep::initWithCGImage(NSBitmapImageRep::alloc(), &image);
         let png = rep.representationUsingType_properties(NSBitmapImageFileType::PNG, &NSDictionary::new())?;
         if png.len() > MAX_IMAGE_BYTES { return None; }
         ClipboardImage::from_png(png.as_bytes_unchecked())
     })
-}
-
-/// Checks the first TIFF IFD's `ImageWidth` (256) and `ImageLength` (257) before handing the
-/// bytes to AppKit, so a compressed decompression bomb cannot allocate a giant bitmap.
-fn tiff_dimensions_ok(tiff: &[u8]) -> bool {
-    if tiff.len() < 8 {
-        return false;
-    }
-    let le = match &tiff[..4] {
-        b"II\x2a\x00" => true,
-        b"MM\x00\x2a" => false,
-        _ => return false,
-    };
-    let u16_at = |at: usize| {
-        let b: [u8; 2] = tiff.get(at..at + 2)?.try_into().ok()?;
-        Some(if le { u16::from_le_bytes(b) } else { u16::from_be_bytes(b) })
-    };
-    let u32_at = |at: usize| {
-        let b: [u8; 4] = tiff.get(at..at + 4)?.try_into().ok()?;
-        Some(if le { u32::from_le_bytes(b) } else { u32::from_be_bytes(b) })
-    };
-    let Some(ifd) = u32_at(4).map(|o| o as usize) else { return false };
-    let Some(entries) = u16_at(ifd).map(usize::from) else { return false };
-    let (mut width, mut height) = (None, None);
-    for i in 0..entries.min(4096) {
-        let Some(base) = ifd.checked_add(2).and_then(|b| b.checked_add(i.checked_mul(12)?)) else { break };
-        if base + 12 > tiff.len() {
-            break;
-        }
-        let (Some(tag), Some(kind), Some(count)) = (u16_at(base), u16_at(base + 2), u32_at(base + 4)) else { break };
-        if (tag == 256 || tag == 257) && count == 1 {
-            let val = match kind {
-                1 => tiff.get(base + 8).copied().map(u32::from),
-                3 => u16_at(base + 8).map(u32::from),
-                4 => u32_at(base + 8),
-                _ => None,
-            };
-            if tag == 256 {
-                width = val;
-            } else {
-                height = val;
-            }
-        }
-    }
-    width.zip(height).is_some_and(|(w, h)| super::valid_image_size(w, h))
 }
 
 /// A UTF-8 HTML document for RTF, through `NSAttributedString`.
@@ -281,7 +260,7 @@ mod tests {
         // SAFETY: `pb` is a live retained `NSPasteboard` and the pasteboard type constants are immutable AppKit statics.
         unsafe {
             assert_eq!(pb.dataForType(NSPasteboardTypePNG).map(|d| d.to_vec()), Some(png_2x3()));
-            assert_eq!(pb.dataForType(NSPasteboardTypeTIFF).and_then(|d| tiff_to_png(d.as_bytes_unchecked())).map(|i| i.size()), Some((2, 3)));
+            assert_eq!(pb.dataForType(NSPasteboardTypeTIFF).and_then(|d| image_to_png(d.as_bytes_unchecked())).map(|i| i.size()), Some((2, 3)));
             assert!(pb.stringForType(NSPasteboardTypeString).is_none(), "an empty text isn't written beside the image");
         }
         assert_eq!(read(&pb, true).unwrap(), ClipboardContent::default().with_image(image), "the image pastes back as is");
@@ -335,19 +314,63 @@ mod tests {
 
     fn tiff_of(png: &[u8]) -> Vec<u8> { png_to_tiff(png).unwrap().to_vec() }
 
+    fn encode(png: &[u8], kind: &str, orientation: Option<i64>) -> Option<Vec<u8>> {
+        use objc2_core_foundation::CFMutableData;
+        use objc2_image_io::CGImageDestination;
+        // SAFETY: the sources and destination are live ImageIO objects over owned `CFData`, and the
+        // properties dictionary is keyed by `CFString` with `CFNumber` values, as ImageIO expects.
+        unsafe {
+            let image = CGImageSource::with_data(&CFData::from_bytes(png), None)?.image_at_index(0, None)?;
+            let data = CFMutableData::new(None, 0)?;
+            let destination = CGImageDestination::with_data(&data, &CFString::from_str(kind), 1, None)?;
+            let orientation = orientation.map(CFNumber::new_i64);
+            let properties = orientation.as_deref().map(|o| CFDictionary::<CFString, CFType>::from_slices(&[kCGImagePropertyOrientation], &[o.as_ref()]));
+            destination.add_image(&image, properties.as_deref().map(|p| p.as_opaque()));
+            destination.finalize().then(|| data.to_vec())
+        }
+    }
+
+    fn photos() -> Vec<(&'static str, Vec<u8>)> {
+        let mut photos = vec![("public.tiff", tiff_of(&png_2x3()))];
+        for kind in ["public.jpeg", "com.compuserve.gif", "public.heic"] {
+            match encode(&png_2x3(), kind, None) {
+                Some(bytes) => photos.push((kind, bytes)),
+                None => assert_eq!(kind, "public.heic", "ImageIO encodes {kind} on every Mac"),
+            }
+        }
+        photos
+    }
+
     #[test]
-    fn tiff_becomes_png_off_the_main_thread() {
-        let (send, recv) = std::sync::mpsc::channel();
-        std::thread::spawn(move || { send.send(tiff_to_png(&tiff_of(&png_2x3())).map(|i| (i.size(), i.png().starts_with(b"\x89PNG")))).ok(); });
-        let converted = recv.recv_timeout(std::time::Duration::from_secs(20)).expect("conversion finished");
-        assert_eq!(converted, Some(((2, 3), true)));
-        assert!(tiff_to_png(b"not a tiff").is_none());
-        assert!(tiff_to_png(&[]).is_none());
-        // A tiny TIFF header claiming 65535×65535 pixels (~4.3 GP) is refused before AppKit.
+    fn images_become_png_off_the_main_thread() {
+        for (kind, bytes) in photos() {
+            let (send, recv) = std::sync::mpsc::channel();
+            std::thread::spawn(move || { send.send(image_to_png(&bytes).map(|i| (i.size(), i.png().starts_with(b"\x89PNG")))).ok(); });
+            let converted = recv.recv_timeout(std::time::Duration::from_secs(20)).expect("conversion finished");
+            assert_eq!(converted, Some(((2, 3), true)), "{kind}");
+        }
+        assert!(image_to_png(b"not an image").is_none());
+        assert!(image_to_png(&[]).is_none());
         let mut bomb = Vec::from(&b"II\x2a\x00\x08\x00\x00\x00\x02\x00"[..]);
         bomb.extend_from_slice(&[0x00, 0x01, 0x03, 0x00, 0x01, 0x00, 0x00, 0x00, 0xff, 0xff, 0x00, 0x00]);
         bomb.extend_from_slice(&[0x01, 0x01, 0x03, 0x00, 0x01, 0x00, 0x00, 0x00, 0xff, 0xff, 0x00, 0x00]);
-        assert!(!tiff_dimensions_ok(&bomb));
-        assert!(tiff_to_png(&bomb).is_none());
+        assert!(image_to_png(&bomb).is_none());
+    }
+
+    #[test]
+    fn a_rotated_photo_pastes_upright() {
+        let rotated = encode(&png_2x3(), "public.jpeg", Some(6)).unwrap();
+        assert_eq!(image_to_png(&rotated).map(|i| i.size()), Some((3, 2)));
+    }
+
+    #[test]
+    fn each_image_type_pastes_alone() {
+        let Some(pb) = test_pasteboard::unique() else { return };
+        for (kind, bytes) in photos() {
+            pb.clearContents();
+            pb.setData_forType(Some(&NSData::with_bytes(&bytes)), &NSString::from_str(kind));
+            let image = read(&pb, true).and_then(|c| c.image().cloned());
+            assert_eq!(image.map(|i| i.size()), Some((2, 3)), "{kind}");
+        }
     }
 }

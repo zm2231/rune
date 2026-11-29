@@ -12,6 +12,7 @@ use crate::{IconButton, Kit, ScrollOverflow, Spinner};
 
 pub(super) type Wrap<'a> = Box<dyn FnOnce(El, TabDensity) -> El + 'a>;
 pub(super) type Build<'a> = Box<dyn FnMut(usize) -> TabItemCore<'a> + 'a>;
+pub(super) type Titles<'a> = Box<dyn Fn(usize) -> Cow<'a, str> + 'a>;
 
 pub(super) struct TabBindCtx<'a> {
     pub id: &'a str,
@@ -121,6 +122,7 @@ pub(super) struct TabStripCore<'a> {
     pub orientation: TabOrientation,
     pub items: Vec<TabItemCore<'a>>,
     pub lazy: Option<(Vec<TabSlot<'a>>, Build<'a>)>,
+    pub lazy_titles: Option<Titles<'a>>,
     pub breaks: Vec<TabBreakCore>,
     pub groups: Vec<TabGroupCore>,
     pub active: Option<&'a str>,
@@ -153,6 +155,7 @@ impl<'a> TabStripCore<'a> {
             orientation,
             items: Vec::new(),
             lazy: None,
+            lazy_titles: None,
             breaks: Vec::new(),
             groups: Vec::new(),
             active: None,
@@ -184,13 +187,18 @@ impl<'a> TabStripCore<'a> {
         let overflow = self.overflow.unwrap_or(if vertical { TabOverflow::VERTICAL_DEFAULT } else { TabOverflow::HORIZONTAL_DEFAULT }).at_text_scale(k.text_scale);
         let overflow = self.title_floor.map_or(overflow, |floor| overflow.with_title_floor(floor, k.text_scale));
         let gap = self.gap.unwrap_or(if vertical { 3.0 } else { 6.0 });
+        let titled = self.title_floor.is_some() && !vertical;
         // Tabs given whole take the lazy path too: each is built once, in order.
-        let (slots, mut build): (Vec<TabSlot<'a>>, Build<'a>) = match self.lazy.take() {
-            Some(lazy) => lazy,
+        let (slots, mut build, title_widths): (Vec<TabSlot<'a>>, Build<'a>, Option<Vec<f32>>) = match self.lazy.take() {
+            Some((slots, build)) => {
+                let widths = self.lazy_titles.take().filter(|_| titled).map(|title| (0..slots.len()).map(|i| tab::title_width(&title(i), k)).collect());
+                (slots, build, widths)
+            }
             None => {
+                let widths = titled.then(|| self.items.iter().map(|t| tab::title_width(&t.title, k)).collect());
                 let slots = self.items.iter().map(|t| TabSlot { id: t.id.clone(), pinned: t.pinned, two_line: t.subtitle.is_some(), keep: t.marked || t.editor.is_some() }).collect();
                 let mut items: Vec<Option<TabItemCore<'a>>> = std::mem::take(&mut self.items).into_iter().map(Some).collect();
-                (slots, Box::new(move |i| items[i].take().expect("a tab builds once")))
+                (slots, Box::new(move |i| items[i].take().expect("a tab builds once")), widths)
             }
         };
         let count = slots.len();
@@ -228,33 +236,35 @@ impl<'a> TabStripCore<'a> {
         let taken = trailing + room.iter().sum::<f32>();
         // A tab coming in from another strip takes its share already, so it lands in its gap as is.
         let incoming = usize::from(drag.incoming().is_some());
-        let (tab_w, pinned_w) = match overflow {
+        let (tab_w, pinned_w, own) = match overflow {
             TabOverflow::ShrinkThenScroll { max_width, pinned_width, min_width, .. } => {
-                let w = self.viewport.map_or(max_width.max(min_width), |v| overflow.tab_width(v - taken, visible_unpinned + incoming, pinned, gap));
-                (drag.width_lock.map_or(w, |l| l.max(min_width)), pinned_width)
+                let unpinned = visible_unpinned + incoming;
+                let w = self.viewport.map_or(max_width.max(min_width), |v| overflow.tab_width(v - taken, unpinned, pinned, gap));
+                let shown = self.viewport.filter(|&v| overflow.crowded(v - taken, unpinned, pinned, gap)).map(|v| v - taken);
+                let own = title_widths.zip(shown).map(|(ws, shown)| ws.into_iter().map(|t| t.min(max_width).min(shown).max(min_width)).collect::<Vec<f32>>());
+                let w = if own.is_some() { w } else { drag.width_lock.map_or(w, |l| l.max(min_width)) };
+                (w, pinned_width, own)
             }
-            TabOverflow::Scroll { .. } => (f32::INFINITY, f32::INFINITY),
+            TabOverflow::Scroll { .. } => (f32::INFINITY, f32::INFINITY, None),
         };
+        let width_of = |i: usize, pin: bool| if pin { pinned_w } else { own.as_ref().map_or(tab_w, |ws| ws[i]) };
         // Each tab's length along the strip with the gap after it: its width across, its row down.
         let row_height = self.row_height.unwrap_or_else(|| k.text_size(28.0));
         let two_line_height = k.text_size(45.0);
-        let pitch = |pin: bool, two_line: bool| match (vertical, pin) {
-            (false, true) => pinned_w + gap,
-            (false, false) => tab_w + gap,
-            (true, _) => (if two_line { two_line_height } else { row_height }) + gap,
-        };
+        let pitch = |width: f32, two_line: bool| if vertical { (if two_line { two_line_height } else { row_height }) + gap } else { width + gap };
         let pitches: Vec<f32> = slots
             .iter()
             .enumerate()
-            .map(|(i, t)| if prepared.hidden[i] { 0.0 } else { pitch(t.pinned, t.two_line) })
+            .map(|(i, t)| if prepared.hidden[i] { 0.0 } else { pitch(width_of(i, t.pinned), t.two_line) })
             .collect();
+        let starts: Rc<[f32]> = std::iter::once(0.0).chain(pitches.iter().scan(0.0, |at, p| { *at += p; Some(*at) })).collect();
         let group_layout = prepared.layout(&pitches, pinned, &broken, gap, self.tear);
         let auto = auto_scroll::view(&format!("{}-scroll", self.key));
         let mut landing = None;
         if let Some(point) = drag.incoming() {
             let slot = landing_slot(&pitches, &room, pinned, point, &auto, vertical);
             landing = Some(slot);
-            drag.open_gap(slot, pitch(false, false));
+            drag.open_gap(slot, pitch(tab_w, false));
         }
         let st = Strip {
             base: self.fill.unwrap_or(k.c.bg_deep),
@@ -266,7 +276,7 @@ impl<'a> TabStripCore<'a> {
             count,
             spring: self.spring,
             select_on_drag_start: self.select_on_drag_start.unwrap_or(true),
-            horizontal_lock: !vertical,
+            horizontal_lock: !vertical && own.is_none(),
             matched: self.matched.map(str::to_owned),
             close_icon: self.close_icon,
             close_tab_stop: self.close_tab_stop,
@@ -395,7 +405,7 @@ impl<'a> TabStripCore<'a> {
             space(&mut tabs, &mut run, i);
             let item = build(i);
             let pin = slots[i].pinned;
-            let width = (!vertical).then_some(if pin { pinned_w } else { tab_w });
+            let width = (!vertical).then(|| width_of(i, pin));
             let (lo, hi) = if pin { (0, pinned) } else { (pinned, count) };
             // A single-tab drag stops at breaks and group boundaries: tabs inside a group stay
             // inside their group, and ungrouped tabs stay outside groups.
@@ -405,7 +415,7 @@ impl<'a> TabStripCore<'a> {
             let owning_group = prepared.tab_group[i];
             let at = tab::Place {
                 index: i,
-                lane: Lane { index: i, lo, hi, pitch: pitches[i], pinned: pin, tear },
+                lane: Lane { index: i, lo, hi, pitch: pitches[i], starts: starts.clone(), pinned: pin, tear },
                 unit: group_layout.tab_unit[i],
                 in_group: owning_group.is_some(),
                 group_accent: owning_group.and_then(|gi| group_colors[gi]),

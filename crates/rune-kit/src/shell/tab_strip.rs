@@ -21,6 +21,8 @@ mod tab;
 mod tests;
 #[cfg(test)]
 mod text_scale_tests;
+#[cfg(test)]
+mod title_width_tests;
 
 pub use drag::{TabDragMode, TabDragPhase, TabDragState, TabGroupDragMode, TabGroupDragPhase, TearOutSpec};
 
@@ -119,13 +121,20 @@ impl TabOverflow {
     /// `max_width` (or `max_width` is NaN), `min_width` wins; a NaN `min_width` leaves the lower
     /// bound open. `f32::INFINITY` for `Scroll`.
     pub fn tab_width(&self, available: f32, unpinned: usize, pinned: usize, gap: f32) -> f32 {
-        let Self::ShrinkThenScroll { min_width, max_width, pinned_width, .. } = *self else { return f32::INFINITY };
+        let Self::ShrinkThenScroll { min_width, max_width, .. } = *self else { return f32::INFINITY };
         let hi = max_width.max(min_width);
-        if unpinned == 0 {
-            return hi;
-        }
+        self.share(available, unpinned, pinned, gap).map_or(hi, |share| share.max(min_width).min(hi))
+    }
+
+    pub(super) fn crowded(&self, available: f32, unpinned: usize, pinned: usize, gap: f32) -> bool {
+        let Self::ShrinkThenScroll { min_width, .. } = *self else { return false };
+        self.share(available, unpinned, pinned, gap).is_some_and(|share| share < min_width)
+    }
+
+    fn share(&self, available: f32, unpinned: usize, pinned: usize, gap: f32) -> Option<f32> {
+        let Self::ShrinkThenScroll { pinned_width, .. } = *self else { return None };
         let gaps = (unpinned + pinned).saturating_sub(1) as f32 * gap;
-        ((available - pinned as f32 * pinned_width - gaps) / unpinned as f32).max(min_width).min(hi)
+        (unpinned > 0).then(|| (available - pinned as f32 * pinned_width - gaps) / unpinned as f32)
     }
 
     pub(super) fn fade(&self) -> f32 {
@@ -584,10 +593,10 @@ impl<S: 'static> TabBind for TabHandlers<S> {
 /// .active(..).drag_state(&s.drag, |s| &mut s.drag).on_select(..).build(&kit)`.
 ///
 /// Horizontal tabs are 28 points tall with 6 between them, share the strip from 224 points
-/// down to [`Self::title_floor`] (96 at text scale 1) and then scroll, with a
-/// chevron over each edge that has tabs past it ([`Self::overflow_chevrons`]). A strip opens on
-/// its active tab, scrolled into view however far along it stands. At the title floor a long
-/// title still fades out at its end: the floor keeps a few words readable, not the whole title.
+/// down to [`Self::title_floor`] (96 at text scale 1). Past that the strip scrolls, with a
+/// chevron over each edge that has tabs past it ([`Self::overflow_chevrons`]), and each tab
+/// takes the width its whole title needs, from the floor up to 224 and no wider than the strip:
+/// a longer title fades out at its end. A strip opens on its active tab, scrolled into view however far along it stands.
 /// A 1.5 point separator stands between neighbours that aren't
 /// active or hovered. In a `.window_drag()` titlebar the gaps between tabs, the bands above and
 /// below them and the space after the trailing action move the window, as only the tabs and
@@ -639,6 +648,13 @@ impl<'a, S: 'static> TabStrip<'a, S> {
         self.core.lazy = Some((slots, Box::new(move |i| build(i).core)));
         self
     }
+    /// Each lazy tab's title by index, read only to size the tabs of a strip too crowded to
+    /// share its width, where each tab takes the width its title needs ([`Self::title_floor`]).
+    /// Without it a crowded lazy strip's tabs all stand at the title floor.
+    pub fn lazy_titles(mut self, title: impl Fn(usize) -> Cow<'a, str> + 'a) -> Self {
+        self.core.lazy_titles = Some(Box::new(title));
+        self
+    }
     /// What stands between the tabs and is not one ([`TabBreak`]): each break before the tab it
     /// names, several before one tab in the order given. A break has the strip's gap on each side
     /// a tab or another break stands on, and takes no part in the tabs' keys or count. The tabs
@@ -669,9 +685,11 @@ impl<'a, S: 'static> TabStrip<'a, S> {
     /// [`TabOverflow::VERTICAL_DEFAULT`]).
     pub fn overflow(mut self, policy: TabOverflow) -> Self { self.core.overflow = Some(policy); self }
     /// The narrowest a horizontal tab gets, in points at text scale 1 (default
-    /// [`TabOverflow::TITLE_FLOOR`]; see [`TabOverflow::with_title_floor`]). A title longer than
-    /// the floor leaves room for fades out at its end. `None` lets tabs shrink to the policy's
-    /// `min_width` at every text size.
+    /// [`TabOverflow::TITLE_FLOOR`]; see [`TabOverflow::with_title_floor`]). When the tabs
+    /// can't share the strip at the floor, it scrolls and each tab takes its title's width,
+    /// between the floor and the policy's `max_width`, no wider than the strip
+    /// ([`Self::lazy_titles`] for lazy tabs).
+    /// `None` lets tabs shrink to the policy's `min_width` and share one width at every text size.
     pub fn title_floor(mut self, points: Option<f32>) -> Self { self.core.title_floor = points; self }
     /// Whether a horizontal strip shows a chevron over each edge with tabs past it, which pages
     /// the strip that way when pressed ([`ScrollOverflow`](crate::ScrollOverflow)); default on.

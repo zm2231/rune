@@ -21,6 +21,7 @@ const DOT: f32 = 7.0;
 const BADGE: f32 = 6.0;
 /// The title fades out over its last 16 points (`tab-nav.css`'s mask).
 const FADE: f32 = 16.0;
+const PAD: f32 = 6.0;
 
 /// A prompt arriving in a background tab rings it once: in over 180 ms, out by 900 ms.
 static PULSE: [Beat; 3] = [
@@ -108,7 +109,7 @@ pub(super) fn build(item: TabItemCore<'_>, at: Place, prev: Option<&str>, st: &S
     pill = match (vertical, icon_only) {
         (true, _) => pill.px(st.link_inset).gap(if two_line { 6.0 } else { 8.0 }),
         (false, true) => pill.justify_center(),
-        (false, false) => pill.px(6.0).gap(6.0),
+        (false, false) => pill.px(PAD).gap(PAD),
     };
 
     // A busy icon-only tab spins in its avatar's place.
@@ -287,11 +288,20 @@ fn lead(avatar: Option<El>, glyph: Option<&'static rune::Icon>, active: bool, ba
     )
 }
 
+/// `text-[13px] font-medium` with no tracking, where the kit's compact UI type has -0.04.
+fn title_font(k: &Kit) -> rune::TextStyle {
+    rune::TextStyle { weight: k.ty.ui_medium.weight, tracking: 0.0, ..k.ty.ui_compact }
+}
+
+pub(super) fn title_width(title: &str, k: &Kit) -> f32 {
+    let words = rune::text::measure(title, &[], title_font(k), None).0;
+    PAD + k.text_size(16.0) + PAD + words + FADE + SLOT_END + k.text_size(SLOT) + PAD
+}
+
 /// The title: clipped, never ellipsised, fading out before the status and close slot.
 fn title(title: &str, editor: Option<El>, at: &Place, vertical: bool, emphasized: bool, room: f32, k: &Kit) -> El {
     let c = &k.c;
-    // `text-[13px] font-medium` with no tracking, where the kit's compact UI type has -0.04.
-    let font = rune::TextStyle { weight: k.ty.ui_medium.weight, tracking: 0.0, ..k.ty.ui_compact };
+    let font = title_font(k);
     let ink = if at.active || editor.is_some() { c.text_base } else { c.text_faint };
     if let Some(field) = editor {
         return row().key("title").grow(1.0).shrink().min_w(0.0).mr(SLOT_END).child(field);

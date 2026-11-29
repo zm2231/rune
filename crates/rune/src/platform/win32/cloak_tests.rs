@@ -45,3 +45,19 @@ fn a_transparent_window_whose_frame_is_late_shows_as_it_is() {
     let (held, _) = CloakState::Lifted.step(CloakEvent::Hold { until, activate: false });
     assert_eq!(held.step(CloakEvent::Tick { now: until, background: None }), (CloakState::Lifted, CloakEffect::Uncloak { activate: false }));
 }
+
+#[test]
+fn each_show_waits_for_its_own_frame_and_paints_its_background_without_one() {
+    let now = crate::time::now();
+    let second = Duration::from_secs(1);
+    let (held, _) = CloakState::Lifted.step(CloakEvent::Hold { until: now + second, activate: false });
+    let (shown, _) = held.step(CloakEvent::Lift);
+    assert_eq!(shown, CloakState::Lifted, "the first show drew");
+
+    let (hidden, _) = shown.step(CloakEvent::Hidden);
+    let (again, cloak) = hidden.step(CloakEvent::Hold { until: now + 2 * second, activate: false });
+    assert_eq!(cloak, CloakEffect::Cloak, "a show after a hide waits for a frame of its own");
+    let (bare, shown_bare) = again.step(CloakEvent::Tick { now: now + 2 * second, background: Some(DARK) });
+    assert_eq!(shown_bare, CloakEffect::ShowBare { activate: false, background: DARK }, "no frame for this show: its background, not what the last show drew");
+    assert_eq!(bare.step(CloakEvent::Lift), (CloakState::Lifted, CloakEffect::Clothe));
+}

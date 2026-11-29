@@ -24,15 +24,16 @@ pub(crate) enum CloakState {
     #[default]
     Lifted,
     /// Cloaked until its frame lands, or `until` at the latest; `activate` when it takes the
-    /// focus as it comes on screen.
-    Held { until: Instant, activate: bool },
+    /// focus as it comes on screen; `first` while it has never shown a frame.
+    Held { until: Instant, activate: bool, first: bool },
     /// On screen before its first frame, painted with `background` (8-bit sRGB) until it lands.
     Bare { background: [u8; 3] },
 }
 
 pub(crate) enum CloakEvent {
-    /// Shown before its frame: cloak until `until` at the latest, then activate it if asked.
-    Hold { until: Instant, activate: bool },
+    /// Shown before its frame: cloak until `until` at the latest, then activate it if asked;
+    /// `first` when it has never shown a frame.
+    Hold { until: Instant, activate: bool, first: bool },
     /// Making the GPU took part of the wait: give up at `until` instead.
     Extend { until: Instant },
     /// Its frame landed.
@@ -62,13 +63,13 @@ pub(crate) enum CloakEffect {
 impl CloakState {
     pub(crate) fn step(self, event: CloakEvent) -> (CloakState, CloakEffect) {
         match (self, event) {
-            (CloakState::Lifted, CloakEvent::Hold { until, activate }) => (CloakState::Held { until, activate }, CloakEffect::Cloak),
-            (CloakState::Held { activate: was, .. }, CloakEvent::Hold { until, activate }) => (CloakState::Held { until, activate: was || activate }, CloakEffect::None),
-            (CloakState::Held { activate, .. }, CloakEvent::Extend { until }) => (CloakState::Held { until, activate }, CloakEffect::None),
+            (CloakState::Lifted, CloakEvent::Hold { until, activate, first }) => (CloakState::Held { until, activate, first }, CloakEffect::Cloak),
+            (CloakState::Held { activate: was, first, .. }, CloakEvent::Hold { until, activate, .. }) => (CloakState::Held { until, activate: was || activate, first }, CloakEffect::None),
+            (CloakState::Held { activate, first, .. }, CloakEvent::Extend { until }) => (CloakState::Held { until, activate, first }, CloakEffect::None),
             (CloakState::Held { activate, .. }, CloakEvent::Lift) => (CloakState::Lifted, CloakEffect::Uncloak { activate }),
             (CloakState::Held { .. }, CloakEvent::Hidden) => (CloakState::Lifted, CloakEffect::Uncloak { activate: false }),
-            (CloakState::Held { until, activate }, CloakEvent::Tick { now, background: Some(background) }) if until <= now => (CloakState::Bare { background }, CloakEffect::ShowBare { activate, background }),
-            (CloakState::Held { until, activate }, CloakEvent::Tick { now, background: None }) if until <= now => (CloakState::Lifted, CloakEffect::Uncloak { activate }),
+            (CloakState::Held { until, activate, first: true }, CloakEvent::Tick { now, background: Some(background) }) if until <= now => (CloakState::Bare { background }, CloakEffect::ShowBare { activate, background }),
+            (CloakState::Held { until, activate, .. }, CloakEvent::Tick { now, .. }) if until <= now => (CloakState::Lifted, CloakEffect::Uncloak { activate }),
             (CloakState::Bare { background: was }, CloakEvent::Tick { background: Some(background), .. }) if was != background => (CloakState::Bare { background }, CloakEffect::Repaint { background }),
             (CloakState::Bare { .. }, CloakEvent::Tick { background: None, .. }) => (CloakState::Lifted, CloakEffect::Clothe),
             (CloakState::Bare { .. }, CloakEvent::Lift | CloakEvent::Hidden) => (CloakState::Lifted, CloakEffect::Clothe),
@@ -81,12 +82,13 @@ impl CloakState {
 #[derive(Default)]
 pub(crate) struct Cloak {
     state: Cell<CloakState>,
+    framed: Cell<bool>,
 }
 
 impl Cloak {
     /// Cloaks the window until `lift`, or `until` at the latest; with `activate` it takes
     /// the focus as the cloak lifts.
-    pub(crate) fn hold(&self, window: &winit::window::Window, until: Instant, activate: bool) { self.apply(window, CloakEvent::Hold { until, activate }); }
+    pub(crate) fn hold(&self, window: &winit::window::Window, until: Instant, activate: bool) { self.apply(window, CloakEvent::Hold { until, activate, first: !self.framed.get() }); }
 
     /// Whether the window still waits for its first frame, cloaked or bare: `lift` is owed.
     pub(crate) fn held(&self) -> bool { self.state.get() != CloakState::Lifted }
@@ -105,7 +107,10 @@ impl Cloak {
     }
 
     /// Its frame landed: uncloaks, or stops painting the background of a window shown bare.
-    pub(crate) fn lift(&self, window: &winit::window::Window) { self.apply(window, CloakEvent::Lift); }
+    pub(crate) fn lift(&self, window: &winit::window::Window) {
+        self.framed.set(true);
+        self.apply(window, CloakEvent::Lift);
+    }
 
     /// Uncloaks a window that hid, without activating it.
     pub(crate) fn hidden(&self, window: &winit::window::Window) { self.apply(window, CloakEvent::Hidden); }

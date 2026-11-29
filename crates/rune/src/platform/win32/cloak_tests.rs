@@ -10,7 +10,7 @@ const LIGHT: [u8; 3] = [0xf2, 0xf2, 0xf7];
 fn a_window_whose_frame_is_late_shows_bare_in_its_background_until_the_frame_lands() {
     let now = crate::time::now();
     let until = now + Duration::from_secs(1);
-    let (held, cloak) = CloakState::Lifted.step(CloakEvent::Hold { until, activate: true });
+    let (held, cloak) = CloakState::Lifted.step(CloakEvent::Hold { until, activate: true, first: true });
     assert_eq!(cloak, CloakEffect::Cloak);
     assert_eq!(held.step(CloakEvent::Tick { now, background: Some(DARK) }), (held, CloakEffect::None), "not due yet");
 
@@ -29,7 +29,7 @@ fn a_window_whose_frame_is_late_shows_bare_in_its_background_until_the_frame_lan
 #[test]
 fn a_frame_inside_the_cloak_never_shows_the_window_bare() {
     let now = crate::time::now();
-    let (held, _) = CloakState::Lifted.step(CloakEvent::Hold { until: now + Duration::from_secs(1), activate: false });
+    let (held, _) = CloakState::Lifted.step(CloakEvent::Hold { until: now + Duration::from_secs(1), activate: false, first: true });
     assert_eq!(held.step(CloakEvent::Lift), (CloakState::Lifted, CloakEffect::Uncloak { activate: false }));
 }
 
@@ -42,6 +42,14 @@ fn the_background_reaches_gdi_as_bgr() {
 fn a_transparent_window_whose_frame_is_late_shows_as_it_is() {
     let now = crate::time::now();
     let until = now + Duration::from_secs(1);
-    let (held, _) = CloakState::Lifted.step(CloakEvent::Hold { until, activate: false });
+    let (held, _) = CloakState::Lifted.step(CloakEvent::Hold { until, activate: false, first: true });
     assert_eq!(held.step(CloakEvent::Tick { now: until, background: None }), (CloakState::Lifted, CloakEffect::Uncloak { activate: false }));
+}
+
+#[test]
+fn a_window_shown_again_is_not_painted_over_what_it_drew_before() {
+    let now = crate::time::now();
+    let until = now + Duration::from_secs(1);
+    let (held, _) = CloakState::Lifted.step(CloakEvent::Hold { until, activate: false, first: false });
+    assert_eq!(held.step(CloakEvent::Tick { now: until, background: Some(DARK) }), (CloakState::Lifted, CloakEffect::Uncloak { activate: false }));
 }

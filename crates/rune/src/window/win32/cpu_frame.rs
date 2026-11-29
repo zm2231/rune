@@ -495,12 +495,17 @@ impl FrameHost for CpuWindowFrame<'_> {
         let Some(l) = self.host.win.as_mut() else { return false };
         let (width, height) = (l.config.width, l.config.height);
         let (SurfaceMode::Cpu { cpu, .. } | SurfaceMode::HandingOver { cpu, .. }) = &mut l.native.mode else { return false };
+        let held = l.native.cloak.held();
+        let mut copied = false;
         if let Buffer::Ready(dib) = &cpu.buffer {
             cpu.shown = match std::mem::replace(&mut cpu.shown, Shown::Nothing) {
                 Shown::Copied(size) => {
-                    let blit = if size == (width, height) && !self.owed { Blit::Bounds(rects) } else { Blit::All };
-                    if matches!(blit, Blit::All) { self.whole = Some(if self.owed { "repaint owed" } else { "size" }); }
-                    if let Some(hwnd) = crate::platform::win32::hwnd(&l.window) { dib.present(hwnd, (width, height), blit); }
+                    let blit = if size == (width, height) && !self.owed && !held { Blit::Bounds(rects) } else { Blit::All };
+                    if matches!(blit, Blit::All) { self.whole = Some(if self.owed { "repaint owed" } else if held { "shown again" } else { "size" }); }
+                    if let Some(hwnd) = crate::platform::win32::hwnd(&l.window) {
+                        dib.present(hwnd, (width, height), blit);
+                        copied = true;
+                    }
                     Shown::Copied((width, height))
                 }
                 Shown::Waiting | Shown::Nothing => Shown::Waiting,
@@ -523,7 +528,14 @@ impl FrameHost for CpuWindowFrame<'_> {
             crate::marks::mark("window.shown");
         } else if l.window.is_visible() == Some(true) {
             // A frame after the show that came before the first copy.
-            if copy_first(cpu, &l.window, (width, height)) { self.whole = Some("first copy"); }
+            if copy_first(cpu, &l.window, (width, height)) {
+                self.whole = Some("first copy");
+                copied = true;
+            }
+            if copied && held {
+                l.native.cloak.lift(&l.window);
+                crate::marks::mark("window.shown");
+            }
         }
         self.profile.mark_submitted();
         false

@@ -331,7 +331,7 @@ fn write_staged_image_with<'a>(
 ) -> Option<PathBuf> {
     let png;
     let bytes: &[u8] = if image.kind == "public.tiff" {
-        png = crate::clipboard::tiff_to_png(&image.bytes)?;
+        png = crate::clipboard::image_to_png(&image.bytes)?;
         png.png()
     } else {
         &image.bytes

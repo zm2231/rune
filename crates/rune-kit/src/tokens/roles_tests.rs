@@ -72,3 +72,30 @@ fn kit_text_takes_the_code_link_and_error_roles() {
     let input = rt.elements().into_iter().find(|e| e.key.as_deref() == Some("input")).expect("the field's text");
     assert_eq!(input.text_color, Some(C), "invalid text takes the error role");
 }
+
+#[test]
+fn working_text_is_a_polite_live_status_and_other_roles_stay_plain_text() {
+    fn view(k: &Kit, _: &mut rune::Cx<Kit>) -> rune::El {
+        rune::col()
+            .child(k.roles.apply(TextRole::Working, rune::text("● Live · Recording 02:14")))
+            .child(k.roles.apply(TextRole::Meta, rune::text("Started 12:02")))
+    }
+    let k = Kit::neutral(true);
+    let working = k.roles.working;
+    let mut rt = rune::Runtime::new(k, view, (300.0, 100.0), rune::Env::new(true, 1.0));
+    rt.frame(0.0);
+    let tree = rt.accessibility_tree();
+    let named = |words: &str| {
+        tree.nodes.iter().map(|(_, n)| n).find(|n| n.label() == Some(words) || n.value() == Some(words)).unwrap_or_else(|| panic!("no node says {words:?}"))
+    };
+
+    let status = named("● Live · Recording 02:14");
+    assert_eq!(status.role(), rune::accesskit::Role::Status);
+    assert_eq!(status.live(), Some(rune::accesskit::Live::Polite));
+    let meta = named("Started 12:02");
+    assert_ne!(meta.role(), rune::accesskit::Role::Status);
+    assert_eq!(meta.live(), None);
+
+    let painted = rt.elements().into_iter().filter_map(|e| e.text_color).collect::<Vec<_>>();
+    assert!(painted.contains(&working), "working text keeps its colour");
+}

@@ -1,4 +1,4 @@
-use rune::Color;
+use rune::{Color, El};
 
 use super::kit::Palette;
 use super::legible::{legible_on_all, opaque_over};
@@ -65,6 +65,16 @@ impl TextRole {
     pub fn named(name: &str) -> Option<TextRole> {
         TextRole::ALL.into_iter().find(|r| r.name() == name)
     }
+
+    /// The accessible role ([`El::role`]) text in this role takes, or None for plain text.
+    /// [`TextRole::Working`] is `"status"`: assistive technology reads it as a status and
+    /// announces its changes politely, without moving focus.
+    pub fn a11y_role(self) -> Option<&'static str> {
+        match self {
+            TextRole::Working => Some("status"),
+            _ => None,
+        }
+    }
 }
 
 /// The text colour of each [`TextRole`] for one appearance, on [`Kit::roles`](crate::Kit::roles).
@@ -127,6 +137,15 @@ impl TextRoles {
     /// The colour of `role`.
     pub fn get(&self, role: TextRole) -> Color {
         *self.slot(role)
+    }
+
+    /// `el` in `role`'s colour, with the accessible role [`TextRole::a11y_role`] gives it.
+    pub fn apply(&self, role: TextRole, el: El) -> El {
+        let el = el.color(self.get(role));
+        match role.a11y_role() {
+            Some(a11y) => el.role(a11y),
+            None => el,
+        }
     }
 
     /// Give `role` the colour `color`.

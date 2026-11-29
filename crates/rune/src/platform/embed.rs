@@ -172,7 +172,6 @@ impl LayerHostCore {
         self.config.width = 1;
         self.config.height = 1;
         self.configure();
-        rt.text.atlas.invalidate();
         rt.images.invalidate();
     }
 

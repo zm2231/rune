@@ -261,9 +261,30 @@ pub struct Atlas {
     /// Glyph outlines drawn straight on the GPU, uploaded with the pages.
     #[doc(hidden)]
     pub outlines: super::outline::OutlineStore,
+    id: u64,
+    target: u64,
 }
 
+static NEXT_ID: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(1);
+
 impl Atlas {
+    /// This atlas, among every atlas the process makes: what a renderer compares to know whether
+    /// its textures hold this atlas's masks.
+    #[doc(hidden)]
+    pub fn id(&self) -> u64 { self.id }
+
+    /// Sends this atlas's uploads to `target`, the textures of the renderer about to take them
+    /// (`Renderer::prepare`), which changes whenever those textures last held another atlas's
+    /// masks. Textures other than the ones its uploads last went to hold none of its masks, so
+    /// every placed row, GPU fill and outline record goes again ([`Self::invalidate`]).
+    #[doc(hidden)]
+    pub fn bind(&mut self, target: u64) {
+        if self.target != target {
+            self.target = target;
+            self.invalidate();
+        }
+    }
+
     /// Marks every used row for upload (a new texture, e.g. after the window's format changed).
     pub fn invalidate(&mut self) {
         self.resend_rows();
@@ -340,6 +361,8 @@ impl Atlas {
             fills: Vec::new(),
             icons: HashMap::new(),
             outlines: super::outline::OutlineStore::empty(),
+            id: NEXT_ID.fetch_add(1, std::sync::atomic::Ordering::Relaxed),
+            target: 0,
         }
     }
 

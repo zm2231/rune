@@ -700,11 +700,7 @@ impl Host {
         self.frame_presented.reset();
         let old_gpu = self.gpu.take().map(|(gpu, _)| Arc::downgrade(&gpu));
         self.app.release_compositor_gpu();
-        {
-            let rt = self.app.rt_mut();
-            rt.text.atlas.invalidate();
-            rt.images.invalidate();
-        }
+        self.app.rt_mut().images.invalidate();
         let features = self.app.compositor_features();
         let transparent = self.options.transparent;
         // A window the CPU handed to the GPU keeps its DirectComposition target: the new swap

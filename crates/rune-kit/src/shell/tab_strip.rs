@@ -456,7 +456,8 @@ impl<'a, S: 'static> TabStrip<'a, S> {
     }
     /// Each lazy tab's title by index, read only to size the tabs of a strip too crowded to
     /// share its width, where each tab takes the width its title needs ([`Self::title_floor`]).
-    /// Without it a crowded lazy strip's tabs all stand at the title floor.
+    /// Without it a crowded lazy strip's tabs all stand at the title floor. With
+    /// [`Self::hover_none`] each lazy tab keeps room for a status mark beside its close button.
     pub fn lazy_titles(mut self, title: impl Fn(usize) -> Cow<'a, str> + 'a) -> Self {
         self.core.lazy_titles = Some(Box::new(title));
         self

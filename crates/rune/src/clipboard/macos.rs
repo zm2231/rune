@@ -487,10 +487,48 @@ mod tests {
         }
         assert!(image_to_png(b"not an image").is_none());
         assert!(image_to_png(&[]).is_none());
-        let mut bomb = Vec::from(&b"II\x2a\x00\x08\x00\x00\x00\x02\x00"[..]);
-        bomb.extend_from_slice(&[0x00, 0x01, 0x03, 0x00, 0x01, 0x00, 0x00, 0x00, 0xff, 0xff, 0x00, 0x00]);
-        bomb.extend_from_slice(&[0x01, 0x01, 0x03, 0x00, 0x01, 0x00, 0x00, 0x00, 0xff, 0xff, 0x00, 0x00]);
-        assert!(image_to_png(&bomb).is_none());
+    }
+
+    fn packbits_tiff(side: u32) -> Vec<u8> {
+        assert_eq!(side % 128, 0);
+        let row: Vec<u8> = [0x81, 0x00].repeat(side as usize / 128);
+        let strip = row.repeat(side as usize);
+        let entries: [(u16, u16, u32); 9] = [
+            (256, 4, side), (257, 4, side), (258, 3, 8), (259, 3, 32773), (262, 3, 1),
+            (273, 4, 8 + 2 + 9 * 12 + 4), (277, 3, 1), (278, 4, side), (279, 4, strip.len() as u32),
+        ];
+        let mut tiff = b"II\x2a\x00\x08\x00\x00\x00".to_vec();
+        tiff.extend_from_slice(&(entries.len() as u16).to_le_bytes());
+        for (tag, kind, value) in entries {
+            tiff.extend_from_slice(&tag.to_le_bytes());
+            tiff.extend_from_slice(&kind.to_le_bytes());
+            tiff.extend_from_slice(&1u32.to_le_bytes());
+            let value = if kind == 3 { u32::from(value as u16) } else { value };
+            tiff.extend_from_slice(&value.to_le_bytes());
+        }
+        tiff.extend_from_slice(&0u32.to_le_bytes());
+        tiff.extend_from_slice(&strip);
+        tiff
+    }
+
+    fn header_size(bytes: &[u8]) -> Option<(i64, i64)> {
+        // SAFETY: the source is over owned `CFData` and ImageIO's property dictionaries are keyed by `CFString`.
+        unsafe {
+            let source = CGImageSource::with_data(&CFData::from_bytes(bytes), None)?;
+            let properties: CFRetained<CFDictionary<CFString, CFType>> = CFRetained::cast_unchecked(source.properties_at_index(0, None)?);
+            let number = |key: &CFString| properties.get(key)?.downcast::<CFNumber>().ok()?.as_i64();
+            Some((number(kCGImagePropertyPixelWidth)?, number(kCGImagePropertyPixelHeight)?))
+        }
+    }
+
+    #[test]
+    fn a_valid_image_over_the_pixel_limit_is_refused() {
+        let small = packbits_tiff(128);
+        assert_eq!(image_to_png(&small).map(|i| i.size()), Some((128, 128)));
+        let over = packbits_tiff(8320);
+        assert!(!crate::clipboard::valid_image_size(8320, 8320));
+        assert_eq!(header_size(&over), Some((8320, 8320)));
+        assert!(image_to_png(&over).is_none());
     }
 
     #[test]

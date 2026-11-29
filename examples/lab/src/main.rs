@@ -116,6 +116,10 @@ fn on_key(s: &mut Lab, e: &KeyEvent, _tx: &mut Tx) -> bool {
     match e.key {
         Key::Up => s.select(ALL[(i + ALL.len() - 1) % ALL.len()]),
         Key::Down => s.select(ALL[(i + 1) % ALL.len()]),
+        _ if e.is_command('r') && SECOND.get().is_some() => {
+            let window = SECOND.get().cloned();
+            std::thread::spawn(move || if let Some(w) = window { reshow(&w) });
+        }
         // Modifier keys alone play the bottom row of the Keys scene, each side its own key.
         Key::Modifier { modifier, pressed } if s.scene == Scene::Keys => {
             let Some(key) = modifier_pad(modifier) else { return false };
@@ -150,7 +154,9 @@ fn thrown(s: &mut Lab) {
     s.card.release(Vec2 { x: 2400.0, y: -900.0 }, Vec2 { x: 470.0, y: 160.0 }, Spring::new(0.6, 0.0), 0.0);
 }
 
-static SCENES: &[(&str, fn(&mut Lab))] = &[
+type SceneSet = (&'static str, fn(&mut Lab));
+
+static SCENES: &[SceneSet] = &[
     ("lamp", |s| s.scene = Scene::Lamp),
     ("flashlight", |s| s.scene = Scene::Flashlight),
     ("gi", |s| s.scene = Scene::Gi),
@@ -186,6 +192,14 @@ static SCENES: &[(&str, fn(&mut Lab))] = &[
         }),
 ];
 
+static SECOND: std::sync::OnceLock<rune::WindowHandle> = std::sync::OnceLock::new();
+
+fn reshow(window: &rune::WindowHandle) {
+    window.hide();
+    std::thread::sleep(std::time::Duration::from_secs(1));
+    window.show();
+}
+
 fn spec(title: &'static str) -> AppSpec<Lab> {
     AppSpec::<Lab> {
         min_size: Some((1080.0, 640.0)),
@@ -213,7 +227,15 @@ fn main() {
             })
             .compositor(gfx::LabGfx::default())
             .modifier_keys();
-        app.window(rune::WindowSpec::from_app("second", second));
+        let (_, window) = app.window(rune::WindowSpec::from_app("second", second));
+        if let Some(at) = std::env::var("LAB_RESHOW_AT").ok().and_then(|v| v.parse::<f64>().ok()) {
+            let window = window.clone();
+            std::thread::spawn(move || {
+                std::thread::sleep(std::time::Duration::from_secs_f64(at));
+                reshow(&window);
+            });
+        }
+        SECOND.set(window).ok();
     }
     app.run();
 }

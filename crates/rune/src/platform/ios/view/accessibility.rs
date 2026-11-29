@@ -6,9 +6,9 @@ use objc2::{DefinedClass, MainThreadOnly};
 use objc2::rc::Retained;
 use objc2::runtime::AnyObject;
 
-use super::super::notices::Notice;
 use super::super::pacing::Event;
 use super::super::text::input::RuneTextInput;
+use super::lifecycle::Notice;
 use super::RuneView;
 use crate::a11y::ios::Gesture;
 

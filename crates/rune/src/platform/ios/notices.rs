@@ -1,43 +1,28 @@
 use crate::machine::Effects;
 
-#[derive(Clone, Copy, Debug, PartialEq)]
-pub(crate) enum Notice {
-    MemoryWarning,
-    Foreground,
-    Background,
-    Active,
-    Inactive,
-    Terminate,
-    TextSize,
-    DisplayOptions,
-    ReduceMotion,
-    PointerLock,
-    Keyboard { overlap: f64, height: f64 },
-    Layout,
-    Window,
-    Traits,
-    Tint,
-    SafeArea,
-    Accessibility,
+#[derive(Debug, PartialEq)]
+pub(crate) struct State<N> {
+    held: Vec<N>,
 }
 
-#[derive(Debug, Default, PartialEq)]
-pub(crate) struct State {
-    held: Vec<Notice>,
+impl<N> Default for State<N> {
+    fn default() -> Self {
+        Self { held: Vec::new() }
+    }
 }
 
 #[derive(Clone, Copy, Debug, PartialEq)]
-pub(crate) enum Event {
-    Arrived { notice: Notice, busy: bool },
+pub(crate) enum Event<N> {
+    Arrived { notice: N, busy: bool },
     TurnEnded,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq)]
-pub(crate) enum Effect {
-    Handle(Notice),
+pub(crate) enum Effect<N> {
+    Handle(N),
 }
 
-pub(crate) fn step(state: &mut State, event: Event) -> Effects<Effect> {
+pub(crate) fn step<N: PartialEq>(state: &mut State<N>, event: Event<N>) -> Effects<Effect<N>> {
     match event {
         Event::Arrived { notice, busy: true } => {
             if state.held.last() != Some(&notice) { state.held.push(notice); }
@@ -52,7 +37,7 @@ pub(crate) fn step(state: &mut State, event: Event) -> Effects<Effect> {
     }
 }
 
-fn drain(state: &mut State) -> Effects<Effect> {
+fn drain<N>(state: &mut State<N>) -> Effects<Effect<N>> {
     let mut effects = Effects::none();
     effects.extend(state.held.drain(..).map(Effect::Handle));
     effects

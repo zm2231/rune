@@ -19,7 +19,6 @@ use objc2::{DefinedClass, MainThreadMarker, MainThreadOnly, class, define_class,
 use super::accessibility::Accessibility;
 use super::edit_menu;
 use super::keys;
-use super::notices::Notice;
 use super::pacing::{self, Effect, Event};
 use super::surface::{Mount, Surface};
 use super::text::input::RuneTextInput;
@@ -42,6 +41,7 @@ mod pointer_lock;
 mod share;
 mod tint;
 
+use lifecycle::Notice;
 use link::MainOnly;
 
 extern_protocol!(
@@ -131,7 +131,7 @@ pub(crate) struct Ivars {
     control: RefCell<Option<Rc<RefCell<crate::overlay::ios::Control>>>>,
     pointer_lock: Cell<super::pointer_lock::State>,
     pointer_lock_seq: Cell<Seq>,
-    notices: RefCell<super::notices::State>,
+    notices: RefCell<super::notices::State<Notice>>,
 }
 
 define_class!(

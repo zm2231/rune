@@ -25,10 +25,31 @@ use super::super::accessibility::Accessibility;
 use super::super::controller::RuneViewController;
 use super::super::keys;
 use super::super::lifecycle::{self, Phase};
-use super::super::notices::{self, Notice};
+use super::super::notices;
 use super::super::pacing::Event;
 use super::{RuneView, Stage};
 use crate::platform::preferences::{bold_text, contrast, increased_contrast_with, reduced_motion, text_scale};
+
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub(in crate::platform::ios) enum Notice {
+    MemoryWarning,
+    Foreground,
+    Background,
+    Active,
+    Inactive,
+    Terminate,
+    TextSize,
+    DisplayOptions,
+    ReduceMotion,
+    PointerLock,
+    Keyboard { overlap: f64, height: f64 },
+    Layout,
+    Window,
+    Traits,
+    Tint,
+    SafeArea,
+    Accessibility,
+}
 
 // SAFETY: UIKit's headers declare each as an `NSNotificationName` or an `NSString`, an object
 // that lives for the process.
@@ -348,7 +369,7 @@ impl RuneView {
         self.handle_notices(effects);
     }
 
-    fn handle_notices(&self, effects: crate::machine::Effects<notices::Effect>) {
+    fn handle_notices(&self, effects: crate::machine::Effects<notices::Effect<Notice>>) {
         for notices::Effect::Handle(notice) in effects {
             match notice {
                 Notice::MemoryWarning => self.memory_warned(),

@@ -430,10 +430,6 @@ impl Host {
                 if let Some(dib) = cpu.into_dib() {
                     free_later(dib);
                 }
-                if w.native.cloak.held() {
-                    w.native.cloak.lift(&w.window);
-                    crate::marks::mark("window.shown");
-                }
                 w.presented = None;
                 self.app.rt_mut().set_renderer_kind(crate::RendererKind::Gpu);
                 crate::marks::mark("gpu.window.handed");

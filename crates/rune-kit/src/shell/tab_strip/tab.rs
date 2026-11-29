@@ -288,14 +288,15 @@ fn lead(avatar: Option<El>, glyph: Option<&'static rune::Icon>, active: bool, ba
     )
 }
 
-/// `text-[13px] font-medium` with no tracking, where the kit's compact UI type has -0.04.
 fn title_font(k: &Kit) -> rune::TextStyle {
+    // `text-[13px] font-medium` with no tracking, where the kit's compact UI type has -0.04.
     rune::TextStyle { weight: k.ty.ui_medium.weight, tracking: 0.0, ..k.ty.ui_compact }
 }
 
-pub(super) fn title_width(title: &str, k: &Kit) -> f32 {
+pub(super) fn title_width(title: &str, two_slots: bool, k: &Kit) -> f32 {
     let words = rune::text::measure(title, &[], title_font(k), None).0;
-    PAD + k.text_size(16.0) + PAD + words + FADE + SLOT_END + k.text_size(SLOT) + PAD
+    let slots = if two_slots { 2.0 } else { 1.0 };
+    PAD + k.text_size(16.0) + PAD + words + FADE + SLOT_END + k.text_size(SLOT) * slots + PAD
 }
 
 /// The title: clipped, never ellipsised, fading out before the status and close slot.

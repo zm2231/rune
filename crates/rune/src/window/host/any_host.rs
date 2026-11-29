@@ -100,6 +100,7 @@ impl AnyHost for Host {
             .chain(self.files.pointer.as_ref().filter(|_| shown.is_some()).map(|_| now + DROP_SAMPLE))
             .chain(shown.and_then(|w| w.cursor.reassert_at(now)))
             .chain(self.rest.deadline())
+            .chain(self.retire.deadline())
             .chain(wayland_drop_deadline(win))
             .chain(self.window_script.as_ref().and_then(|s| s.next_at()))
             .min()
@@ -389,6 +390,7 @@ impl Host {
             if launcher || self.life.shown() { w.request_redraw(); }
         }
         self.rest_step(RestEvent::Woke { now: crate::time::now() });
+        self.retire.poll_due(crate::time::now());
         if let Some(w) = &mut self.win && !self.life.shown() && w.hidden_pace.take_due(crate::time::now()) {
             w.request_redraw();
         }

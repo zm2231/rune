@@ -4,10 +4,12 @@
 
 mod gfx;
 mod knobs;
+mod reshow;
 mod stage;
 mod ui;
 
 use knobs::{ALL, Scene, specs};
+use reshow::Reshow;
 use rune::{AppSpec, Key, KeyEvent, Modifier, Tx};
 use rune_motion::{Animated, Spring, Vec2, VelocityTracker};
 
@@ -70,6 +72,7 @@ pub struct Lab {
     pub card_vt: VelocityTracker<Vec2>,
     pub lens: [f32; 2],
     pub grab: Option<Grab>,
+    pub reshow: Reshow,
 }
 
 impl Lab {
@@ -90,6 +93,7 @@ impl Lab {
             card_vt: VelocityTracker::new(),
             lens: stage::LENS_REST,
             grab: None,
+            reshow: Reshow::Off,
         }
     }
 
@@ -111,15 +115,12 @@ impl Lab {
     }
 }
 
-fn on_key(s: &mut Lab, e: &KeyEvent, _tx: &mut Tx) -> bool {
+fn on_key(s: &mut Lab, e: &KeyEvent, tx: &mut Tx) -> bool {
     let i = s.scene.idx();
     match e.key {
         Key::Up => s.select(ALL[(i + ALL.len() - 1) % ALL.len()]),
         Key::Down => s.select(ALL[(i + 1) % ALL.len()]),
-        _ if e.is_command('r') && SECOND.get().is_some() => {
-            let window = SECOND.get().cloned();
-            std::thread::spawn(move || if let Some(w) = window { reshow(&w) });
-        }
+        _ if e.is_command('r') && s.reshow.ask(tx) => {}
         // Modifier keys alone play the bottom row of the Keys scene, each side its own key.
         Key::Modifier { modifier, pressed } if s.scene == Scene::Keys => {
             let Some(key) = modifier_pad(modifier) else { return false };
@@ -180,24 +181,21 @@ static SCENES: &[SceneSet] = &[
             vals[i] = v;
         };
         let row = &mut s.vals[Scene::Lens.idx()];
-            set(row, "frost", 1.0);
-            set(row, "frost_sigma", 28.0);
-            set(row, "veil", 0.6);
-        }),
-        ("extras", |s| s.scene = Scene::Extras),
-        ("motion-thrown", thrown),
-        ("fire-reduced", |s| {
-            s.scene = Scene::Fire;
-            s.reduced = true;
-        }),
+        set(row, "frost", 1.0);
+        set(row, "frost_sigma", 28.0);
+        set(row, "veil", 0.6);
+    }),
+    ("extras", |s| s.scene = Scene::Extras),
+    ("motion-thrown", thrown),
+    ("fire-reduced", |s| {
+        s.scene = Scene::Fire;
+        s.reduced = true;
+    }),
 ];
 
-static SECOND: std::sync::OnceLock<rune::WindowHandle> = std::sync::OnceLock::new();
-
-fn reshow(window: &rune::WindowHandle) {
-    window.hide();
-    std::thread::sleep(std::time::Duration::from_secs(1));
-    window.show();
+fn poll(s: &mut Lab, _: f64, tx: &mut Tx) -> bool {
+    s.reshow.poll(tx);
+    false
 }
 
 fn spec(title: &'static str) -> AppSpec<Lab> {
@@ -212,11 +210,13 @@ fn spec(title: &'static str) -> AppSpec<Lab> {
         ],
         families: ("Inter", "IBM Plex Mono"),
         on_key: Some(on_key),
+        poll: Some(poll),
         ..AppSpec::new(title, (1320.0, 800.0), Lab::new, ui::view)
     }
 }
 
 fn main() {
+    let started = rune::time::now();
     let mut app = rune::App::new(spec("Rune Lab")).compositor(gfx::LabGfx::default()).modifier_keys();
     if let Some(set) = rune::env::var("LAB_SECOND").and_then(|name| SCENES.iter().find(|(n, _)| *n == name).map(|(_, f)| *f)) {
         let second = rune::App::new(spec("Rune Lab 2"))
@@ -228,14 +228,12 @@ fn main() {
             .compositor(gfx::LabGfx::default())
             .modifier_keys();
         let (_, window) = app.window(rune::WindowSpec::from_app("second", second));
-        if let Some(at) = rune::env::var("LAB_RESHOW_AT").and_then(|v| v.parse::<f64>().ok()) {
-            let window = window.clone();
-            std::thread::spawn(move || {
-                std::thread::sleep(std::time::Duration::from_secs_f64(at));
-                reshow(&window);
-            });
-        }
-        SECOND.set(window).ok();
+        reshow::set_second(window);
+        let first = match rune::env::var("LAB_RESHOW_AT").and_then(|v| std::time::Duration::try_from_secs_f64(v.parse().ok()?).ok()) {
+            Some(after) => Reshow::Hide(started + after),
+            None => Reshow::Idle,
+        };
+        app = app.init(move || Lab { reshow: first, ..Lab::new() });
     }
     app.run();
 }

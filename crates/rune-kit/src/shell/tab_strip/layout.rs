@@ -181,18 +181,9 @@ impl<'a> TabStripCore<'a> {
         let overflow = self.title_floor.map_or(overflow, |floor| overflow.with_title_floor(floor, k.text_scale));
         let gap = self.gap.unwrap_or(if vertical { 3.0 } else { 6.0 });
         let titled = self.title_floor.is_some() && !vertical;
-        // Tabs given whole take the lazy path too: each is built once, in order.
-        let (slots, mut build, title_widths): (Vec<TabSlot<'a>>, Build<'a>, Option<Vec<f32>>) = match self.lazy.take() {
-            Some((slots, build)) => {
-                let widths = self.lazy_titles.take().filter(|_| titled).map(|title| (0..slots.len()).map(|i| tab::title_width(&title(i), k)).collect());
-                (slots, build, widths)
-            }
-            None => {
-                let widths = titled.then(|| self.items.iter().map(|t| tab::title_width(&t.title, k)).collect());
-                let slots = self.items.iter().map(|t| TabSlot { id: t.id.clone(), pinned: t.pinned, two_line: t.subtitle.is_some(), keep: t.marked || t.editor.is_some() }).collect();
-                let mut items: Vec<Option<TabItemCore<'a>>> = std::mem::take(&mut self.items).into_iter().map(Some).collect();
-                (slots, Box::new(move |i| items[i].take().expect("a tab builds once")), widths)
-            }
+        let (slots, lazy_build): (Vec<TabSlot<'a>>, Option<Build<'a>>) = match self.lazy.take() {
+            Some((slots, build)) => (slots, Some(build)),
+            None => (self.items.iter().map(|t| TabSlot { id: t.id.clone(), pinned: t.pinned, two_line: t.subtitle.is_some(), keep: t.marked || t.editor.is_some() }).collect(), None),
         };
         let count = slots.len();
         let pinned = slots.iter().filter(|t| t.pinned).count();
@@ -229,12 +220,27 @@ impl<'a> TabStripCore<'a> {
                 let unpinned = count - pinned + incoming;
                 let w = self.viewport.map_or(max_width.max(min_width), |v| overflow.tab_width(v - taken, unpinned, pinned, gap));
                 let shown = self.viewport.filter(|&v| overflow.crowded(v - taken, unpinned, pinned, gap)).map(|v| v - taken);
-                let own = title_widths.zip(shown).map(|(ws, shown)| ws.into_iter().map(|t| t.min(max_width).min(shown).max(min_width)).collect::<Vec<f32>>());
+                let own = shown.filter(|_| titled).and_then(|shown| {
+                    let two_slots = self.hover_none && bind.has_close();
+                    let needs: Vec<f32> = match &lazy_build {
+                        Some(_) => {
+                            let title = self.lazy_titles.as_ref()?;
+                            (0..count).map(|i| tab::title_width(&title(i), two_slots, k)).collect()
+                        }
+                        None => self.items.iter().map(|t| tab::title_width(&t.title, two_slots && t.closable && t.status.is_some(), k)).collect(),
+                    };
+                    Some(needs.into_iter().map(|t| t.min(max_width).min(shown).max(min_width)).collect::<Vec<f32>>())
+                });
                 let w = if own.is_some() { w } else { drag.width_lock.map_or(w, |l| l.max(min_width)) };
                 (w, pinned_width, own)
             }
             TabOverflow::Scroll { .. } => (f32::INFINITY, f32::INFINITY, None),
         };
+        // Tabs given whole take the lazy path too: each is built once, in order.
+        let mut build: Build<'a> = lazy_build.unwrap_or_else(|| {
+            let mut items: Vec<Option<TabItemCore<'a>>> = std::mem::take(&mut self.items).into_iter().map(Some).collect();
+            Box::new(move |i| items[i].take().expect("a tab builds once"))
+        });
         let width_of = |i: usize, pin: bool| if pin { pinned_w } else { own.as_ref().map_or(tab_w, |ws| ws[i]) };
         // Each tab's length along the strip with the gap after it: its width across, its row down.
         let row_height = self.row_height.unwrap_or_else(|| k.text_size(28.0));

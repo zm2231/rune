@@ -147,7 +147,6 @@ pub(super) struct Lane {
     pub lo: usize,
     pub hi: usize,
     pub pitch: f32,
-    /// Where each tab of the strip starts along it, gaps counted, and where the last one ends.
     pub starts: Rc<[f32]>,
     pub pinned: bool,
     pub tear: Option<TearOutSpec>,

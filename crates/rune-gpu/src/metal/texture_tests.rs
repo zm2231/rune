@@ -299,6 +299,37 @@ fn idle_shared_texture_writes_in_place_and_reads_exact_pixels() {
 }
 
 #[test]
+fn rows_a_staged_blit_wrote_survive_later_in_place_writes() {
+    use wgpu::TextureUsages as U;
+    let (device, queue) = gpu();
+    let harness = SamplerHarness::new(&device);
+    let tex = make_texture(&device, (32, 32), U::TEXTURE_BINDING | U::COPY_DST);
+    let group = harness.bind(&device, &tex);
+    let target = make_texture(&device, (32, 32), U::RENDER_ATTACHMENT | U::COPY_SRC);
+    let view = target.create_view(&Default::default());
+    let staging = rune_staging::Staging::new(&device, &queue);
+
+    staging.write_texture_rows(&tex, 0, &fill_rgba(32, 32, [0, 0, 255, 255]));
+    let mut held = device.create_command_encoder(&Default::default());
+    harness.draw_into(&mut held, &view, &group, true, None, 1);
+    staging.write_texture_rows(&tex, 0, &fill_rgba(32, 16, [255, 0, 0, 255]));
+    let mut blit = device.create_command_encoder(&Default::default());
+    staging.flush(&mut blit);
+    queue.submit([held.finish(), blit.finish()]);
+    device.poll(wgpu::PollType::wait_indefinitely()).unwrap();
+
+    staging.write_texture_rows(&tex, 16, &fill_rgba(32, 16, [0, 255, 0, 255]));
+    let mut encoder = device.create_command_encoder(&Default::default());
+    staging.flush(&mut encoder);
+    harness.draw_into(&mut encoder, &view, &group, true, None, 1);
+    queue.submit([encoder.finish()]);
+    let pixels = read_texture(&device, &queue, &target);
+    let px = |y: usize| -> [u8; 4] { pixels[(y * 32 + 16) * 4..][..4].try_into().unwrap() };
+    assert_eq!(px(4), [255, 0, 0, 255], "the rows the staged blit wrote keep its pixels");
+    assert_eq!(px(28), [0, 255, 0, 255], "the rows written after it hold the later pixels");
+}
+
+#[test]
 fn busy_shared_texture_falls_back_to_staged_blit_preserving_order() {
     use wgpu::TextureUsages as U;
     let (device, queue) = gpu();

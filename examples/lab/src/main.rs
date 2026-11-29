@@ -218,7 +218,7 @@ fn spec(title: &'static str) -> AppSpec<Lab> {
 
 fn main() {
     let mut app = rune::App::new(spec("Rune Lab")).compositor(gfx::LabGfx::default()).modifier_keys();
-    if let Some(set) = rune::env::var("LAB_SECOND").ok().and_then(|name| SCENES.iter().find(|(n, _)| *n == name).map(|(_, f)| *f)) {
+    if let Some(set) = rune::env::var("LAB_SECOND").and_then(|name| SCENES.iter().find(|(n, _)| *n == name).map(|(_, f)| *f)) {
         let second = rune::App::new(spec("Rune Lab 2"))
             .init(move || {
                 let mut s = Lab::new();
@@ -228,7 +228,7 @@ fn main() {
             .compositor(gfx::LabGfx::default())
             .modifier_keys();
         let (_, window) = app.window(rune::WindowSpec::from_app("second", second));
-        if let Some(at) = rune::env::var("LAB_RESHOW_AT").ok().and_then(|v| v.parse::<f64>().ok()) {
+        if let Some(at) = rune::env::var("LAB_RESHOW_AT").and_then(|v| v.parse::<f64>().ok()) {
             let window = window.clone();
             std::thread::spawn(move || {
                 std::thread::sleep(std::time::Duration::from_secs_f64(at));

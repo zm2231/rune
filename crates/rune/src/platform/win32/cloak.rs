@@ -110,17 +110,22 @@ impl Cloak {
     /// Uncloaks a window that hid, without activating it.
     pub(crate) fn hidden(&self, window: &winit::window::Window) { self.apply(window, CloakEvent::Hidden); }
 
+    /// Whether `lift_if_due` at `now` paints the window's background: its deadline passed, or it
+    /// is bare.
+    pub(crate) fn paints_at(&self, now: Instant) -> bool {
+        match self.state.get() {
+            CloakState::Held { until, .. } => until <= now,
+            CloakState::Bare { .. } => true,
+            CloakState::Lifted => false,
+        }
+    }
+
     /// Once `now` is past the deadline, shows the window without its frame, painted with its
     /// opaque `background` (8-bit sRGB) rather than the white DWM shows a window that drew
     /// nothing, and keeps it painted (exposed areas, a changed background) until its frame lands.
     /// A transparent window (no `background`) shows as it is.
     pub(crate) fn lift_if_due(&self, window: &winit::window::Window, now: Instant, background: impl FnOnce() -> Option<[u8; 3]>) {
-        let due = match self.state.get() {
-            CloakState::Held { until, .. } => until <= now,
-            CloakState::Bare { .. } => true,
-            CloakState::Lifted => false,
-        };
-        if due { self.apply(window, CloakEvent::Tick { now, background: background() }); }
+        if self.paints_at(now) { self.apply(window, CloakEvent::Tick { now, background: background() }); }
     }
 
     fn apply(&self, window: &winit::window::Window, event: CloakEvent) {

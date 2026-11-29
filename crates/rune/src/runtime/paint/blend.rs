@@ -98,6 +98,17 @@ impl RuntimeCore {
     }
 }
 
+impl RuntimeCore {
+    #[cfg(any(target_os = "windows", test))]
+    pub(crate) fn window_background_rgb8(&self) -> [u8; 3] {
+        let c = self.tree.nodes.get(self.app_root())
+            .map(|n| self.color(n.id, P_FILL, n.vis.fill))
+            .filter(|c| c.a > 0.0)
+            .unwrap_or_else(|| crate::tok::theme(self.env.system_dark).bg);
+        [c.r, c.g, c.b].map(|v| (srgb_encode(v).clamp(0.0, 1.0) * 255.0).round() as u8)
+    }
+}
+
 pub(crate) fn glyph_uv_page(uv: [f32; 2]) -> ([f32; 2], f32) {
     let page = (uv[1] as u32) / crate::text::ATLAS_SIZE;
     ([uv[0], uv[1] - (page * crate::text::ATLAS_SIZE) as f32], page as f32)
@@ -190,3 +201,7 @@ pub(in crate::runtime) fn flat_base(c: Color, srgb: bool, translucent: bool) -> 
     }
     rgba
 }
+
+#[cfg(test)]
+#[path = "blend_tests.rs"]
+mod tests;

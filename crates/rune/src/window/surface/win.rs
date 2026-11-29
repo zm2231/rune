@@ -340,7 +340,7 @@ impl Win {
         if focus { self.window.focus_window(); }
     }
 
-    /// When a cloaked window shows without its frame.
+    /// When a cloaked window next asks whether its frame is on screen, or shows without it.
     pub(in crate::window) fn cloak_deadline(&self) -> Option<Instant> {
         #[cfg(target_os = "windows")]
         return self.native.cloak.deadline();

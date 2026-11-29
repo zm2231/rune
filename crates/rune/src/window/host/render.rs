@@ -569,6 +569,8 @@ pub(super) fn submit_and_present_window(
         #[cfg(target_os = "windows")]
         crate::platform::win32::unidle_d3d_threads_soon();
     }
+    #[cfg(target_os = "windows")]
+    eprintln!("rune-probe gpu present hwnd={:?} size={}x{} held={}", crate::platform::win32::hwnd(&l.window), l.config.width, l.config.height, l.native.cloak.held());
     // The window shows once the GPU has finished the frame it presents.
     #[cfg(target_os = "windows")]
     if l.native.cloak.held()

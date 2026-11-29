@@ -129,7 +129,12 @@ impl Cloak {
     }
 
     fn apply(&self, window: &winit::window::Window, event: CloakEvent) {
+        let was = self.state.get();
+        let label = match &event { CloakEvent::Hold { .. } => "hold", CloakEvent::Extend { .. } => "extend", CloakEvent::Lift => "lift", CloakEvent::Hidden => "hidden", CloakEvent::Tick { .. } => "tick" };
         let (next, effect) = self.state.get().step(event);
+        if label != "tick" || effect != CloakEffect::None {
+            eprintln!("rune-probe {:>8.3}s hwnd={:?} cloak {label}: {was:?} -> {next:?} {effect:?}\n{}", probe_t(), super::hwnd(window), std::backtrace::Backtrace::force_capture());
+        }
         self.state.set(next);
         match effect {
             CloakEffect::None => {}
@@ -161,7 +166,9 @@ fn set(window: &winit::window::Window, cloaked: bool) -> bool {
     let Some(hwnd) = super::hwnd(window) else { return false };
     let value = i32::from(cloaked);
     // SAFETY: DWMWA_CLOAK reads one BOOL from `value` for a window this thread owns.
-    unsafe { DwmSetWindowAttribute(hwnd, DWMWA_CLOAK as u32, (&raw const value).cast(), 4) >= 0 }
+    let hr = unsafe { DwmSetWindowAttribute(hwnd, DWMWA_CLOAK as u32, (&raw const value).cast(), 4) };
+    eprintln!("rune-probe {:>8.3}s hwnd={hwnd:?} DWMWA_CLOAK={cloaked} hr={hr:#x}", probe_t());
+    hr >= 0
 }
 
 /// Brings the window to the foreground and gives it the focus, as a show that activates would,
@@ -210,3 +217,8 @@ fn launch_asks_no_activation() -> bool {
 #[cfg(test)]
 #[path = "cloak_tests.rs"]
 mod tests;
+
+fn probe_t() -> f64 {
+    static START: std::sync::OnceLock<Instant> = std::sync::OnceLock::new();
+    START.get_or_init(crate::time::now).elapsed().as_secs_f64()
+}

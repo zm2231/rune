@@ -465,7 +465,6 @@ impl OverlayCore {
         crate::window::rebuild_renderer_core(&gpu.device, &mut renderer, target_format, rt);
         self.renderer = Some(renderer);
         if !reused_renderer {
-            rt.text.atlas.invalidate();
             rt.images.invalidate();
         }
         // Core Animation composites premultiplied pixels even in wgpu's PostMultiplied mode;

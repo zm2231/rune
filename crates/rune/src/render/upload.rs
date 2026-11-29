@@ -13,6 +13,8 @@ use rune_staging::Staging;
 
 use super::*;
 
+static NEXT_ATLAS_TARGET: AtomicU64 = AtomicU64::new(1);
+
 /// Upload state: the staging, and what the instance and globals buffers hold.
 pub(super) struct Uploads {
     /// Made on the first upload, which brings the queue.
@@ -45,6 +47,8 @@ pub(super) struct Uploads {
     atlas_rect: Vec<u8>,
     /// Concatenated instance scratch for [`Renderer::prepare_lists`].
     lists: Vec<Instance>,
+    atlas_held: u64,
+    atlas_target: u64,
     #[cfg(test)]
     pub(super) globals_writes: u64,
     #[cfg(test)]
@@ -54,6 +58,7 @@ pub(super) struct Uploads {
 impl Default for Uploads {
     fn default() -> Uploads {
         Uploads { staging: None, frame_writes: None, instances: Vec::new(), batched: false, has_layers: false, viewport: AtomicU64::new(u64::MAX), srgb: None, lost: (0, 0), next: None, held_paint: None, patched: false, atlas_rect: Vec::new(), lists: Vec::new(),
+            atlas_held: 0, atlas_target: 0,
             #[cfg(test)] globals_writes: 0, #[cfg(test)] batch_runs: 0 }
     }
 }
@@ -64,6 +69,14 @@ impl Uploads {
         self.instances.clear();
         self.batched = false;
         self.held_paint = None;
+    }
+
+    pub(super) fn bind_atlas(&mut self, atlas: &mut Atlas) {
+        if self.atlas_held != atlas.id() {
+            self.atlas_held = atlas.id();
+            self.atlas_target = NEXT_ATLAS_TARGET.fetch_add(1, Ordering::Relaxed);
+        }
+        atlas.bind(self.atlas_target);
     }
 
     pub(super) fn staging(&mut self, device: &wgpu::Device, queue: &wgpu::Queue) -> Staging {
@@ -384,6 +397,7 @@ impl Renderer {
         #[cfg(feature = "frame-profile")]
         super::report_pinned();
         let staging = self.uploads.staging(device, queue);
+        self.uploads.bind_atlas(atlas);
         if staging.lost() != self.uploads.lost.0 {
             self.uploads.lost.0 = staging.lost();
             self.resend_uploads(atlas);
@@ -762,3 +776,5 @@ impl Renderer {
 mod atlas_tests;
 #[cfg(test)]
 mod tests;
+#[cfg(test)]
+mod atlas_bind_tests;

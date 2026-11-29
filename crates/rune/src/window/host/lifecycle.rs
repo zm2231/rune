@@ -1102,10 +1102,11 @@ impl Host {
             let rt = self.app.rt_mut();
             renderer.give_back(all, &mut rt.text.atlas.resident_caches, &rt.images);
             // Out of sight, what the last frame used goes too, and the staging chunks: an empty
-            // submission and a wait land those frees now.
+            // submission lands those frees once the GPU finishes what it was given, polled for
+            // on later turns rather than waited for.
             if all {
                 gpu.queue.submit(std::iter::empty());
-                rune_gpu::health::poll(&gpu.device, wgpu::PollType::wait_indefinitely()).ok();
+                self.retire.retire_now(gpu, crate::time::now());
                 renderer.trim_uploads();
             }
         }

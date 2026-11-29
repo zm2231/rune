@@ -117,9 +117,10 @@ mod hide_wait;
 mod requests;
 use requests::{KeyRequest, Requests, Update, Visibility};
 #[cfg(not(any(target_arch = "wasm32", target_os = "ios")))]
-mod retire;
-#[cfg(not(any(target_arch = "wasm32", target_os = "ios")))]
-use retire::Retire;
+use crate::window::Retire;
+#[cfg(all(test, not(any(target_arch = "wasm32", target_os = "ios"))))]
+#[path = "overlay/retire_tests.rs"]
+mod retire_tests;
 #[cfg(not(any(target_arch = "wasm32", target_os = "ios")))]
 #[path = "overlay/scheme.rs"]
 mod scheme;

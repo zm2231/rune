@@ -111,6 +111,8 @@ pub use state::heap_trim::test_support as heap_trim_test;
 pub(crate) use state::rest;
 #[cfg(not(any(target_arch = "wasm32", target_os = "ios")))]
 pub(crate) use state::{Rest, RestEffect, RestEvent};
+#[cfg(not(target_arch = "wasm32"))]
+pub(crate) use state::Retire;
 pub(crate) use state::{Life, Minimize, MinimizeEvent, Sight};
 #[cfg(not(target_arch = "wasm32"))]
 pub(crate) use surface::{Backoff, BackoffEvent, ConfigureError, acquire_checked, configure, frame_latency, reblend_core, surface_config};

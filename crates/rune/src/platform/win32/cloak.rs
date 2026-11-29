@@ -10,6 +10,8 @@
 
 #![allow(unsafe_code)]
 
+mod bare;
+
 use std::cell::Cell;
 use std::time::Instant;
 
@@ -18,12 +20,14 @@ use windows_sys::Win32::Graphics::Dwm::{DWMWA_CLOAK, DwmSetWindowAttribute};
 /// Whether DWM keeps the window off screen.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub(crate) enum CloakState {
-    /// On screen (or hidden the ordinary way).
+    /// On screen with a frame (or hidden the ordinary way).
     #[default]
     Lifted,
     /// Cloaked until its frame lands, or `until` at the latest; `activate` when it takes the
     /// focus as it comes on screen.
     Held { until: Instant, activate: bool },
+    /// On screen before its first frame, painted with `background` (8-bit sRGB) until it lands.
+    Bare { background: [u8; 3] },
 }
 
 pub(crate) enum CloakEvent {
@@ -35,18 +39,24 @@ pub(crate) enum CloakEvent {
     Lift,
     /// It hid: off without taking the focus.
     Hidden,
-    /// The loop turned at `now`.
-    Tick { now: Instant },
+    /// The loop turned at `now`, with the window's opaque `background` as it is now (none for a
+    /// transparent window, which shows as it is).
+    Tick { now: Instant, background: Option<[u8; 3]> },
 }
 
-/// What a cloak transition asks DWM for.
+/// What a cloak transition asks DWM and the window's painting for.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum CloakEffect {
     None,
     Cloak,
-    /// Uncloak, and activate the window when the cloak was asked to; `drawn` false when its
-    /// frame never landed.
-    Uncloak { activate: bool, drawn: bool },
+    /// Uncloak, and activate the window when the cloak was asked to.
+    Uncloak { activate: bool },
+    /// Uncloak with no frame: paint `background` wherever the window shows until one lands.
+    ShowBare { activate: bool, background: [u8; 3] },
+    /// The background changed while bare: paint the new one.
+    Repaint { background: [u8; 3] },
+    /// The first frame landed on a bare window, or it hid: stop painting the background.
+    Clothe,
 }
 
 impl CloakState {
@@ -55,9 +65,13 @@ impl CloakState {
             (CloakState::Lifted, CloakEvent::Hold { until, activate }) => (CloakState::Held { until, activate }, CloakEffect::Cloak),
             (CloakState::Held { activate: was, .. }, CloakEvent::Hold { until, activate }) => (CloakState::Held { until, activate: was || activate }, CloakEffect::None),
             (CloakState::Held { activate, .. }, CloakEvent::Extend { until }) => (CloakState::Held { until, activate }, CloakEffect::None),
-            (CloakState::Held { activate, .. }, CloakEvent::Lift) => (CloakState::Lifted, CloakEffect::Uncloak { activate, drawn: true }),
-            (CloakState::Held { .. }, CloakEvent::Hidden) => (CloakState::Lifted, CloakEffect::Uncloak { activate: false, drawn: true }),
-            (CloakState::Held { until, activate }, CloakEvent::Tick { now }) if until <= now => (CloakState::Lifted, CloakEffect::Uncloak { activate, drawn: false }),
+            (CloakState::Held { activate, .. }, CloakEvent::Lift) => (CloakState::Lifted, CloakEffect::Uncloak { activate }),
+            (CloakState::Held { .. }, CloakEvent::Hidden) => (CloakState::Lifted, CloakEffect::Uncloak { activate: false }),
+            (CloakState::Held { until, activate }, CloakEvent::Tick { now, background: Some(background) }) if until <= now => (CloakState::Bare { background }, CloakEffect::ShowBare { activate, background }),
+            (CloakState::Held { until, activate }, CloakEvent::Tick { now, background: None }) if until <= now => (CloakState::Lifted, CloakEffect::Uncloak { activate }),
+            (CloakState::Bare { background: was }, CloakEvent::Tick { background: Some(background), .. }) if was != background => (CloakState::Bare { background }, CloakEffect::Repaint { background }),
+            (CloakState::Bare { .. }, CloakEvent::Tick { background: None, .. }) => (CloakState::Lifted, CloakEffect::Clothe),
+            (CloakState::Bare { .. }, CloakEvent::Lift | CloakEvent::Hidden) => (CloakState::Lifted, CloakEffect::Clothe),
             (state, _) => (state, CloakEffect::None),
         }
     }
@@ -74,6 +88,7 @@ impl Cloak {
     /// the focus as the cloak lifts.
     pub(crate) fn hold(&self, window: &winit::window::Window, until: Instant, activate: bool) { self.apply(window, CloakEvent::Hold { until, activate }); }
 
+    /// Whether the window still waits for its first frame, cloaked or bare: `lift` is owed.
     pub(crate) fn held(&self) -> bool { self.state.get() != CloakState::Lifted }
 
     /// Moves a held cloak's deadline, as when making the GPU took part of it.
@@ -85,42 +100,54 @@ impl Cloak {
     pub(crate) fn deadline(&self) -> Option<Instant> {
         match self.state.get() {
             CloakState::Held { until, .. } => Some(until),
-            CloakState::Lifted => None,
+            CloakState::Lifted | CloakState::Bare { .. } => None,
         }
     }
 
-    /// Uncloaks: its frame landed.
+    /// Its frame landed: uncloaks, or stops painting the background of a window shown bare.
     pub(crate) fn lift(&self, window: &winit::window::Window) { self.apply(window, CloakEvent::Lift); }
 
     /// Uncloaks a window that hid, without activating it.
     pub(crate) fn hidden(&self, window: &winit::window::Window) { self.apply(window, CloakEvent::Hidden); }
 
-    /// Uncloaks once `now` is past the deadline, filling the window with `background` (8-bit
-    /// sRGB) first: DWM shows a window that has drawn nothing white.
-    pub(crate) fn lift_if_due(&self, window: &winit::window::Window, now: Instant, background: impl FnOnce() -> [u8; 3]) {
-        if let (_, CloakEffect::Uncloak { drawn: false, .. }) = self.state.get().step(CloakEvent::Tick { now }) {
-            fill(window, background());
-        }
-        self.apply(window, CloakEvent::Tick { now });
+    /// Once `now` is past the deadline, shows the window without its frame, painted with its
+    /// opaque `background` (8-bit sRGB) rather than the white DWM shows a window that drew
+    /// nothing, and keeps it painted (exposed areas, a changed background) until its frame lands.
+    /// A transparent window (no `background`) shows as it is.
+    pub(crate) fn lift_if_due(&self, window: &winit::window::Window, now: Instant, background: impl FnOnce() -> Option<[u8; 3]>) {
+        let due = match self.state.get() {
+            CloakState::Held { until, .. } => until <= now,
+            CloakState::Bare { .. } => true,
+            CloakState::Lifted => false,
+        };
+        if due { self.apply(window, CloakEvent::Tick { now, background: background() }); }
     }
 
     fn apply(&self, window: &winit::window::Window, event: CloakEvent) {
         let (next, effect) = self.state.get().step(event);
+        self.state.set(next);
         match effect {
-            CloakEffect::None => self.state.set(next),
+            CloakEffect::None => {}
             // A window DWM won't cloak shows as it is: nothing is held, and it activates now.
             CloakEffect::Cloak => {
-                if set(window, true) { self.state.set(next) } else {
+                if !set(window, true) {
                     self.state.set(CloakState::Lifted);
                     if matches!(next, CloakState::Held { activate: true, .. }) { activate(window); }
                 }
             }
-            CloakEffect::Uncloak { activate: then, .. } => {
-                self.state.set(next);
+            CloakEffect::Uncloak { activate: then } => {
                 set(window, false);
                 crate::marks::mark("window.uncloaked");
                 if then { activate(window); }
             }
+            CloakEffect::ShowBare { activate: then, background } => {
+                bare::paint(window, background);
+                set(window, false);
+                crate::marks::mark("window.uncloaked.bare");
+                if then { activate(window); }
+            }
+            CloakEffect::Repaint { background } => bare::paint(window, background),
+            CloakEffect::Clothe => bare::stop(window),
         }
     }
 }
@@ -130,27 +157,6 @@ fn set(window: &winit::window::Window, cloaked: bool) -> bool {
     let value = i32::from(cloaked);
     // SAFETY: DWMWA_CLOAK reads one BOOL from `value` for a window this thread owns.
     unsafe { DwmSetWindowAttribute(hwnd, DWMWA_CLOAK as u32, (&raw const value).cast(), 4) >= 0 }
-}
-
-fn fill(window: &winit::window::Window, rgb: [u8; 3]) {
-    use windows_sys::Win32::Foundation::RECT;
-    use windows_sys::Win32::Graphics::Gdi::{CreateSolidBrush, DeleteObject, FillRect, GetDC, ReleaseDC};
-    use windows_sys::Win32::UI::WindowsAndMessaging::GetClientRect;
-    let Some(hwnd) = super::hwnd(window) else { return };
-    let [r, g, b] = rgb.map(u32::from);
-    // SAFETY: a window this thread owns; the DC and brush are released before returning.
-    unsafe {
-        let mut rect = RECT { left: 0, top: 0, right: 0, bottom: 0 };
-        if GetClientRect(hwnd, &mut rect) == 0 { return; }
-        let dc = GetDC(hwnd);
-        if dc.is_null() { return; }
-        let brush = CreateSolidBrush(r | (g << 8) | (b << 16));
-        if !brush.is_null() {
-            FillRect(dc, &rect, brush);
-            DeleteObject(brush);
-        }
-        ReleaseDC(hwnd, dc);
-    }
 }
 
 /// Brings the window to the foreground and gives it the focus, as a show that activates would,
@@ -195,3 +201,7 @@ fn launch_asks_no_activation() -> bool {
     };
     info.dwFlags & STARTF_USESHOWWINDOW != 0 && [SW_SHOWNOACTIVATE, SW_SHOWNA, SW_SHOWMINNOACTIVE, SW_MINIMIZE].contains(&i32::from(info.wShowWindow))
 }
+
+#[cfg(test)]
+#[path = "cloak_tests.rs"]
+mod tests;

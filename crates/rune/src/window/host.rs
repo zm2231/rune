@@ -9,7 +9,7 @@ use winit::keyboard::ModifiersState;
 
 use super::file_drop::FileDrop;
 use super::handle::WindowHandle;
-use super::state::{Life, ReopenState, Rest};
+use super::state::{Life, ReopenState, Rest, Retire};
 use super::surface::Win;
 use super::{WakeEvent, sync_screen_origin_core};
 use crate::frame::clock::FrameClock;
@@ -146,6 +146,9 @@ pub(in crate::window) struct Host {
     pub(in crate::window) idle: bool,
     /// Whether the renderer holds what it gives back at rest (`rest`).
     pub(in crate::window) rest: Rest,
+    /// What a rest gave back, still held by GPU work in flight: polled without waiting until it
+    /// retires, so going out of sight never blocks the loop on the GPU.
+    pub(in crate::window) retire: Retire,
     pub(in crate::window) mods: ModifiersState,
     pub(in crate::window) control_click: bool,
     pub(in crate::window) files: FileDrop,
@@ -569,6 +572,7 @@ impl Host {
             clock: FrameClock::new(crate::time::now()),
             idle: true,
             rest: Rest::default(),
+            retire: Retire::default(),
             mods: ModifiersState::empty(),
             control_click: false,
             files: FileDrop::default(),

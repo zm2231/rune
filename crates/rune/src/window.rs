@@ -123,6 +123,8 @@ pub(crate) use state::{Rest, RestEffect, RestEvent};
 #[cfg(any(feature = "tooling", debug_assertions))]
 pub(crate) use state::{Life, Sight};
 pub(crate) use state::{Minimize, MinimizeEvent};
+#[cfg(not(any(target_arch = "wasm32", target_os = "ios")))]
+pub(crate) use state::Retire;
 #[cfg(not(target_arch = "wasm32"))]
 pub(crate) use surface::{Backoff, BackoffEvent, acquire_checked, configure, reblend_core, surface_config};
 #[cfg(not(any(target_arch = "wasm32", target_os = "ios")))]

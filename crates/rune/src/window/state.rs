@@ -14,6 +14,8 @@ pub(in crate::window) mod reopen;
 #[cfg(not(target_arch = "wasm32"))]
 pub(crate) mod rest;
 #[cfg(not(any(target_arch = "wasm32", target_os = "ios")))]
+pub(crate) mod retire;
+#[cfg(not(any(target_arch = "wasm32", target_os = "ios")))]
 pub(in crate::window) mod reveal;
 #[cfg(any(not(any(target_arch = "wasm32", target_os = "ios")), feature = "tooling", debug_assertions))]
 pub(in crate::window) mod sight;
@@ -29,6 +31,8 @@ pub(crate) use minimize::{Minimize, MinimizeEvent};
 pub(in crate::window) use reopen::{LiveWindowState, ReopenState, apply_create_plan};
 #[cfg(not(any(target_arch = "wasm32", target_os = "ios")))]
 pub(crate) use rest::{Rest, RestEffect, RestEvent};
+#[cfg(not(any(target_arch = "wasm32", target_os = "ios")))]
+pub(crate) use retire::Retire;
 #[cfg(not(any(target_arch = "wasm32", target_os = "ios")))]
 pub(in crate::window) use reveal::{Found, Reveal, RevealEffect};
 #[cfg(not(any(target_arch = "wasm32", target_os = "ios")))]

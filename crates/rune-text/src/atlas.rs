@@ -329,10 +329,10 @@ impl Atlas {
     /// 4 KiB) nor copied.
     #[doc(hidden)]
     pub fn resend_rows(&mut self) {
-        self.dirty = self.shelf.used_rows();
+        self.dirty = union_rows(self.dirty, self.shelf.used_rows());
         self.dirty_rect = None;
         for page in &mut self.pages {
-            page.dirty = page.shelf.used_rows();
+            page.dirty = union_rows(page.dirty, page.shelf.used_rows());
             page.dirty_rect = None;
         }
     }
@@ -343,25 +343,11 @@ impl Atlas {
     #[doc(hidden)]
     pub fn resend_page(&mut self, page: usize) {
         if page == 0 {
-            self.dirty = self.shelf.used_rows();
+            self.dirty = union_rows(self.dirty, self.shelf.used_rows());
             self.dirty_rect = None;
         } else if let Some(p) = self.pages.get_mut(page - 1) {
-            p.dirty = p.shelf.used_rows();
+            p.dirty = union_rows(p.dirty, p.shelf.used_rows());
             p.dirty_rect = None;
-        }
-    }
-
-    /// Marks every placed row dirty at full width, and keeps the rows a caller already marked:
-    /// a renderer's first upload of a texture that holds nothing (an atlas a CPU painter filled
-    /// keeps its masks' texels outside the rectangles this atlas tracked for its own writes).
-    /// Unlike [`Self::resend_rows`], rows a caller set stay marked.
-    #[doc(hidden)]
-    pub fn widen_dirty_rows(&mut self) {
-        self.dirty = union_rows(self.dirty, self.shelf.used_rows());
-        self.dirty_rect = None;
-        for page in &mut self.pages {
-            page.dirty = union_rows(page.dirty, page.shelf.used_rows());
-            page.dirty_rect = None;
         }
     }
 

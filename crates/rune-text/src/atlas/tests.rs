@@ -222,13 +222,13 @@ fn dirty_rects_track_the_written_columns_and_fall_back_to_full_rows() {
     atlas.dirty = Some((5, 9));
     assert_eq!(atlas.take_dirty_rect(0), Some((0, 5, ATLAS_SIZE, 9)));
 
-    // A renderer's first upload widens what is marked to every placed row, keeping a caller's
-    // rows past them, and takes no rectangle for them.
+    // A resend widens what is marked to every placed row, keeping a caller's rows past them,
+    // and takes no rectangle for them.
     atlas.dirty = Some((5, 9));
-    atlas.widen_dirty_rows();
+    atlas.resend_rows();
     assert_eq!(atlas.take_dirty_rect(0), Some((0, 0, ATLAS_SIZE, atlas.page_rows(0))));
     atlas.dirty = Some((40, 90));
-    atlas.widen_dirty_rows();
+    atlas.resend_rows();
     assert_eq!(atlas.take_dirty_rect(0).map(|r| (r.1, r.3)), Some((0, 90)));
 }
 

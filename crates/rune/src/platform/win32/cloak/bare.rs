@@ -91,11 +91,7 @@ unsafe extern "system" fn subclass(hwnd: HWND, message: u32, wparam: WPARAM, lpa
                     }
                 }
             }
-            WM_NCDESTROY => {
-                let out = DefSubclassProc(hwnd, message, wparam, lparam);
-                remove(hwnd);
-                return out;
-            }
+            WM_NCDESTROY => remove(hwnd),
             _ => {}
         }
         DefSubclassProc(hwnd, message, wparam, lparam)

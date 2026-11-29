@@ -13,6 +13,7 @@ Fast, opt-in local checks for Rune (no Python required).
 Default steps:
   1. scripts/file-size.sh (includes scripts/folder-shape.sh)
   2. Public-repo hygiene scan on staged + unstaged diff (git diff HEAD)
+  2a. No import of a comctl32 function Windows exports by name only from Common Controls 6
   3. cargo check (default workspace members)
   4. cargo clippy --lib --bins (default workspace members)
 
@@ -105,6 +106,20 @@ check_hygiene() {
   [ "$rc" -eq 0 ] || [ "$rc" -eq 1 ]
 }
 
+# Windows' own comctl32 is version 5.82 unless the app's manifest asks for Common Controls 6, and
+# these functions are exported by name only from version 6: a Rune app importing one fails to
+# start (0xC0000139) without that manifest.
+check_comctl32_v6() {
+  local found
+  found=$(git grep -n -E '\b(GetWindowSubclass|TaskDialog|TaskDialogIndirect|LoadIconMetric|LoadIconWithScaleDown)\b' -- 'crates/*.rs' 'vendor/*.rs' \
+    | grep -v -E '^[^:]+:[0-9]+:[[:space:]]*//' || true)
+  if [ -n "$found" ]; then
+    echo "comctl32 6-only imports (they stop an app without a Common Controls 6 manifest from starting):" >&2
+    echo "$found" >&2
+    return 1
+  fi
+}
+
 step_names=()
 step_status=()
 step_secs=()
@@ -132,6 +147,7 @@ total_start="$SECONDS"
 
 run_step "file-size" bash scripts/file-size.sh
 run_step "public-repo hygiene" check_hygiene
+run_step "comctl32 6-only imports" check_comctl32_v6
 
 if [ "$run_all" -eq 1 ]; then
   run_step "cargo check --workspace --all-targets" cargo check --workspace --all-targets

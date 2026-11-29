@@ -39,7 +39,7 @@ pub(crate) mod preferences;
 pub(crate) mod ready_signal;
 pub(crate) mod reopen;
 pub(crate) mod scroll_bars;
-#[cfg(not(target_arch = "wasm32"))]
+#[cfg(any(target_os = "windows", target_vendor = "apple"))]
 pub(crate) mod thread_priority;
 #[cfg(any(test, all(unix, not(target_os = "macos"), not(target_os = "ios"), not(target_os = "android"))))]
 pub(crate) mod wayland;

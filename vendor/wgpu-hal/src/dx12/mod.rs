@@ -2213,7 +2213,7 @@ impl crate::Queue for Queue {
         };
 
         profiling::scope!("IDXGISwapchain3::Present");
-        let dirty = core::mem::take(&mut sc.dirty);
+        let dirty = mem::take(&mut sc.dirty);
         if dirty.is_empty() {
             unsafe { sc.raw.Present(interval, flags) }
                 .ok()

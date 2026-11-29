@@ -24,8 +24,6 @@ pub(crate) fn current() -> Priority {
         unsafe { libc::pthread_get_qos_class_np(libc::pthread_self(), &mut class, &mut relative) };
         Priority { class }
     }
-    #[cfg(not(any(target_os = "windows", target_vendor = "apple")))]
-    Priority {}
 }
 
 pub(crate) fn adopt(priority: Priority) {
@@ -37,6 +35,4 @@ pub(crate) fn adopt(priority: Priority) {
         // SAFETY: sets the calling thread's own class, one another thread of this process has.
         unsafe { libc::pthread_set_qos_class_self_np(priority.class, 0) };
     }
-    #[cfg(not(any(target_os = "windows", target_vendor = "apple")))]
-    let _ = priority;
 }

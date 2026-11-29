@@ -1187,7 +1187,7 @@ index 285d635..398264c 100644
 -        unsafe { sc.raw.Present(interval, flags) }
 -            .ok()
 -            .into_device_result("Present")?;
-+        let dirty = core::mem::take(&mut sc.dirty);
++        let dirty = mem::take(&mut sc.dirty);
 +        if dirty.is_empty() {
 +            unsafe { sc.raw.Present(interval, flags) }
 +                .ok()

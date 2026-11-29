@@ -44,8 +44,9 @@ pub(crate) enum CloakEvent {
 pub(crate) enum CloakEffect {
     None,
     Cloak,
-    /// Uncloak, and activate the window when the cloak was asked to.
-    Uncloak { activate: bool },
+    /// Uncloak, and activate the window when the cloak was asked to; `drawn` false when its
+    /// frame never landed.
+    Uncloak { activate: bool, drawn: bool },
 }
 
 impl CloakState {
@@ -54,9 +55,9 @@ impl CloakState {
             (CloakState::Lifted, CloakEvent::Hold { until, activate }) => (CloakState::Held { until, activate }, CloakEffect::Cloak),
             (CloakState::Held { activate: was, .. }, CloakEvent::Hold { until, activate }) => (CloakState::Held { until, activate: was || activate }, CloakEffect::None),
             (CloakState::Held { activate, .. }, CloakEvent::Extend { until }) => (CloakState::Held { until, activate }, CloakEffect::None),
-            (CloakState::Held { activate, .. }, CloakEvent::Lift) => (CloakState::Lifted, CloakEffect::Uncloak { activate }),
-            (CloakState::Held { .. }, CloakEvent::Hidden) => (CloakState::Lifted, CloakEffect::Uncloak { activate: false }),
-            (CloakState::Held { until, activate }, CloakEvent::Tick { now }) if until <= now => (CloakState::Lifted, CloakEffect::Uncloak { activate }),
+            (CloakState::Held { activate, .. }, CloakEvent::Lift) => (CloakState::Lifted, CloakEffect::Uncloak { activate, drawn: true }),
+            (CloakState::Held { .. }, CloakEvent::Hidden) => (CloakState::Lifted, CloakEffect::Uncloak { activate: false, drawn: true }),
+            (CloakState::Held { until, activate }, CloakEvent::Tick { now }) if until <= now => (CloakState::Lifted, CloakEffect::Uncloak { activate, drawn: false }),
             (state, _) => (state, CloakEffect::None),
         }
     }
@@ -94,8 +95,14 @@ impl Cloak {
     /// Uncloaks a window that hid, without activating it.
     pub(crate) fn hidden(&self, window: &winit::window::Window) { self.apply(window, CloakEvent::Hidden); }
 
-    /// Uncloaks once `now` is past the deadline.
-    pub(crate) fn lift_if_due(&self, window: &winit::window::Window, now: Instant) { self.apply(window, CloakEvent::Tick { now }); }
+    /// Uncloaks once `now` is past the deadline, filling the window with `background` (8-bit
+    /// sRGB) first: DWM shows a window that has drawn nothing white.
+    pub(crate) fn lift_if_due(&self, window: &winit::window::Window, now: Instant, background: impl FnOnce() -> [u8; 3]) {
+        if let (_, CloakEffect::Uncloak { drawn: false, .. }) = self.state.get().step(CloakEvent::Tick { now }) {
+            fill(window, background());
+        }
+        self.apply(window, CloakEvent::Tick { now });
+    }
 
     fn apply(&self, window: &winit::window::Window, event: CloakEvent) {
         let (next, effect) = self.state.get().step(event);
@@ -108,7 +115,7 @@ impl Cloak {
                     if matches!(next, CloakState::Held { activate: true, .. }) { activate(window); }
                 }
             }
-            CloakEffect::Uncloak { activate: then } => {
+            CloakEffect::Uncloak { activate: then, .. } => {
                 self.state.set(next);
                 set(window, false);
                 crate::marks::mark("window.uncloaked");
@@ -123,6 +130,27 @@ fn set(window: &winit::window::Window, cloaked: bool) -> bool {
     let value = i32::from(cloaked);
     // SAFETY: DWMWA_CLOAK reads one BOOL from `value` for a window this thread owns.
     unsafe { DwmSetWindowAttribute(hwnd, DWMWA_CLOAK as u32, (&raw const value).cast(), 4) >= 0 }
+}
+
+fn fill(window: &winit::window::Window, rgb: [u8; 3]) {
+    use windows_sys::Win32::Foundation::RECT;
+    use windows_sys::Win32::Graphics::Gdi::{CreateSolidBrush, DeleteObject, FillRect, GetDC, ReleaseDC};
+    use windows_sys::Win32::UI::WindowsAndMessaging::GetClientRect;
+    let Some(hwnd) = super::hwnd(window) else { return };
+    let [r, g, b] = rgb.map(u32::from);
+    // SAFETY: a window this thread owns; the DC and brush are released before returning.
+    unsafe {
+        let mut rect = RECT { left: 0, top: 0, right: 0, bottom: 0 };
+        if GetClientRect(hwnd, &mut rect) == 0 { return; }
+        let dc = GetDC(hwnd);
+        if dc.is_null() { return; }
+        let brush = CreateSolidBrush(r | (g << 8) | (b << 16));
+        if !brush.is_null() {
+            FillRect(dc, &rect, brush);
+            DeleteObject(brush);
+        }
+        ReleaseDC(hwnd, dc);
+    }
 }
 
 /// Brings the window to the foreground and gives it the focus, as a show that activates would,

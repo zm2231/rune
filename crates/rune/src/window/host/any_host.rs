@@ -344,7 +344,10 @@ impl Host {
                 self.clock.hold(now);
                 self.app.frame(0.0);
             }
-            if let Some(w) = &self.win { w.native.cloak.lift_if_due(&w.window, now, || self.app.rt().window_background_rgb8()); }
+            if let Some(w) = &self.win {
+                let shown = |present| w.surface.as_ref().is_some_and(|s| crate::window::win32::on_screen::shown(s, present));
+                w.native.cloak.lift_if_due(&w.window, now, || self.app.rt().window_background_rgb8(), shown);
+            }
         }
         #[cfg(any(target_os = "windows", target_os = "linux"))]
         self.watch_handover(crate::time::now());

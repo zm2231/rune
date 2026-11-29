@@ -569,13 +569,15 @@ pub(super) fn submit_and_present_window(
         #[cfg(target_os = "windows")]
         crate::platform::win32::unidle_d3d_threads_soon();
     }
-    // The window shows once the GPU has finished the frame it presents.
+    // The window shows once the compositor shows the frame, which it can't before the GPU has
+    // finished it.
     #[cfg(target_os = "windows")]
-    if l.native.cloak.held()
+    if l.native.cloak.awaits_gpu_frame()
         && rune_gpu::health::poll(&gpu.device, wgpu::PollType::wait_indefinitely()).is_ok()
         && !gpu.is_lost()
     {
-        l.native.cloak.lift(&l.window);
+        let present = l.surface.as_ref().and_then(crate::window::win32::on_screen::last_present);
+        l.native.cloak.presented(&l.window, crate::time::now(), present);
         crate::marks::mark("window.shown");
     }
     // The frame reached the screen only if the device stayed alive through submit, present, and

@@ -18,6 +18,13 @@ pub const ATLAS_SIZE: u32 = 2048;
 /// grows in power-of-two row steps up to [`ATLAS_SIZE`] (4 MiB) as shelves fill.
 pub(crate) const ATLAS_CPU_START_ROWS: u32 = 128;
 
+fn union(a: Option<(u32, u32)>, b: Option<(u32, u32)>) -> Option<(u32, u32)> {
+    match (a, b) {
+        (Some((a0, a1)), Some((b0, b1))) => Some((a0.min(b0), a1.max(b1))),
+        (a, b) => a.or(b),
+    }
+}
+
 fn ensure_rows(data: &mut Vec<u8>, need_rows: u32) {
     let rows = need_rows.clamp(ATLAS_CPU_START_ROWS, ATLAS_SIZE).next_power_of_two().min(ATLAS_SIZE);
     let bytes = rows as usize * ATLAS_SIZE as usize;
@@ -298,9 +305,9 @@ impl Atlas {
     /// 4 KiB) nor copied.
     #[doc(hidden)]
     pub fn resend_rows(&mut self) {
-        self.dirty = self.shelf.used_rows();
+        self.dirty = union(self.dirty, self.shelf.used_rows());
         for page in &mut self.pages {
-            page.dirty = page.shelf.used_rows();
+            page.dirty = union(page.dirty, page.shelf.used_rows());
         }
     }
 

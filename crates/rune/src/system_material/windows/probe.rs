@@ -10,7 +10,9 @@
 use std::collections::HashMap;
 
 use super::MIN_HOST_BACKDROP_BUILD;
-use super::acrylic::{AcrylicBrushKey, AcrylicRecipe};
+use super::acrylic::AcrylicBrushKey;
+#[cfg(test)]
+use super::acrylic::AcrylicRecipe;
 #[cfg(test)]
 use crate::SystemMaterial;
 

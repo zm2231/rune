@@ -65,7 +65,7 @@ See rustdoc on each builder and `examples/kit-gallery` for every option and scen
   and inline `.shortcut(..)`), `IconButton`, `Switch` (compact, standard, `.flat()`),
   `SegmentedControl` (icons, badges, `.as_tabs()`, `.scrolls(..)`), `Checkbox`, `RadioGroup`/`RadioItem`,
   `Slider`, `RangeSlider`, `ColorPicker`, `TimeField`, `DateTimeField`, `TabStrip` (with `TabGroup` drag reorder
-  and tear-out, and titles held at `TabStrip::title_floor` at large text), `ScrollOverflow` (edge
+  and tear-out, and titles held at `TabStrip::title_floor` at every text scale), `ScrollOverflow` (edge
   chevrons that page a sideways scroll viewport), `LineChart`, `BarChart`, `Badge`, `Keybind`, `Divider`, `Card`, `Accordion`,
   `Collapsible`, `Spinner`, `Loader`, `Progress`, `ProgressCircle`, and `ScrollBarStyle`
   (`.scroll_bar(&k)`, `.scroll_bars_xy(&k)`, `windows` preset, and `row_pitch` with zero view

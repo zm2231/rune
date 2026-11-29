@@ -61,3 +61,31 @@ fn each_show_waits_for_its_own_frame_and_paints_its_background_without_one() {
     assert_eq!(shown_bare, CloakEffect::ShowBare { activate: false, background: DARK }, "no frame for this show: its background, not what the last show drew");
     assert_eq!(bare.step(CloakEvent::Lift), (CloakState::Lifted, CloakEffect::Clothe));
 }
+
+#[test]
+fn a_presented_frame_uncloaks_the_window_only_once_the_compositor_shows_it() {
+    let now = crate::time::now();
+    let (held, _) = CloakState::Lifted.step(CloakEvent::Hold { until: now + Duration::from_secs(1), activate: true });
+    let (landing, effect) = held.step(CloakEvent::Presented { now, present: Some(7) });
+    assert_eq!(effect, CloakEffect::None, "still cloaked after the GPU finished it");
+    assert!(matches!(landing, CloakState::Landing { present: Some(7), .. }));
+
+    let later = now + Duration::from_millis(10);
+    let (landing, effect) = landing.step(CloakEvent::Tick { now: later, background: Some(DARK) });
+    assert_eq!(effect, CloakEffect::None, "not on screen yet, and not given up");
+    assert_eq!(landing.step(CloakEvent::Landed), (CloakState::Lifted, CloakEffect::Uncloak { activate: true }));
+}
+
+#[test]
+fn a_frame_the_compositor_never_shows_gives_up_after_landing_and_shows_bare() {
+    let now = crate::time::now();
+    let (held, _) = CloakState::Lifted.step(CloakEvent::Hold { until: now + Duration::from_secs(1), activate: false });
+    let (landing, _) = held.step(CloakEvent::Presented { now, present: None });
+    let (bare, effect) = landing.step(CloakEvent::Tick { now: now + super::LANDING, background: Some(DARK) });
+    assert_eq!(effect, CloakEffect::ShowBare { activate: false, background: DARK });
+    assert_eq!(bare.step(CloakEvent::Presented { now, present: Some(8) }), (CloakState::Lifted, CloakEffect::Clothe), "the next frame ends the painting");
+
+    let (landing, _) = held.step(CloakEvent::Presented { now, present: None });
+    assert_eq!(landing.step(CloakEvent::Tick { now: now + super::LANDING, background: None }), (CloakState::Lifted, CloakEffect::Uncloak { activate: false }), "a transparent window shows as it is");
+    assert_eq!(landing.step(CloakEvent::Hidden), (CloakState::Lifted, CloakEffect::Uncloak { activate: false }));
+}

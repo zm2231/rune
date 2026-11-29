@@ -99,7 +99,7 @@ impl RuntimeCore {
 }
 
 impl RuntimeCore {
-    #[cfg(any(target_os = "windows", test))]
+    #[cfg(target_os = "windows")]
     pub(crate) fn has_view(&self) -> bool {
         self.tree.nodes.get(self.app_root()).is_some()
     }

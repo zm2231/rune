@@ -1,5 +1,4 @@
-use rune::Color;
-use rune_kit::KitEnv;
+use rune_kit::{KitEnv, TextRole};
 
 use super::*;
 
@@ -11,13 +10,12 @@ fn line(k: &Kit, role: &str, parts: Vec<El>) -> El {
         .child(row().gap(6.0).center_y().children(parts))
 }
 
-fn words(k: &Kit, s: &str, color: Color) -> El {
-    text(s.to_owned()).font(k.ty.text_small).color(color)
+fn words(k: &Kit, s: &str, role: TextRole) -> El {
+    k.roles.apply(role, text(s.to_owned()).font(k.ty.text_small))
 }
 
 fn panel(k: &Kit) -> El {
-    let r = &k.roles;
-    let code = |s: &str| text(s.to_owned()).font(k.ty.mono).color(r.code);
+    let code = |s: &str| k.roles.apply(TextRole::Code, text(s.to_owned()).font(k.ty.mono));
     let title = match (k.dark, k.increased_contrast) {
         (false, false) => "Light",
         (true, false) => "Dark",
@@ -32,16 +30,16 @@ fn panel(k: &Kit) -> El {
         .border(1.0, k.c.border_weak)
         .radius(k.radius.md)
         .child(text(title).font(k.ty.text_small_medium).color(k.c.text_strong))
-        .child(line(k, "working", vec![words(k, "● Live · Recording 02:14", r.working)]))
-        .child(line(k, "meta", vec![words(k, "Started 12:02 · 3 listeners", r.meta)]))
-        .child(line(k, "peer", vec![words(k, "Sam: the build is green on my side", r.peer)]))
-        .child(line(k, "link", vec![words(k, "Release notes", r.link)]))
+        .child(line(k, "working", vec![words(k, "● Live · Recording 02:14", TextRole::Working)]))
+        .child(line(k, "meta", vec![words(k, "Started 12:02 · 3 listeners", TextRole::Meta)]))
+        .child(line(k, "peer", vec![words(k, "Sam: the build is green on my side", TextRole::Peer)]))
+        .child(line(k, "link", vec![words(k, "Release notes", TextRole::Link)]))
         .child(line(k, "code", vec![code("cargo test -p rune-kit")]))
-        .child(line(k, "added", vec![words(k, "+42", r.added), code("src/tokens/roles.rs")]))
-        .child(line(k, "removed", vec![words(k, "−7", r.removed), code("src/tokens/legacy.rs")]))
-        .child(line(k, "needs_attention", vec![words(k, "Waiting on your review", r.needs_attention)]))
-        .child(line(k, "done", vec![words(k, "Tests passed", r.done)]))
-        .child(line(k, "error", vec![words(k, "Deploy failed: exit 1", r.error)]))
+        .child(line(k, "added", vec![words(k, "+42", TextRole::Added), code("src/tokens/roles.rs")]))
+        .child(line(k, "removed", vec![words(k, "−7", TextRole::Removed), code("src/tokens/legacy.rs")]))
+        .child(line(k, "needs_attention", vec![words(k, "Waiting on your review", TextRole::NeedsAttention)]))
+        .child(line(k, "done", vec![words(k, "Tests passed", TextRole::Done)]))
+        .child(line(k, "error", vec![words(k, "Deploy failed: exit 1", TextRole::Error)]))
 }
 
 pub(super) fn roles(s: &G, k: &Kit, _: &mut Vec<El>) -> El {

@@ -896,7 +896,11 @@ impl Host {
             self.record_live_window_state();
         }
         self.rest_step(RestEvent::Unseen);
+        #[cfg(target_os = "windows")]
+        crate::platform::win32::probe(self.win.as_ref().map(|w| &*w.window), format_args!("hide: rest done"));
         self.stop_showing();
+        #[cfg(target_os = "windows")]
+        crate::platform::win32::probe(self.win.as_ref().map(|w| &*w.window), format_args!("hide: stop_showing done"));
         self.wind_down();
         let launcher = self.launcher();
         if self.release_gpu && !launcher {
@@ -950,7 +954,11 @@ impl Host {
     pub(in crate::window) fn wind_down(&mut self) {
         #[cfg(target_os = "windows")]
         self.on_resize_sync_event(crate::window::win32::resize_sync::Event::Hide);
+        #[cfg(target_os = "windows")]
+        crate::platform::win32::probe(self.win.as_ref().map(|w| &*w.window), format_args!("wind_down step 1"));
         self.app.rt_mut().keys_lost();
+        #[cfg(target_os = "windows")]
+        crate::platform::win32::probe(self.win.as_ref().map(|w| &*w.window), format_args!("wind_down step 2"));
         if let Some(w) = &mut self.win {
             w.first_frame.hide();
             #[cfg(target_os = "macos")]
@@ -958,18 +966,40 @@ impl Host {
         }
         #[cfg(target_os = "windows")]
         self.look_stale();
+        #[cfg(target_os = "windows")]
+        crate::platform::win32::probe(self.win.as_ref().map(|w| &*w.window), format_args!("wind_down step 3"));
         self.secure_input.set(false);
+        #[cfg(target_os = "windows")]
+        crate::platform::win32::probe(self.win.as_ref().map(|w| &*w.window), format_args!("wind_down step 4"));
         self.ime.clear();
+        #[cfg(target_os = "windows")]
+        crate::platform::win32::probe(self.win.as_ref().map(|w| &*w.window), format_args!("wind_down step 5"));
         if let Some(w) = &self.win { w.window.set_ime_allowed(false); }
         self.app.set_live_visible(false);
+        #[cfg(target_os = "windows")]
+        crate::platform::win32::probe(self.win.as_ref().map(|w| &*w.window), format_args!("wind_down step 6"));
         self.app.rt_mut().cancel_timer_frame();
+        #[cfg(target_os = "windows")]
+        crate::platform::win32::probe(self.win.as_ref().map(|w| &*w.window), format_args!("wind_down step 7"));
         self.app.popup_cancel(&mut self.popup);
+        #[cfg(target_os = "windows")]
+        crate::platform::win32::probe(self.win.as_ref().map(|w| &*w.window), format_args!("wind_down step 8"));
         self.app.file_dialog_cancel(&mut self.file_dialog);
+        #[cfg(target_os = "windows")]
+        crate::platform::win32::probe(self.win.as_ref().map(|w| &*w.window), format_args!("wind_down step 9"));
         self.app.share_cancel();
+        #[cfg(target_os = "windows")]
+        crate::platform::win32::probe(self.win.as_ref().map(|w| &*w.window), format_args!("wind_down step 10"));
         self.app.rt_mut().cancel_pointer();
+        #[cfg(target_os = "windows")]
+        crate::platform::win32::probe(self.win.as_ref().map(|w| &*w.window), format_args!("wind_down step 11"));
         self.files = FileDrop::default();
+        #[cfg(target_os = "windows")]
+        crate::platform::win32::probe(self.win.as_ref().map(|w| &*w.window), format_args!("wind_down step 12"));
         if let Some(w) = &mut self.win { w.apply_cursor_core(self.app.rt(), false); w.apply_pointer_lock_core(self.app.rt_mut()); }
         self.mods = ModifiersState::empty();
+        #[cfg(target_os = "windows")]
+        crate::platform::win32::probe(self.win.as_ref().map(|w| &*w.window), format_args!("wind_down step 13"));
         if let Some(w) = &self.win { w.hide(); }
     }
 
@@ -1096,8 +1126,13 @@ impl Host {
     }
 
     fn give_back(&mut self, all: bool) {
+        let t0 = crate::time::now();
         self.app.rt_mut().rest();
+        let t1 = crate::time::now();
         self.app.run_on_rest();
+        let t2 = crate::time::now();
+        #[cfg(target_os = "windows")]
+        crate::platform::win32::probe(self.win.as_ref().map(|w| &*w.window), format_args!("give_back all={all} rt.rest={:?} on_rest={:?}", t1 - t0, t2 - t1));
         if let Some((gpu, renderer)) = &mut self.gpu {
             // Poll once (non-blocking) at idle rest on macOS (retiring completed Metal command
             // buffers, drawables, and `Keep` texture/buffer references at zero GPU-wait cost) or
@@ -1107,13 +1142,19 @@ impl Host {
                 rune_gpu::health::poll(&gpu.device, wgpu::PollType::Poll).ok();
             }
             let rt = self.app.rt_mut();
+            let t3 = crate::time::now();
             renderer.give_back(all, &mut rt.text.atlas.resident_caches, &rt.images);
+            let t4 = crate::time::now();
             // Out of sight, what the last frame used goes too, and the staging chunks: an empty
             // submission and a wait land those frees now.
             if all {
                 gpu.queue.submit(std::iter::empty());
+                let t5 = crate::time::now();
                 rune_gpu::health::poll(&gpu.device, wgpu::PollType::wait_indefinitely()).ok();
+                let t6 = crate::time::now();
                 renderer.trim_uploads();
+                #[cfg(target_os = "windows")]
+                crate::platform::win32::probe(self.win.as_ref().map(|w| &*w.window), format_args!("give_back renderer={:?} submit={:?} wait={:?} trim={:?}", t4 - t3, t5 - t4, t6 - t5, crate::time::now() - t6));
             }
         }
         crate::window::rest::maybe_trim_heap();

@@ -579,6 +579,20 @@ pub(super) fn submit_and_present_window(
     }
     #[cfg(target_os = "windows")]
     crate::platform::win32::probe(Some(&l.window), format_args!("gpu present {}x{} held={}", l.config.width, l.config.height, l.native.cloak.held()));
+    #[cfg(target_os = "windows")]
+    if l.native.cloak.held() && let Some(surface) = l.surface.as_ref() {
+        let t = crate::time::now();
+        let _ = rune_gpu::health::poll(&gpu.device, wgpu::PollType::wait_indefinitely());
+        let gpu_done = crate::time::now() - t;
+        // SAFETY: the live swap chain's waitable object, waited on with a timeout (diagnostic).
+        let waited = unsafe { surface.as_hal::<wgpu::hal::api::Dx12>().and_then(|h| h.waitable_handle()) }.map(|h| {
+            let t = crate::time::now();
+            // SAFETY: as above.
+            let r = unsafe { windows_sys::Win32::System::Threading::WaitForSingleObject(h.0, 300) };
+            (r, crate::time::now() - t)
+        });
+        crate::platform::win32::probe(Some(&l.window), format_args!("held present: gpu done after {gpu_done:?}; swap chain waitable {waited:?} (0 = signalled, 258 = timeout)"));
+    }
     // The window shows once the GPU has finished the frame it presents.
     #[cfg(target_os = "windows")]
     if l.native.cloak.held()

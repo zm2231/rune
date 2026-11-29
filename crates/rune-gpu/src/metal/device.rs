@@ -30,6 +30,7 @@ pub(crate) struct Shared {
     pub(super) queue: Obj<dyn MTLCommandQueue>,
     pub(super) event: Obj<dyn MTLSharedEvent>,
     pub(super) msl: ((u8, u8), MTLLanguageVersion),
+    pub(super) shared_textures: bool,
     pub(super) state: Mutex<State>,
     /// Buffers alive, for `Device::get_internal_counters`.
     pub(super) buffers: Arc<AtomicIsize>,
@@ -152,6 +153,7 @@ pub(super) fn new(device: Obj<dyn MTLDevice>, desc: &wgpu::DeviceDescriptor<'_>)
         queue,
         event,
         msl: msl_version(),
+        shared_textures: super::resource::shared_textures(&device),
         state: Mutex::new(State::default()),
         buffers: Arc::default(),
         bind_groups: Arc::default(),

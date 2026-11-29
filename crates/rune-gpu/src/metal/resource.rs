@@ -296,7 +296,7 @@ impl MetalTexture {
     pub(crate) fn new(shared: &Arc<Shared>, desc: &wgpu::TextureDescriptor<'_>, live: Live) -> Self {
         if desc.sample_count != 1 { super::unsupported!("multisampled textures") }
         let layers = if desc.dimension == wgpu::TextureDimension::D3 { 1 } else { desc.size.depth_or_array_layers };
-        let (mtl, is_shared) = device_texture(&shared.device, desc, layers);
+        let (mtl, is_shared) = device_texture(shared, desc, layers);
         let uses = (is_shared && desc.usage.contains(wgpu::TextureUsages::COPY_DST)).then(|| Arc::new(AtomicUsize::new(0)));
         let lazy_init = lazy_clear_texture(desc, is_shared).then(|| LazyInit::new(desc.mip_level_count, layers));
         let raw = TextureRaw { raw: mtl, format: desc.format, dimension: desc.dimension, layers,
@@ -312,14 +312,19 @@ impl MetalTexture {
     }
 }
 
-/// CPU-written or read-only sampled textures on Apple Silicon use `MTLStorageMode::Shared` so
-/// creation zeroes on the CPU and idle updates write via `replaceRegion` without a blit encoder.
+/// Whether CPU-written or read-only sampled textures use `MTLStorageMode::Shared`, so creation
+/// zeroes on the CPU and idle updates write via `replaceRegion` without a blit encoder.
 /// `supportsFamily(Apple1)` excludes Intel iGPUs (which report `hasUnifiedMemory()` but reject
 /// shared textures).
-fn shared_texture(device: &Obj<dyn MTLDevice>, desc: &wgpu::TextureDescriptor<'_>) -> bool {
+pub(super) fn shared_textures(device: &Obj<dyn MTLDevice>) -> bool {
+    // Apple's paravirtual GPU (macOS virtual machines) loses rows a blit wrote into a shared
+    // texture once the CPU writes other rows of it, so there every texture is private.
+    device.supportsFamily(MTLGPUFamily::Apple1) && !device.name().to_string().contains("Paravirtual")
+}
+
+fn shared_texture(desc: &wgpu::TextureDescriptor<'_>) -> bool {
     use wgpu::TextureUsages as U;
-    device.supportsFamily(MTLGPUFamily::Apple1)
-        && desc.sample_count == 1
+    desc.sample_count == 1
         && !desc.format.is_depth_stencil_format()
         && desc.format.block_copy_size(None).is_some()
         && desc.format.block_dimensions() == (1, 1)
@@ -338,7 +343,7 @@ fn lazy_clear_texture(desc: &wgpu::TextureDescriptor<'_>, is_shared: bool) -> bo
         && desc.usage.contains(wgpu::TextureUsages::RENDER_ATTACHMENT)
 }
 
-fn device_texture(device: &Obj<dyn MTLDevice>, desc: &wgpu::TextureDescriptor<'_>, layers: u32) -> (Obj<dyn MTLTexture>, bool) {
+fn device_texture(shared: &Shared, desc: &wgpu::TextureDescriptor<'_>, layers: u32) -> (Obj<dyn MTLTexture>, bool) {
     use wgpu::TextureUsages as U;
     let d = MTLTextureDescriptor::new();
     let kind = match desc.dimension {
@@ -363,7 +368,8 @@ fn device_texture(device: &Obj<dyn MTLDevice>, desc: &wgpu::TextureDescriptor<'_
     if desc.usage.contains(U::RENDER_ATTACHMENT) { usage |= MTLTextureUsage::RenderTarget; }
     if desc.view_formats.iter().any(|f| *f != desc.format) { usage |= MTLTextureUsage::PixelFormatView; }
     d.setUsage(usage);
-    let shared = shared_texture(device, desc);
+    let device = &shared.device;
+    let shared = shared.shared_textures && shared_texture(desc);
     d.setStorageMode(if shared { MTLStorageMode::Shared } else { MTLStorageMode::Private });
     let raw = device.newTextureWithDescriptor(&d).expect("a Metal texture");
     #[cfg(debug_assertions)]

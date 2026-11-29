@@ -1,6 +1,6 @@
 use std::sync::atomic::Ordering;
 
-use objc2_metal::{MTLDevice, MTLGPUFamily, MTLResource, MTLStorageMode};
+use objc2_metal::{MTLResource, MTLStorageMode};
 
 use super::bench::gpu;
 use super::resource::MetalTexture;
@@ -34,8 +34,8 @@ fn last(device: &wgpu::Device) -> u64 {
     shared_of(device).state.lock().last
 }
 
-fn apple_silicon(device: &wgpu::Device) -> bool {
-    shared_of(device).device.supportsFamily(MTLGPUFamily::Apple1)
+fn shares_textures(device: &wgpu::Device) -> bool {
+    shared_of(device).shared_textures
 }
 
 fn make_texture(
@@ -222,7 +222,7 @@ fn fill_rgba(w: u32, h: u32, px: [u8; 4]) -> Vec<u8> {
 fn idle_shared_texture_writes_in_place_and_reads_exact_pixels() {
     use wgpu::TextureUsages as U;
     let (device, queue) = gpu();
-    if !apple_silicon(&device) { return; }
+    if !shares_textures(&device) { return; }
 
     let shared_tex = make_texture(&device, (64, 64), U::TEXTURE_BINDING | U::COPY_DST);
     let mtl = shared_tex.as_custom::<MetalTexture>().unwrap();
@@ -333,7 +333,7 @@ fn rows_a_staged_blit_wrote_survive_later_in_place_writes() {
 fn busy_shared_texture_falls_back_to_staged_blit_preserving_order() {
     use wgpu::TextureUsages as U;
     let (device, queue) = gpu();
-    if !apple_silicon(&device) { return; }
+    if !shares_textures(&device) { return; }
 
     let harness = SamplerHarness::new(&device);
     let tex = make_texture(&device, (32, 32), U::TEXTURE_BINDING | U::COPY_DST);
@@ -423,7 +423,7 @@ fn busy_shared_texture_falls_back_to_staged_blit_preserving_order() {
 fn inflight_shared_texture_stress_loop_never_writes_in_place_while_gpu_reads() {
     use wgpu::TextureUsages as U;
     let (device, queue) = gpu();
-    if !apple_silicon(&device) { return; }
+    if !shares_textures(&device) { return; }
 
     const FRAMES: u32 = 200;
     const COLS: u32 = 20;
@@ -578,7 +578,7 @@ fn private_render_target_skips_eager_zero_blit_and_texture_binding_only_uses_sha
     queue.submit([]);
     assert_eq!(last(&device), 0, "creating Private RENDER_ATTACHMENT queues no eager zero_texture upload");
 
-    if apple_silicon(&device) {
+    if shares_textures(&device) {
         // TEXTURE_BINDING-only dummy (no COPY_DST, like backdrop_blur's 1x1 stand-in) uses Shared
         // + CPU zeroing with uses: None.
         let dummy = make_texture(&device, (1, 1), U::TEXTURE_BINDING);

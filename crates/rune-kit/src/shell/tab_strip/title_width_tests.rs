@@ -132,10 +132,12 @@ fn a_strip_that_fits_shares_its_width_equally_whatever_the_titles() {
 
 #[test]
 fn a_lazy_strip_sizes_its_tabs_by_title_only_when_given_its_titles() {
+    for (scale, hover_none) in [(1.0, false), (2.5, false), (1.0, true), (2.5, true)] {
+        let eager = widths(&lay_out(App { hover_none, ..app(scale, 400.0) }), TITLES.len());
+        let titled = widths(&lay_out(App { build: Build::LazyTitled, hover_none, ..app(scale, 400.0) }), TITLES.len());
+        assert_eq!(titled, eager, "{scale}, hover_none {hover_none}: lazy titles size the tabs as an eager strip whose tabs all show a status");
+    }
     for scale in [1.0, 2.5] {
-        let eager = widths(&lay_out(app(scale, 400.0)), TITLES.len());
-        let titled = widths(&lay_out(App { build: Build::LazyTitled, ..app(scale, 400.0) }), TITLES.len());
-        assert_eq!(titled, eager, "{scale}: lazy titles size the tabs as the eager strip does");
         let floor = widths(&lay_out(App { build: Build::Lazy, ..app(scale, 400.0) }), TITLES.len());
         for w in floor {
             assert!((w - TabOverflow::TITLE_FLOOR * scale).abs() < 0.5, "{scale}: without titles a lazy tab stays at the floor, not {w}");

@@ -666,11 +666,14 @@ fn the_overflow_stories_hint_at_what_is_past_the_edge() {
         for end in ends {
             let key_path = end.path.rsplitn(3, '/').take(2).collect::<Vec<_>>().into_iter().rev().collect::<Vec<_>>().join("/");
             let shown = rt.presented(&key_path).map_or(-1.0, |(_, o)| o);
-            let shrinks = id == "rune-tab-strip--overflow-text-scales" && end.path.contains("tabs-overflow-1/");
-            if shrinks {
-                assert_eq!(shown, 0.0, "{id}: at text scale 1 the tabs shrink to fit, with nothing past the end");
-            } else {
-                assert!(shown > 0.99, "{id}: {} hints at more past the end", end.path);
+            assert!(shown > 0.99, "{id}: {} hints at more past the end", end.path);
+        }
+        if id == "rune-tab-strip--overflow-text-scales" {
+            let tabs: Vec<_> = els.iter().filter(|e| e.role == "tab").collect();
+            assert_eq!(tabs.len(), 24, "{id}: eight tabs at each text size");
+            for t in tabs {
+                let scale: f32 = t.path.split("tabs-overflow-").nth(1).and_then(|r| r.split('/').next()).and_then(|s| s.parse().ok()).unwrap_or_else(|| panic!("{}", t.path));
+                assert!(t.rect[2] >= rune_kit::shell::TabOverflow::TITLE_FLOOR * scale - 0.5, "{id}: {} is {} wide", t.path, t.rect[2]);
             }
         }
         if id == "rune-segmented-control--tabs-text-scales" {

@@ -259,7 +259,7 @@ its pane (`rune-segmented-control--tabs-text-scales`).
 `ScrollOverflow::new(key, viewport).build(&k)` puts a chevron over each edge of a sideways scroll
 viewport (`El::scroll_x`) that has content past it, which pages the viewport that way when
 pressed: a fade alone reads as the end of the content, and an overlay scroll bar is hidden at rest
-under a trackpad. A horizontal `TabStrip` shows them by default, and above text scale 1 its tabs
+under a trackpad. A horizontal `TabStrip` shows them by default, and at every text scale its tabs
 stop shrinking at `TabStrip::title_floor` so their titles stay readable while the strip scrolls
 (`rune-tab-strip--overflow-text-scales`, `rune-scroll-overflow--text-scales`).
 

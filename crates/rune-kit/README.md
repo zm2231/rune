@@ -260,7 +260,7 @@ its pane (`rune-segmented-control--tabs-text-scales`).
 viewport (`El::scroll_x`) that has content past it, which pages the viewport that way when
 pressed: a fade alone reads as the end of the content, and an overlay scroll bar is hidden at rest
 under a trackpad. A horizontal `TabStrip` shows them by default, and at every text scale its tabs
-stop shrinking at `TabStrip::title_floor` so their titles stay readable while the strip scrolls
+stop shrinking at `TabStrip::title_floor` and the strip scrolls, each tab as wide as its title needs
 (`rune-tab-strip--overflow-text-scales`, `rune-scroll-overflow--text-scales`).
 
 `Keybind::new(&["g"])` upper-cases single-character keycaps by default (`"G"`); call

@@ -22,7 +22,7 @@ mod groups;
 mod ios;
 #[cfg(target_os = "ios")]
 pub(crate) use ios::{build as build_ios_menus, keys_first, perform as perform_ios_item};
-#[cfg_attr(not(target_os = "macos"), allow(dead_code))]
+#[cfg(any(test, target_vendor = "apple"))]
 mod key_equivalent;
 #[cfg(test)]
 mod key_equivalent_tests;
@@ -30,7 +30,7 @@ mod key_equivalent_tests;
 pub mod main_thread_checks;
 #[cfg(test)]
 mod tests;
-#[cfg_attr(not(target_os = "macos"), allow(dead_code))]
+#[cfg(any(test, target_os = "macos"))]
 mod standard;
 #[cfg(target_os = "macos")]
 mod standard_macos;
@@ -45,7 +45,7 @@ pub(crate) use key_equivalent::set_key_equivalent;
 enum Location { App, Named(String), Dock }
 
 /// Where an adapter sends the id of the item the user picked.
-#[cfg_attr(not(any(target_os = "macos", target_os = "ios")), allow(dead_code))]
+#[cfg(any(target_os = "macos", target_os = "ios"))]
 type Sink = Arc<dyn Fn(&str) + Send + Sync>;
 
 #[derive(Clone)]

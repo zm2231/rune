@@ -48,7 +48,7 @@ impl KeyEquivalent {
 /// no character with its own strings (`UIKeyInputUpArrow`); a letter, digit or symbol is the
 /// same character AppKit's equivalent is. `UIKeyModifierFlags` has AppKit's bits. A key UIKit
 /// has no name for (Insert, F13 and up) gives none.
-#[cfg_attr(not(any(test, target_os = "ios")), allow(dead_code))]
+#[cfg(any(test, target_os = "ios"))]
 pub(crate) fn uikit_input(shortcut: &Shortcut) -> Option<(String, usize)> {
     use PhysicalKeyCode::*;
     let equivalent = KeyEquivalent::new(shortcut);

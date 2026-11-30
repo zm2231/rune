@@ -144,7 +144,7 @@ impl FrameHost for OverlayFrame<'_> {
         // has room, built from what changed by then (`slot`).
         #[cfg(target_os = "windows")]
         if let Some(wake) = self.core.slot_wake.clone() && let Some(live) = self.core.surface.live_mut() {
-            if live.slot.take_surface(&live.surface, move || wake()) == Take::Later {
+            if live.slot.take_surface(&live.surface, self.core.gpu.as_ref().map(|gpu| &gpu.device), move || wake()) == Take::Later {
                 // The registered wait asks for this frame (`WakeEvent::FrameSlot`): not a miss,
                 // and no timer of its own to turn the loop with (`waits_for_slot`).
                 return Gate::Skip;

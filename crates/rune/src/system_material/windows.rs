@@ -103,7 +103,7 @@ impl EffectsPolicy {
     }
 
     /// Compact bitmask encoding for change deduplication across event sources.
-    #[cfg_attr(not(any(test, all(target_os = "windows", feature = "windows-system-material"))), allow(dead_code))]
+    #[cfg(any(test, all(target_os = "windows", feature = "windows-system-material")))]
     pub(crate) const fn bits(self) -> u8 {
         (self.advanced_effects as u8)
             | ((self.energy_saver as u8) << 1)

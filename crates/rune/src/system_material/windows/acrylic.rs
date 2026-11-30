@@ -221,7 +221,7 @@ impl AcrylicRecipe {
     }
 
     /// Reconstructs the quantized [`AcrylicRecipe`] from an [`AcrylicBrushKey`].
-    #[cfg_attr(not(any(test, all(target_os = "windows", feature = "windows-system-material"))), allow(dead_code))]
+    #[cfg(any(test, all(target_os = "windows", feature = "windows-system-material")))]
     pub(crate) fn from_key(key: AcrylicBrushKey) -> Self {
         Self {
             tint: key.tint,

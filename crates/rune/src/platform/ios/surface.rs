@@ -345,7 +345,9 @@ impl<S: 'static> Surface for Hosted<S> {
 
     fn set_pointer_lock(&mut self, supported: bool) {
         let supported = supported && matches!(self.role, Role::App(_));
-        self.host.runtime_mut().set_pointer_lock_supported(supported);
+        let runtime = self.host.runtime_mut();
+        runtime.set_pointer_lock_supported(supported);
+        runtime.core_mut().set_pointer_lock_from_fingers(cfg!(target_abi = "sim"));
     }
 
     fn take_pointer_lock(&mut self) -> Option<LockEffect> { self.host.runtime_mut().core_mut().take_pointer_lock_effect() }

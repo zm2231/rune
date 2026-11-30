@@ -554,7 +554,8 @@ impl El {
     ///   doesn't lock within half a second. Deltas come from `GCMouse`'s `mouseMovedHandler` (down
     ///   positive), which Rune sets on every connected mouse while the lock is held. iPadOS
     ///   releasing the lock (the window losing key status, the app leaving the front) ends the
-    ///   capture. A finger's tap never captures.
+    ///   capture. A finger's tap never captures, except in the iPad simulator, where every touch
+    ///   comes from the Mac's pointer and a captured click arrives as a finger's touch.
     /// - **Native overlays, and iOS views under a view controller other than Rune's**: unsupported;
     ///   the element never captures and `Cx::pointer_locked()` stays `false`.
     ///

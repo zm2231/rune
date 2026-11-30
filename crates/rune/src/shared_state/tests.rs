@@ -1,6 +1,8 @@
 use std::cell::Cell;
 use std::rc::Rc;
+#[cfg(not(target_arch = "wasm32"))]
 use std::sync::Arc;
+#[cfg(not(target_arch = "wasm32"))]
 use std::sync::atomic::{AtomicUsize, Ordering};
 
 use super::{Member, SharedState};
@@ -12,6 +14,7 @@ thread_local! {
 
 #[derive(Default)]
 struct Notes {
+    #[cfg(not(target_arch = "wasm32"))]
     count: u32,
     log: Vec<String>,
 }
@@ -21,6 +24,7 @@ fn view(_: &Notes, _: &mut Cx<Notes>) -> El {
     el().size(10.0, 10.0)
 }
 
+#[cfg(not(target_arch = "wasm32"))]
 fn builds() -> u32 { BUILDS.with(Cell::get) }
 
 fn window(shared: &SharedState<Notes>, key: &str) -> (Member<Notes>, Runtime<Notes>) {
@@ -34,12 +38,14 @@ fn turn<S, R>(member: &mut Member<S>, rt: &mut Runtime<S>, f: impl FnOnce(&mut R
     result
 }
 
+#[cfg(not(target_arch = "wasm32"))]
 fn counter() -> (Arc<AtomicUsize>, crate::runtime::Waker) {
     let count = Arc::new(AtomicUsize::new(0));
     let seen = count.clone();
     (count, Arc::new(move || { seen.fetch_add(1, Ordering::Relaxed); }))
 }
 
+#[cfg(not(target_arch = "wasm32"))]
 #[test]
 fn a_change_in_one_window_rebuilds_the_others_and_an_idle_turn_rebuilds_none() {
     let shared = SharedState::new(Notes::default());
@@ -69,6 +75,7 @@ fn a_change_in_one_window_rebuilds_the_others_and_an_idle_turn_rebuilds_none() {
     assert_eq!((a_woken.load(Ordering::Relaxed), b_woken.load(Ordering::Relaxed)), (0, 1));
 }
 
+#[cfg(not(target_arch = "wasm32"))]
 #[test]
 fn a_live_only_handler_changes_nothing_shared() {
     let shared = SharedState::new(Notes::default());
@@ -98,6 +105,7 @@ fn hooks_run_with_each_window_key_around_its_turn() {
     assert_eq!(log, ["enter list", "leave list", "enter note", "note's turn", "leave note", "enter list"]);
 }
 
+#[cfg(not(target_arch = "wasm32"))]
 #[test]
 fn hooks_that_swap_a_windows_own_fields_wake_no_other_window() {
     let shared = SharedState::new(Notes::default())
@@ -149,12 +157,16 @@ fn the_state_drops_once_when_a_window_goes_away_inside_its_turn() {
     assert_eq!(drops.get(), 1);
 }
 
+#[cfg(not(target_arch = "wasm32"))]
 struct Big { bytes: [u8; 1 << 20], count: u32 }
 
+#[cfg(not(target_arch = "wasm32"))]
 fn big() -> Big { Big { bytes: [0; 1 << 20], count: 0 } }
 
+#[cfg(not(target_arch = "wasm32"))]
 fn big_view(_: &Big, _: &mut Cx<Big>) -> El { el() }
 
+#[cfg(not(target_arch = "wasm32"))]
 fn counted<R>(allocs: &mut usize, f: impl FnOnce() -> R) -> R {
     let before = crate::tooling::test_alloc::allocs();
     let result = f();
@@ -162,6 +174,7 @@ fn counted<R>(allocs: &mut usize, f: impl FnOnce() -> R) -> R {
     result
 }
 
+#[cfg(not(target_arch = "wasm32"))]
 #[test]
 fn a_turn_neither_moves_a_large_state_nor_allocates() {
     std::thread::Builder::new().stack_size(64 << 20).spawn(|| {

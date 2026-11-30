@@ -60,7 +60,7 @@ impl<S: 'static> Runtime<S> {
 
 
     #[inline(always)]
-    #[cfg(all(test, not(target_os = "ios")))]
+    #[cfg(all(test, not(any(target_arch = "wasm32", target_os = "ios"))))]
     pub(crate) fn build_for_show(&mut self) -> bool {
         let (core, mut app) = self.split_mut();
         core.build_for_show(&mut app)
@@ -97,10 +97,10 @@ impl<S: 'static> Runtime<S> {
     }
 
     #[inline(always)]
-    #[cfg(all(test, not(target_os = "ios")))]
+    #[cfg(all(test, not(any(target_arch = "wasm32", target_os = "ios"))))]
     pub(crate) fn keys_lost(&mut self) { self.core_mut().keys_lost(); }
     #[inline(always)]
-    #[cfg(all(test, not(target_os = "ios")))]
+    #[cfg(all(test, not(any(target_arch = "wasm32", target_os = "ios"))))]
     pub(crate) fn keys_queued(&self) -> bool { self.core().keys_queued() }
     #[inline(always)]
     #[cfg(test)]
@@ -109,7 +109,7 @@ impl<S: 'static> Runtime<S> {
     #[cfg(any(test, target_vendor = "apple"))]
     pub(crate) fn stale(&self) -> bool { self.core().stale() }
     #[inline(always)]
-    #[cfg(all(test, not(target_os = "ios")))]
+    #[cfg(all(test, not(any(target_arch = "wasm32", target_os = "ios"))))]
     pub(crate) fn patch_pending(&self) -> bool { self.core().patch_pending() }
 
     /// Marks app state changed outside a handler (the next frame re-runs the view).
@@ -121,16 +121,16 @@ impl<S: 'static> Runtime<S> {
     pub fn settle_all(&mut self) { self.core_mut().settle_all(); }
 
     #[inline(always)]
-    #[cfg(test)]
+    #[cfg(all(test, not(target_arch = "wasm32")))]
     pub(crate) fn ignore_minimize(&mut self, what: &str) { self.core_mut().ignore_minimize(what); }
     #[inline(always)]
-    #[cfg(all(test, not(target_os = "ios")))]
+    #[cfg(all(test, not(any(target_arch = "wasm32", target_os = "ios"))))]
     pub(crate) fn take_user_close_request(&mut self) -> bool { self.core_mut().take_user_close_request() }
     #[inline(always)]
-    #[cfg(any(test, target_os = "ios"))]
+    #[cfg(any(all(test, not(target_arch = "wasm32")), target_os = "ios"))]
     pub(crate) fn minimize_step(&mut self, event: crate::window::MinimizeEvent) -> bool { self.core_mut().minimize_step(event) }
     #[inline(always)]
-    #[cfg(all(test, not(target_os = "ios")))]
+    #[cfg(all(test, not(any(target_arch = "wasm32", target_os = "ios"))))]
     pub(crate) fn schedule_pending_wakes(&mut self) { self.core_mut().schedule_pending_wakes(); }
 
     /// Next requested wake on the unscaled app clock. None lets the shell sleep indefinitely.
@@ -160,7 +160,7 @@ impl<S: 'static> Runtime<S> {
     pub fn surface_stats(&self) -> Option<crate::SurfaceStats> { self.core().surface_stats() }
 
     #[inline(always)]
-    #[cfg(all(test, not(target_os = "ios")))]
+    #[cfg(all(test, not(any(target_arch = "wasm32", target_os = "ios"))))]
     pub(crate) fn polled_at(&self) -> f64 { self.core().polled_at() }
 
     #[inline(always)]
@@ -355,7 +355,7 @@ impl<S: 'static> Runtime<S> {
     #[inline(always)]
     pub fn set_size_classes(&mut self, classes: crate::SizeClasses) -> bool { self.core_mut().set_size_classes(classes) }
     #[inline(always)]
-    #[cfg(all(test, not(target_os = "ios")))]
+    #[cfg(all(test, not(any(target_arch = "wasm32", target_os = "ios"))))]
     pub(crate) fn system_accent(&self) -> crate::SystemAccent { self.core().system_accent() }
     #[inline(always)]
     pub fn set_system_accent(&mut self, accent: crate::SystemAccent) -> bool { self.core_mut().set_system_accent(accent) }
@@ -394,7 +394,7 @@ impl<S: 'static> Runtime<S> {
         self.core_mut().set_languages(languages.into_iter().map(|s| s.as_ref().to_owned()).collect());
     }
     #[inline(always)]
-    #[cfg(all(test, not(target_os = "ios")))]
+    #[cfg(all(test, not(any(target_arch = "wasm32", target_os = "ios"))))]
     pub(crate) fn system_scroll_bars_state(&self) -> crate::platform::scroll_bars::SystemScrollBars { self.core().system_scroll_bars_state() }
     #[inline(always)]
     pub fn set_system_scroll_bars(&mut self, bars: crate::ScrollBars) { self.core_mut().set_system_scroll_bars(bars); }
@@ -702,7 +702,7 @@ impl<S: 'static> Runtime<S> {
         core.set_live_visible(&mut app, visible);
     }
     #[inline(always)]
-    #[cfg(all(test, not(target_os = "ios")))]
+    #[cfg(all(test, not(any(target_arch = "wasm32", target_os = "ios"))))]
     pub(crate) fn live_visible(&self) -> bool { self.core().live_visible() }
     #[inline(always)]
     pub fn live_pending(&self) -> bool { self.core().live_pending() }
@@ -721,19 +721,19 @@ impl<S: 'static> Runtime<S> {
         core.poll_hidden(&mut app)
     }
     #[inline(always)]
-    #[cfg(all(test, not(target_os = "ios")))]
+    #[cfg(all(test, not(any(target_arch = "wasm32", target_os = "ios"))))]
     pub(crate) fn resting_wake(&mut self) -> Option<bool> {
         let (core, mut app) = self.split_mut();
         core.resting_wake(&mut app)
     }
     #[inline(always)]
-    #[cfg(all(test, not(target_os = "ios")))]
+    #[cfg(all(test, not(any(target_arch = "wasm32", target_os = "ios"))))]
     pub(crate) fn resting_wake_frame(&mut self, frame: bool) { self.core_mut().resting_wake_frame(frame); }
     #[inline(always)]
-    #[cfg(all(test, not(target_os = "ios")))]
+    #[cfg(all(test, not(any(target_arch = "wasm32", target_os = "ios"))))]
     pub(crate) fn cancel_timer_frame(&mut self) { self.core_mut().cancel_timer_frame(); }
     #[inline(always)]
-    #[cfg(all(test, not(target_os = "ios")))]
+    #[cfg(all(test, not(any(target_arch = "wasm32", target_os = "ios"))))]
     pub(crate) fn rests(&self) -> bool { self.core().rests() }
     /// Releases state not needed to redraw the current view, as `window::rest` does after
     /// `REST_AFTER`.
@@ -742,9 +742,9 @@ impl<S: 'static> Runtime<S> {
     pub fn rest(&mut self) { self.core_mut().rest(); }
 
     #[inline(always)]
-    #[cfg(test)]
+    #[cfg(all(test, not(target_arch = "wasm32")))]
     pub(crate) fn paint_count(&self) -> u64 { self.core().paint_count() }
-    #[cfg(test)]
+    #[cfg(all(test, not(target_arch = "wasm32")))]
     pub(crate) fn loop_step_polled(&mut self, dt: f64, woke: bool) -> Result<Vec<u32>, &'static str> {
         let (core, mut app) = self.split_mut();
         core.loop_step_polled(&mut app, dt, woke)
@@ -756,7 +756,7 @@ impl<S: 'static> Runtime<S> {
     #[inline(always)]
     pub(crate) fn paints(&self) -> HashMap<(String, bool), crate::motion_gate::check::paint::Paint> { self.core().paints() }
     #[inline(always)]
-    #[cfg(test)]
+    #[cfg(all(test, not(target_arch = "wasm32")))]
     pub(crate) fn interaction_presented(&mut self, submitted: crate::time::Instant, presents_at: Option<crate::time::Instant>) {
         self.core_mut().interaction_presented(submitted, presents_at);
     }
@@ -979,7 +979,7 @@ impl<S: 'static> Runtime<S> {
     #[inline(always)]
     pub(super) fn highlight_visible(&self, i: usize) -> bool { self.core().highlight_visible(i) }
 
-    #[cfg(test)]
+    #[cfg(all(test, not(target_arch = "wasm32")))]
     #[inline(always)]
     pub(crate) fn interaction_tracker(&mut self) -> &mut crate::tooling::interaction::Tracker { self.core_mut().interaction_tracker() }
 
@@ -1025,7 +1025,7 @@ impl<S: 'static> Runtime<S> {
         core.route_key_up(&mut app, ev, tx)
     }
 
-    #[cfg(all(test, not(target_os = "ios")))]
+    #[cfg(all(test, not(any(target_arch = "wasm32", target_os = "ios"))))]
     #[inline(always)]
     pub(super) fn schedule_wakes_from(&mut self, now: f64, wakes: impl IntoIterator<Item = std::time::Duration>) {
         self.core_mut().schedule_wakes_from(now, wakes);

@@ -371,7 +371,7 @@ impl FrameHost for OverlayFrame<'_> {
             return false;
         }
         match reason {
-            #[cfg(any(test, target_os = "macos", target_os = "ios", all(target_os = "windows", feature = "windows-system-material")))]
+            #[cfg(any(all(test, not(target_arch = "wasm32")), target_os = "macos", target_os = "ios", all(target_os = "windows", feature = "windows-system-material")))]
             ReacquireReason::NativeMaterials => {
                 // Rebuild with the updated native-materials state into a replacement drawable.
                 #[cfg(target_os = "macos")]

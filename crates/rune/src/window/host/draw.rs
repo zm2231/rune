@@ -656,7 +656,7 @@ impl FrameHost for WindowFrame<'_> {
 
     fn prepare_reacquire(&mut self, reason: ReacquireReason, info: &mut StepInfo) -> bool {
         match reason {
-            #[cfg(any(test, target_os = "macos", target_os = "ios", all(target_os = "windows", feature = "windows-system-material")))]
+            #[cfg(any(all(test, not(target_arch = "wasm32")), target_os = "macos", target_os = "ios", all(target_os = "windows", feature = "windows-system-material")))]
             ReacquireReason::NativeMaterials => {
                 // Rebuild with the updated native-materials state before acquiring the replacement drawable.
                 #[cfg(target_os = "macos")]

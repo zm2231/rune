@@ -62,7 +62,7 @@ impl window_requests::HostState {
     }
 
     #[inline]
-    #[cfg(any(all(test, not(target_os = "ios")), target_os = "windows", all(unix, not(target_os = "macos"), not(target_os = "ios"), not(target_os = "android"))))]
+    #[cfg(any(all(test, not(any(target_arch = "wasm32", target_os = "ios"))), target_os = "windows", all(unix, not(target_os = "macos"), not(target_os = "ios"), not(target_os = "android"))))]
     pub(super) fn set_window_backdrop_supported_mask(&mut self, mask: u8) -> bool {
         if mask == self.window_backdrop_supported { return false; }
         self.window_backdrop_supported = mask;
@@ -321,7 +321,7 @@ impl RuntimeCore {
     /// Replaces the entire supported-backdrop bitmask atomically; a change re-runs the view and
     /// its memos.
     #[inline]
-    #[cfg(any(all(test, not(target_os = "ios")), target_os = "windows", all(unix, not(target_os = "macos"), not(target_os = "ios"), not(target_os = "android"))))]
+    #[cfg(any(all(test, not(any(target_arch = "wasm32", target_os = "ios"))), target_os = "windows", all(unix, not(target_os = "macos"), not(target_os = "ios"), not(target_os = "android"))))]
     pub(crate) fn set_window_backdrop_supported_mask(&mut self, mask: u8) {
         if self.host.set_window_backdrop_supported_mask(mask) { self.commit.dirty = true; }
     }
@@ -333,7 +333,7 @@ impl RuntimeCore {
     }
 
     #[inline]
-    #[cfg(any(all(target_os = "windows", feature = "windows-system-material"), all(test, not(target_os = "ios"))))]
+    #[cfg(any(all(target_os = "windows", feature = "windows-system-material"), all(test, not(any(target_arch = "wasm32", target_os = "ios")))))]
     pub(crate) fn renderer_kind(&self) -> crate::RendererKind {
         self.host.renderer_kind
     }

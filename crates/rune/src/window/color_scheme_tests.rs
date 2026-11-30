@@ -1,4 +1,4 @@
-#![cfg(not(target_os = "ios"))]
+#![cfg(not(any(target_arch = "wasm32", target_os = "ios")))]
 use super::*;
 use winit::window::Theme;
 

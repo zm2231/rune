@@ -22,6 +22,7 @@ fn a_new_run_forgets_the_last_runs_displays() {
     assert!(displays().is_empty());
 }
 
+#[cfg(not(target_arch = "wasm32"))]
 #[test]
 fn a_headless_run_reads_its_scripted_desktop() {
     if !crate::render::Gpu::test_adapter_available() { return; }

@@ -168,7 +168,7 @@ fn drag_out_rt(offer: bool) -> Runtime<DragOutState> {
 }
 
 #[test]
-#[cfg(not(target_os = "ios"))]
+#[cfg(not(any(target_arch = "wasm32", target_os = "ios")))]
 fn crossing_the_threshold_hands_a_drag_out_to_the_host_and_releases_the_pointer() {
     let mut rt = drag_out_rt(true);
     let t = crate::drag_out::DRAG_THRESHOLD;
@@ -190,7 +190,7 @@ fn crossing_the_threshold_hands_a_drag_out_to_the_host_and_releases_the_pointer(
 }
 
 #[test]
-#[cfg(not(target_os = "ios"))]
+#[cfg(not(any(target_arch = "wasm32", target_os = "ios")))]
 fn an_element_sets_its_own_drag_threshold() {
     fn view(_: &DragOutState, _: &mut Cx<DragOutState>) -> El {
         col().size(200.0, 200.0)
@@ -218,7 +218,7 @@ fn an_element_sets_its_own_drag_threshold() {
 }
 
 #[test]
-#[cfg(not(target_os = "ios"))]
+#[cfg(not(any(target_arch = "wasm32", target_os = "ios")))]
 fn a_drag_out_released_before_the_threshold_is_a_press() {
     let mut rt = drag_out_rt(true);
     rt.pointer_move(11.0, 11.0);
@@ -230,7 +230,7 @@ fn a_drag_out_released_before_the_threshold_is_a_press() {
 }
 
 #[test]
-#[cfg(not(target_os = "ios"))]
+#[cfg(not(any(target_arch = "wasm32", target_os = "ios")))]
 fn a_drag_out_that_offers_nothing_stays_a_press() {
     let mut rt = drag_out_rt(false);
     rt.pointer_move(40.0, 10.0);
@@ -252,7 +252,7 @@ fn a_drag_out_that_offers_nothing_tracks_leaving_the_element() {
 }
 
 #[test]
-#[cfg(not(target_os = "ios"))]
+#[cfg(not(any(target_arch = "wasm32", target_os = "ios")))]
 fn hosts_without_os_drags_keep_on_drag() {
     let mut rt = Runtime::new(DragOutState { offer: true, ..Default::default() }, drag_out_view, (200.0, 200.0), Env::new(true, 1.0));
     rt.set_os_drag(false);
@@ -267,7 +267,7 @@ fn hosts_without_os_drags_keep_on_drag() {
 }
 
 #[test]
-#[cfg(not(target_os = "ios"))]
+#[cfg(not(any(target_arch = "wasm32", target_os = "ios")))]
 fn a_reported_drag_end_reaches_on_drag_end_next_frame() {
     let mut rt = drag_out_rt(true);
     rt.pointer_move(40.0, 10.0);
@@ -283,7 +283,7 @@ fn a_reported_drag_end_reaches_on_drag_end_next_frame() {
 }
 
 #[test]
-#[cfg(not(target_os = "ios"))]
+#[cfg(not(any(target_arch = "wasm32", target_os = "ios")))]
 fn on_drag_start_runs_once_the_drag_is_handed_over_and_before_its_end() {
     let mut rt = drag_out_rt(true);
     rt.pointer_move(12.0, 10.0);
@@ -301,7 +301,7 @@ fn on_drag_start_runs_once_the_drag_is_handed_over_and_before_its_end() {
 }
 
 #[test]
-#[cfg(not(target_os = "ios"))]
+#[cfg(not(any(target_arch = "wasm32", target_os = "ios")))]
 fn a_drag_start_and_end_reported_together_run_in_order() {
     let mut rt = drag_out_rt(true);
     rt.pointer_move(40.0, 10.0);
@@ -325,7 +325,7 @@ fn a_drag_out_no_host_took_ends_cancelled_on_the_next_frame() {
 }
 
 #[test]
-#[cfg(not(target_os = "ios"))]
+#[cfg(not(any(target_arch = "wasm32", target_os = "ios")))]
 fn a_cancelled_press_ends_a_drag_out_no_host_took() {
     let mut rt = drag_out_rt(true);
     rt.pointer_move(40.0, 10.0);
@@ -348,7 +348,7 @@ fn untaken_drags_started_in_one_turn_end_in_order() {
 }
 
 #[test]
-#[cfg(not(target_os = "ios"))]
+#[cfg(not(any(target_arch = "wasm32", target_os = "ios")))]
 fn a_stale_sessions_end_runs_before_the_next_drags_start() {
     let mut rt = drag_out_rt(true);
     rt.pointer_move(40.0, 10.0);
@@ -369,7 +369,7 @@ fn a_stale_sessions_end_runs_before_the_next_drags_start() {
 }
 
 #[test]
-#[cfg(not(target_os = "ios"))]
+#[cfg(not(any(target_arch = "wasm32", target_os = "ios")))]
 fn a_drag_image_over_the_element_gets_its_unclipped_bounds() {
     fn view(_: &DragOutState, _: &mut Cx<DragOutState>) -> El {
         col().child(col().size(200.0, 100.0).clip_soft(0.0).child(el().size(200.0, 80.0)).child(el().key("row").size(200.0, 40.0)

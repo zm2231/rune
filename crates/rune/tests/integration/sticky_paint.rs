@@ -1,6 +1,9 @@
 //! Headless paint, occlusion, edge-fade, and memo-replay tests for sticky elements.
 
-use rune::render::{Gpu, OFFSCREEN_FORMAT, Offscreen, Renderer};
+#[cfg(not(target_arch = "wasm32"))]
+use rune::render::{Gpu, Offscreen, Renderer};
+#[cfg(not(target_arch = "wasm32"))]
+use rune::render::OFFSCREEN_FORMAT;
 use rune::runtime::ElementInfo;
 use rune::{Color, Cx, El, Env, GrowthSpec, Runtime, ScrollSpec, Shadow, col, el, memo, row, text};
 
@@ -11,6 +14,7 @@ fn find<S: 'static>(rt: &Runtime<S>, key: &str) -> ElementInfo {
         .unwrap_or_else(|| panic!("missing element {key:?}"))
 }
 
+#[cfg(not(target_arch = "wasm32"))]
 fn pixels<S: 'static>(gpu: &Gpu, renderer: &mut Renderer, rt: &mut Runtime<S>, size: (u32, u32)) -> Vec<u8> {
     let target = Offscreen::new(&gpu.device, size.0, size.1);
     renderer.prepare(&gpu.device, &gpu.queue, &mut rt.text.atlas, &rt.instances, size);
@@ -108,6 +112,7 @@ fn occlude_view(s: &OccludeState, _: &mut Cx<OccludeState>) -> El {
         )
 }
 
+#[cfg(not(target_arch = "wasm32"))]
 #[test]
 fn sticky_header_stays_opaque_and_occludes_scrolled_rows_under_edge_fade_and_memo() {
     let scale = 2.0;
@@ -217,9 +222,11 @@ fn sticky_header_inside_memo_growth_row_respects_animated_row_height() {
     );
 }
 
+#[cfg(not(target_arch = "wasm32"))]
 #[derive(Clone, Copy)]
 struct ThreeColumns { rows: bool, alpha: f32 }
 
+#[cfg(not(target_arch = "wasm32"))]
 fn three_columns(s: &ThreeColumns, _: &mut Cx<ThreeColumns>) -> El {
     let mut root = row().size(700.0, 320.0).padding(20.0).gap(20.0).fill(Color::BLACK);
     for column in 0..3 {
@@ -257,6 +264,7 @@ fn three_columns(s: &ThreeColumns, _: &mut Cx<ThreeColumns>) -> El {
     root
 }
 
+#[cfg(not(target_arch = "wasm32"))]
 #[test]
 fn sticky_three_column_repro_orders_rows_before_opaque_or_translucent_headers() {
     let Some(gpu) = Gpu::test_headless() else { return };
@@ -299,9 +307,11 @@ fn sticky_three_column_repro_orders_rows_before_opaque_or_translucent_headers() 
     assert_eq!(differences, vec![0; 3], "opaque headers must occlude all three columns");
 }
 
+#[cfg(not(target_arch = "wasm32"))]
 #[derive(Clone, Copy)]
 struct FadeEdges { edge: usize, fade: f32, explicit: bool }
 
+#[cfg(not(target_arch = "wasm32"))]
 fn fade_edges(s: &FadeEdges, _: &mut Cx<FadeEdges>) -> El {
     let header = el().key("header").size(24.0, 24.0).fill(Color { r: 1.0, g: 0.0, b: 0.0, a: 1.0 });
     let header = match s.edge {
@@ -317,6 +327,7 @@ fn fade_edges(s: &FadeEdges, _: &mut Cx<FadeEdges>) -> El {
     )
 }
 
+#[cfg(not(target_arch = "wasm32"))]
 #[test]
 fn sticky_fade_exemption_is_continuous_on_each_axis_and_preserves_explicit_clips() {
     let Some(gpu) = Gpu::test_headless() else { return };

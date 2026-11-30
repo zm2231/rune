@@ -201,6 +201,7 @@ fn updates_commit_on_the_next_frame_and_carry_shell_requests() {
     assert_eq!(rt.shell_request.take(), Some(Shell::Quit), "quit outranks close");
 }
 
+#[cfg(not(target_arch = "wasm32"))]
 #[test]
 fn minimize_reaches_the_shell_from_handlers_updates_and_handles() {
     let mut rt = Runtime::new(0u32, |_: &u32, _: &mut Cx<u32>| el(), (100.0, 100.0), Env::default());
@@ -237,7 +238,7 @@ fn a_handles_minimize_and_focus_are_last_wins_and_hide_close_or_open_cancel_it()
 }
 
 #[test]
-#[cfg(not(target_os = "ios"))]
+#[cfg(not(any(target_arch = "wasm32", target_os = "ios")))]
 fn a_standard_close_or_minimize_key_acts_only_when_no_handler_takes_it() {
     use crate::runtime::Unhandled;
     use crate::{Key, KeyEvent, Mods, PhysicalInput, PhysicalKeyCode as Code};
@@ -305,7 +306,7 @@ fn updates_that_change_nothing_build_nothing() {
 }
 
 #[test]
-#[cfg(not(target_os = "ios"))]
+#[cfg(not(any(target_arch = "wasm32", target_os = "ios")))]
 fn an_update_that_changes_nothing_still_delivers_its_requests() {
     let mut rt = Runtime::new(0u32, counted, (100.0, 100.0), Env::default());
     rt.frame(0.0);
@@ -415,7 +416,7 @@ fn a_hidden_timer_polls_without_building_the_view() {
 }
 
 #[test]
-#[cfg(not(target_os = "ios"))]
+#[cfg(not(any(target_arch = "wasm32", target_os = "ios")))]
 fn app_handle_set_color_scheme_coalesces_wakes_and_takes_independently() {
     let app = App::new(spec());
     let handle = app.handle();

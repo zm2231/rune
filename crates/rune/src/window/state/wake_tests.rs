@@ -1,7 +1,7 @@
 //! What a drain asks of the window (`WakeWork`) and what a minimize asked for (`Minimize`),
 //! each checked against a literal transcription of the fields and branches they replaced: every
 //! combination of the facts for the first, every short sequence of events for the second.
-#![cfg(not(target_os = "ios"))]
+#![cfg(not(any(target_arch = "wasm32", target_os = "ios")))]
 
 use super::minimize::{HiddenPoll, MinimizeEffect, MinimizeEvent, shell_take, step};
 use super::{Minimize, WakeFacts, WakeWork};

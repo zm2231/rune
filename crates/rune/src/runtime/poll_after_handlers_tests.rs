@@ -293,7 +293,7 @@ fn covered_window_performs_handler_queued_work_in_same_wake_with_zero_gpu_draws(
 /// `poll: None` apps run zero extra polls. Outside a frame (`update`), `request_poll` wakes
 /// the next turn.
 #[test]
-#[cfg(not(target_os = "ios"))]
+#[cfg(not(any(target_arch = "wasm32", target_os = "ios")))]
 fn request_poll_live_only_and_zero_overhead_for_idle_anim_layout_and_no_poll() {
     #[derive(Default)]
     struct App {

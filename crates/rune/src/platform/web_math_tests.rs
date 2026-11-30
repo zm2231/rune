@@ -175,6 +175,7 @@ fn web_gate_skips_suspended_waiting_context_lost_and_moving() {
     assert!(matches!(web_frame_gate(false, WebDrawKind::Gpu, true), Gate::QuietTimer));
 }
 
+#[cfg(not(target_arch = "wasm32"))]
 #[test]
 fn web_acquire_and_miss_policies_distinguish_transient_from_fatal() {
     use crate::window::Missed;
@@ -606,6 +607,7 @@ mod web_frame_host_tests {
         fn prepare_reacquire(&mut self, reason: ReacquireReason, _info: &mut StepInfo) -> bool {
             match reason {
                 ReacquireReason::Reblend => self.reblend(),
+                #[cfg(not(target_arch = "wasm32"))]
                 ReacquireReason::NativeMaterials => true,
                 #[cfg(not(target_arch = "wasm32"))]
                 ReacquireReason::ContentResize => true,

@@ -34,7 +34,7 @@ impl<S: 'static> Runtime<S> {
     /// state the view reads changed, or it asked its `Tx` for what only a frame carries out
     /// or sends on (a scroll or text flight, a `wake_after`, a clipboard write). The host
     /// then asks for a frame if its view is on screen.
-    #[cfg(any(test, target_vendor = "apple"))]
+    #[cfg(any(all(test, not(target_arch = "wasm32")), target_vendor = "apple"))]
     pub(crate) fn trim_memory_with(&mut self, on_rest: Option<fn(&mut S, &mut Tx) -> bool>, renderer: &mut crate::render::Renderer) -> bool {
         self.rest_with(on_rest, Some(renderer), false);
         self.text.trim_memory();

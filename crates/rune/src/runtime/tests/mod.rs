@@ -24,8 +24,10 @@ mod layout_reads;
 mod layout_rows;
 mod line_fills;
 mod loop_dots;
+#[cfg(not(target_arch = "wasm32"))]
 mod loop_slide_box;
 mod loop_sleep;
+#[cfg(not(target_arch = "wasm32"))]
 mod loop_turn;
 mod matched_in_place;
 mod matched_scroll;
@@ -34,6 +36,7 @@ mod matched_zoom;
 mod no_motion;
 mod on_any_press;
 mod on_button;
+#[cfg(not(target_arch = "wasm32"))]
 mod one_snap;
 mod picture_scale;
 mod pointer_drag;
@@ -71,7 +74,7 @@ mod text_indent;
 mod text_keys;
 mod text_quads;
 mod text_rebreak;
-#[cfg(not(target_os = "ios"))]
+#[cfg(not(any(target_arch = "wasm32", target_os = "ios")))]
 mod titlebar_press;
 mod unseen_entrances;
 mod window_wake;

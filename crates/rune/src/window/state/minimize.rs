@@ -1,7 +1,7 @@
 //! A minimize the app asked for: one state, and one step saying when a shell carries it out.
 
 use crate::machine::Effects;
-#[cfg(all(test, not(target_os = "ios")))]
+#[cfg(all(test, not(any(target_arch = "wasm32", target_os = "ios"))))]
 use crate::runtime::Runtime;
 #[cfg(not(any(target_arch = "wasm32", target_os = "ios")))]
 use crate::runtime::RuntimeCore;
@@ -50,7 +50,7 @@ pub(crate) enum MinimizeEffect {
 
 impl Minimize {
     /// Whether an ask waits at all, held or not.
-    #[cfg(test)]
+    #[cfg(all(test, not(target_arch = "wasm32")))]
     pub(crate) fn latched(self) -> bool { !matches!(self, Minimize::None) }
 
     /// What waits for a shell now, dev's `minimize_request`. An ask a hidden poll holds is out
@@ -157,7 +157,7 @@ impl HiddenPoll {
 }
 
 /// A shell step: take what waits, saying whether the window minimizes now.
-#[cfg(all(test, not(target_os = "ios")))]
+#[cfg(all(test, not(any(target_arch = "wasm32", target_os = "ios"))))]
 pub(crate) fn shell_take<S: 'static>(rt: &mut Runtime<S>) -> bool {
     shell_take_core(rt.core_mut())
 }

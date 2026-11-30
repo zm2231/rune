@@ -1,7 +1,9 @@
 use std::sync::Arc;
 
 use super::*;
-use crate::{AppHandle, AppSpec, WindowSpec};
+use crate::AppHandle;
+#[cfg(not(target_arch = "wasm32"))]
+use crate::{AppSpec, WindowSpec};
 
 /// The kinds a handle's requests hold after `ask`.
 fn kinds(ask: impl FnOnce(&AppHandle<()>)) -> Vec<Kind> {
@@ -84,6 +86,7 @@ fn each_handler_request_is_its_kind() {
     assert_eq!(handler_kinds(Some(Shell::Quit), true, 1), [Kind::Opened, Kind::Activation, Kind::Quit]);
 }
 
+#[cfg(not(target_arch = "wasm32"))]
 #[test]
 fn a_handlers_requests_latch_in_the_runtime_until_they_are_taken() {
     let mut rt = crate::Runtime::new((), |_, _| crate::el(), (100.0, 100.0), crate::Env::new(true, 1.0));
@@ -96,6 +99,7 @@ fn a_handlers_requests_latch_in_the_runtime_until_they_are_taken() {
     assert_eq!(handler_kinds(rt.shell_request.take(), rt.host.minimize.field(), 0), []);
 }
 
+#[cfg(not(target_arch = "wasm32"))]
 #[test]
 fn opened_windows_are_taken_so_none_stays_queued() {
     assert!(!crate::is_headless(), "a headless run queues no window");

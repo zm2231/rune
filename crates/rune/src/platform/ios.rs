@@ -6,6 +6,7 @@
 mod accessibility;
 #[cfg(target_os = "ios")]
 mod app;
+#[cfg(not(target_arch = "wasm32"))]
 pub(crate) mod appearance;
 #[cfg(target_os = "ios")]
 mod controller;
@@ -20,6 +21,7 @@ pub(crate) mod links;
 #[cfg(target_os = "ios")]
 mod mount;
 pub(crate) mod notices;
+#[cfg(not(target_arch = "wasm32"))]
 pub(crate) mod overlay;
 pub(crate) mod pacing;
 pub(crate) mod park;

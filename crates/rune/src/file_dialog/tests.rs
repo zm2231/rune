@@ -1,4 +1,5 @@
 use super::*;
+#[cfg(not(target_arch = "wasm32"))]
 #[test]
 fn scripted_dialogs_preserve_order_unicode_paths_and_cancellation() {
     let path = PathBuf::from("/fixture/录音.wav");
@@ -115,7 +116,7 @@ fn a_host_shows_the_dialog_once_and_answers_it_by_id() {
 }
 
 #[test]
-#[cfg(not(target_os = "ios"))]
+#[cfg(not(any(target_arch = "wasm32", target_os = "ios")))]
 fn an_overlay_refuses_file_dialogs() {
     let mut rt = Runtime::new(Import::default(), import, (200.0, 100.0), Env::new(true, 1.0));
     rt.host.native_overlay = true;
@@ -156,6 +157,7 @@ fn closing_or_hiding_cancels_open_and_queued_file_dialogs() {
     );
 }
 
+#[cfg(not(target_arch = "wasm32"))]
 #[test]
 fn scripted_files_preserve_order_unicode_paths_and_cancellation() {
     let first = vec![PathBuf::from("/fixture/录音.csv"), PathBuf::from("/fixture/two.csv")];

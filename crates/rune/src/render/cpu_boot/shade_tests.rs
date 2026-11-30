@@ -1,10 +1,19 @@
-use super::super::{HalfRounding, Pixels, Scene, Target, drift, paint};
+use super::super::{Scene, Target, paint};
+#[cfg(not(target_arch = "wasm32"))]
+use super::super::{HalfRounding, Pixels, drift};
 use super::*;
+#[cfg(not(target_arch = "wasm32"))]
 use crate::color::Color;
-use crate::el::{Direction, El, Shadow, el};
+use crate::el::el;
+#[cfg(not(target_arch = "wasm32"))]
+use crate::el::{Direction, El, Shadow};
 use crate::pixels::ImageAtlas;
-use crate::render::{Gpu, Instance, KIND_INSET, KIND_SHADOW, NO_CLIP, Offscreen, Renderer};
-use crate::runtime::{Cx, Env, Runtime};
+use crate::render::{Instance, KIND_INSET, KIND_SHADOW, NO_CLIP};
+#[cfg(not(target_arch = "wasm32"))]
+use crate::render::{Gpu, Offscreen, Renderer};
+use crate::runtime::{Env, Runtime};
+#[cfg(not(target_arch = "wasm32"))]
+use crate::runtime::Cx;
 use crate::text::Atlas;
 
 fn outer_shadow(rect: [f32; 4], radii: [f32; 4], sigma: f32) -> Instance {
@@ -56,6 +65,7 @@ fn gaussian_blur_box(p: [f32; 2], half: [f32; 2], radii: [f32; 4], sigma: f32) -
     (num / den) as f32
 }
 
+#[cfg(not(target_arch = "wasm32"))]
 fn render_gpu_bgra(gpu: &Gpu, instances: &[Instance], size: (u32, u32), clear: [f32; 4]) -> Vec<u8> {
     let format = wgpu::TextureFormat::Bgra8Unorm;
     let mut renderer = Renderer::new(&gpu.device, format);
@@ -186,6 +196,7 @@ fn shadow_row_matches_per_pixel_shadow_for_mixed_and_equal_corners() {
     }
 }
 
+#[cfg(not(target_arch = "wasm32"))]
 #[test]
 fn mixed_and_rtl_mirrored_shadows_match_gpu_and_mirror_pixels() {
     let (w, h) = (180u32, 96u32);
@@ -392,6 +403,7 @@ fn sub_texel_and_degenerate_image_never_panics() {
     }
 }
 
+#[cfg(not(target_arch = "wasm32"))]
 #[test]
 fn valid_image_matches_gpu_byte_for_byte() {
     use crate::render::KIND_IMAGE;
@@ -460,6 +472,7 @@ fn valid_image_matches_gpu_byte_for_byte() {
     assert!(d.max <= 1, "valid image CPU/GPU max diff > 1: {d:?}");
 }
 
+#[cfg(not(target_arch = "wasm32"))]
 #[test]
 fn pixels_tint_and_nearest_filter_match_gpu_byte_for_byte() {
     use crate::color::Color;
@@ -609,6 +622,7 @@ fn pixels_tint_and_nearest_filter_match_gpu_byte_for_byte() {
     assert!(d.max <= 1, "tinted/nearest CPU/GPU max diff > 1: {d:?}");
 }
 
+#[cfg(not(target_arch = "wasm32"))]
 #[test]
 fn pixels_wrap_extend_repeat_mirror_match_gpu_byte_for_byte() {
     use crate::color::Color;

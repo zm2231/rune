@@ -31,7 +31,7 @@ pub(crate) use configure::configure;
 pub(crate) use configure::ConfigureError;
 #[cfg(not(any(target_arch = "wasm32", target_os = "ios")))]
 pub(crate) use configure::configure_checked;
-#[cfg(all(test, not(target_os = "ios")))]
+#[cfg(all(test, not(any(target_arch = "wasm32", target_os = "ios"))))]
 pub(crate) use configure::{ConfigureErrorKind, classify_scope_error};
 #[cfg(target_arch = "wasm32")]
 pub(crate) use configure::configure_then;
@@ -50,21 +50,21 @@ pub(crate) use pacing::{poll_timer_deadline_core, timer_wants_frame_core};
 pub(crate) use pacing::{Missed, TIMER_FRAME};
 #[cfg(target_os = "windows")]
 pub(crate) use pacing::{motion_wake_wall_core, poll_wake_wall_core};
-#[cfg(all(test, not(target_os = "ios")))]
+#[cfg(all(test, not(any(target_arch = "wasm32", target_os = "ios"))))]
 pub(crate) use pacing::{
     HIDDEN_REFRESH, OCCLUDED_MAX, OCCLUDED_RETRY, TIMEOUT_RETRY, TIMER_FRAME_STALL, timer_deadline,
     timer_wants_frame, wall_wake_deadline,
 };
 #[cfg(not(target_os = "ios"))]
 pub(crate) use presented::Presented;
-#[cfg(all(test, not(target_os = "ios")))]
+#[cfg(all(test, not(any(target_arch = "wasm32", target_os = "ios"))))]
 pub(in crate::window) use presented::composing;
 #[cfg(not(any(target_arch = "wasm32", target_os = "ios")))]
 pub(in crate::window) use redraw::{Redraw, RedrawEffect, RedrawEvent};
 #[cfg(not(any(target_arch = "wasm32", target_os = "ios")))]
 pub(in crate::window) use win::{SurfaceRetries, SurfaceStep, SURFACE_TRIES, Win};
 
-#[cfg(test)]
+#[cfg(all(test, not(target_arch = "wasm32")))]
 #[path = "surface/backoff_tests.rs"]
 mod backoff_tests;
 #[cfg(all(test, target_os = "macos"))]

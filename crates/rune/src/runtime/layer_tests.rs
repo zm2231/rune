@@ -1,16 +1,19 @@
 use super::*;
 use crate::{Color, Cx, El, Env, Live, Runtime, el};
 
+#[cfg(not(target_arch = "wasm32"))]
 pub(super) fn rect(bounds: [f32; 4], color: [f32; 4]) -> Instance {
     Instance { rect: bounds, fill: color, clip: NO_CLIP, params: [0.0, KIND_RECT, 0.0, 1.0], ..Instance::zeroed() }
 }
 
+#[cfg(not(target_arch = "wasm32"))]
 fn group(bounds: [f32; 4], opacity: f32, color: [f32; 4]) -> Vec<Instance> {
     vec![Instance::begin_layer(bounds, NO_CLIP, LayerSpec { opacity, ..Default::default() }),
         rect(bounds, color), rect([bounds[0] + bounds[2] * 0.25, bounds[1], bounds[2] * 0.5, bounds[3]], color),
         Instance::end_layer()]
 }
 
+#[cfg(not(target_arch = "wasm32"))]
 #[test]
 fn raised_children_of_cached_clipped_groups_stay_visible_and_clipped() {
     fn view(_: &(), _: &mut Cx<()>) -> El {
@@ -32,6 +35,7 @@ fn raised_children_of_cached_clipped_groups_stay_visible_and_clipped() {
     }
 }
 
+#[cfg(not(target_arch = "wasm32"))]
 pub(super) fn pixels(gpu: &Gpu, renderer: &Renderer, target: &Offscreen) -> Vec<u8> {
     let mut enc = gpu.device.create_command_encoder(&Default::default());
     renderer.draw(&mut enc, &target.view, [0.0; 4]);
@@ -40,6 +44,7 @@ pub(super) fn pixels(gpu: &Gpu, renderer: &Renderer, target: &Offscreen) -> Vec<
     target.read(&gpu.device)
 }
 
+#[cfg(not(target_arch = "wasm32"))]
 pub(super) fn rgba(linear: [f32; 4]) -> [u8; 4] {
     std::array::from_fn(|i| {
         let v = linear[i];
@@ -48,10 +53,12 @@ pub(super) fn rgba(linear: [f32; 4]) -> [u8; 4] {
     })
 }
 
+#[cfg(not(target_arch = "wasm32"))]
 pub(super) fn near(got: &[u8], want: [u8; 4]) {
     assert!(got.iter().zip(want).all(|(&a,b)| a.abs_diff(b) <= 1), "{got:?} != {want:?}");
 }
 
+#[cfg(not(target_arch = "wasm32"))]
 #[test]
 fn isolated_layers_match_scalar_overlap_crossfade_and_nesting() {
     let Some(gpu) = Gpu::test_headless() else { return };
@@ -114,6 +121,7 @@ fn isolated_layers_match_scalar_overlap_crossfade_and_nesting() {
     assert_eq!(ordinary.layers.pipelines.capacity(), 0);
 }
 
+#[cfg(not(target_arch = "wasm32"))]
 #[test]
 fn leaf_dimming_keeps_container_opacity_isolated() {
     fn view(alpha: &Live<f32>, _: &mut Cx<Live<f32>>) -> El {
@@ -137,6 +145,7 @@ fn leaf_dimming_keeps_container_opacity_isolated() {
     }
 }
 
+#[cfg(not(target_arch = "wasm32"))]
 #[test]
 fn dissolve_keeps_opaque_coverage_and_isolates_each_state() {
     type State = (Live<f32>, Live<f32>);
@@ -204,6 +213,7 @@ fn dissolve_keeps_opaque_coverage_and_isolates_each_state() {
     near(&out[(8*32+16)*4..(8*32+17)*4], [64; 4]);
 }
 
+#[cfg(not(target_arch = "wasm32"))]
 #[test]
 fn dissolve_samples_sequence_opacity_before_selecting_scopes() {
     fn view(_: &(), _: &mut Cx<()>) -> El {
@@ -228,6 +238,7 @@ fn dissolve_samples_sequence_opacity_before_selecting_scopes() {
     }
 }
 
+#[cfg(not(target_arch = "wasm32"))]
 #[test]
 fn dissolve_adds_direct_primitives_and_native_surfaces_then_clamps_before_opacity() {
     use crate::native_surface::{ByteFrame, ColorInfo, Format, NativeSurface, SurfaceDraw, SurfaceFit};
@@ -252,6 +263,7 @@ fn dissolve_adds_direct_primitives_and_native_surfaces_then_clamps_before_opacit
     near(&out[..4], [0,255,0,255]);
 }
 
+#[cfg(not(target_arch = "wasm32"))]
 #[test]
 fn scale_and_fade_reuse_bucket_for_sixty_growing_frames() {
     type State = (Live<f32>, Live<f32>);
@@ -370,6 +382,7 @@ fn single_leaf_groups_keep_the_direct_path_and_springs_stay_live() {
     assert_eq!(rt.stats.commits, commits);
 }
 
+#[cfg(not(target_arch = "wasm32"))]
 #[test]
 fn clipped_single_draw_fades_do_not_allocate_targets() {
     use crate::native_surface::{ByteFrame, ColorInfo, Format, NativeSurface, SurfaceFit};
@@ -439,6 +452,7 @@ fn opacity_motion_samples_group_alpha_until_the_terminal_frame() {
     assert_eq!(rt.stats.commits, commits);
 }
 
+#[cfg(not(target_arch = "wasm32"))]
 #[test]
 fn isolated_layers_preserve_image_video_spring_and_list_order() {
     use crate::native_surface::{ByteFrame, ColorInfo, Format, NativeSurface, SurfaceDraw, SurfaceFit};

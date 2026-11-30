@@ -87,7 +87,7 @@ pub(crate) enum Acquire<D> {
 pub(crate) enum ReacquireReason {
     /// Native system materials (e.g. macOS visual effect views) or hosted native views turned
     /// on during the step; the host rebuilds with them enabled before re-acquiring.
-    #[cfg(any(test, target_os = "macos", target_os = "ios", all(target_os = "windows", feature = "windows-system-material")))]
+    #[cfg(any(all(test, not(target_arch = "wasm32")), target_os = "macos", target_os = "ios", all(target_os = "windows", feature = "windows-system-material")))]
     NativeMaterials,
     /// A handler changed `Tx::set_srgb_blend`; the surface and renderer reconfigure for the new
     /// target format before re-acquiring.

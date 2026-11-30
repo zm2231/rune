@@ -2,15 +2,19 @@
 //! `El::cutout_circle` (preserving single-hole replacement) and `El::cutout_circles` (multiple
 //! intersected circular holes per element).
 
-use rune::render::{
-    Gpu, Instance, KIND_LAYER, KIND_LAYER_END, NO_CLIP, OFFSCREEN_FORMAT, Offscreen, Renderer,
-    cpu_boot,
-};
-use rune::{Color, Cx, El, Env, Runtime, col, el, memo};
+use rune::render::{Instance, KIND_LAYER, KIND_LAYER_END, NO_CLIP};
+#[cfg(not(target_arch = "wasm32"))]
+use rune::render::{Gpu, OFFSCREEN_FORMAT, Offscreen, Renderer, cpu_boot};
+use rune::{Color, Cx, El, Env, Runtime, el, memo};
+#[cfg(not(target_arch = "wasm32"))]
+use rune::col;
 
+#[cfg(not(target_arch = "wasm32"))]
 const BACKDROP: Color = Color { r: 0.15, g: 0.72, b: 0.42, a: 1.0 };
+#[cfg(not(target_arch = "wasm32"))]
 const CHILD_COLOR: Color = Color { r: 0.85, g: 0.25, b: 0.20, a: 1.0 };
 
+#[cfg(not(target_arch = "wasm32"))]
 fn render_cpu<S>(rt: &Runtime<S>, w: u32, h: u32) -> Vec<u8> {
     let scene = cpu_boot::Scene::new(&rt.instances, &rt.text.atlas, &rt.images, (w, h), [0.0; 4]);
     let mut buf = vec![0u8; (w * h * 4) as usize];
@@ -19,6 +23,7 @@ fn render_cpu<S>(rt: &Runtime<S>, w: u32, h: u32) -> Vec<u8> {
     buf
 }
 
+#[cfg(not(target_arch = "wasm32"))]
 fn render_gpu<S>(gpu: &Gpu, rt: &mut Runtime<S>, w: u32, h: u32) -> Vec<u8> {
     let mut renderer = Renderer::new(&gpu.device, OFFSCREEN_FORMAT);
     let target = Offscreen::new(&gpu.device, w, h);
@@ -30,6 +35,7 @@ fn render_gpu<S>(gpu: &Gpu, rt: &mut Runtime<S>, w: u32, h: u32) -> Vec<u8> {
     target.read(&gpu.device)
 }
 
+#[cfg(not(target_arch = "wasm32"))]
 fn px(buf: &[u8], w: u32, x: u32, y: u32) -> [u8; 4] {
     let i = ((y * w + x) * 4) as usize;
     [buf[i], buf[i + 1], buf[i + 2], buf[i + 3]]
@@ -264,6 +270,7 @@ fn cutout_circles_invalidate_memo_reuse_when_holes_change() {
     assert!(layer_markers(&rt.instances).is_empty());
 }
 
+#[cfg(not(target_arch = "wasm32"))]
 #[test]
 fn two_and_four_cutout_circles_punch_holes_and_reveal_backdrop_on_cpu_and_gpu() {
     #[derive(Clone)]
@@ -372,6 +379,7 @@ fn two_and_four_cutout_circles_punch_holes_and_reveal_backdrop_on_cpu_and_gpu() 
     }
 }
 
+#[cfg(not(target_arch = "wasm32"))]
 #[test]
 fn repeated_cutout_circle_still_punches_only_last_hole_on_cpu_and_gpu() {
     fn view(_: &(), _: &mut Cx<()>) -> El {

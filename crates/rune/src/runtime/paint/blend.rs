@@ -37,7 +37,7 @@ impl RuntimeCore {
         self.paint.max_native_materials()
     }
 
-    #[cfg(any(all(test, not(target_os = "ios")), all(unix, not(target_os = "macos"), not(target_os = "ios"), not(target_os = "android"))))]
+    #[cfg(any(all(test, not(any(target_arch = "wasm32", target_os = "ios"))), all(unix, not(target_os = "macos"), not(target_os = "ios"), not(target_os = "android"))))]
     pub(crate) fn set_wayland_blur_materials(&mut self, on: bool) {
         if self.paint.set_wayland_blur_materials(on) {
             self.commit.dirty = true;

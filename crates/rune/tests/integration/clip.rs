@@ -1,6 +1,10 @@
+#[cfg(not(target_arch = "wasm32"))]
 use rune::render::{Gpu, OFFSCREEN_FORMAT, Offscreen, Renderer};
-use rune::{Color, Cx, El, Env, Runtime, ScrollSpec, col, el, text};
+use rune::{Color, Cx, El, Env, Runtime, ScrollSpec, col, el};
+#[cfg(not(target_arch = "wasm32"))]
+use rune::text;
 
+#[cfg(not(target_arch = "wasm32"))]
 fn pixels<S: 'static>(gpu: &Gpu, rt: &mut Runtime<S>, size: (u32, u32)) -> Vec<u8> {
     let mut renderer = Renderer::new(&gpu.device, OFFSCREEN_FORMAT);
     let target = Offscreen::new(&gpu.device, size.0, size.1);
@@ -12,6 +16,7 @@ fn pixels<S: 'static>(gpu: &Gpu, rt: &mut Runtime<S>, size: (u32, u32)) -> Vec<u
     target.read(&gpu.device)
 }
 
+#[cfg(not(target_arch = "wasm32"))]
 fn alpha(px: &[u8], width: u32, x: u32, y: u32) -> u8 {
     px[((y * width + x) * 4 + 3) as usize]
 }
@@ -34,6 +39,7 @@ fn view(s: &S, _: &mut Cx<S>) -> El {
     col().size(100.0, 200.0).child(el().h(40.0)).child(scroll)
 }
 
+#[cfg(not(target_arch = "wasm32"))]
 #[test]
 fn overflowing_scroll_content_stays_inside_the_box_as_it_scrolls() {
     let Some(gpu) = Gpu::test_headless() else { return };
@@ -75,6 +81,7 @@ fn a_press_outside_the_box_misses_clipped_content() {
     assert!(rt.state.pressed, "the visible part still is");
 }
 
+#[cfg(not(target_arch = "wasm32"))]
 #[test]
 fn an_explicit_soft_clip_still_wins() {
     let Some(gpu) = Gpu::test_headless() else { return };
@@ -87,6 +94,7 @@ fn an_explicit_soft_clip_still_wins() {
     assert!(rt.instances.iter().all(|i| i.fade[3] == 0));
 }
 
+#[cfg(not(target_arch = "wasm32"))]
 #[test]
 fn packed_fades_survive_group_layer_projection_without_double_application() {
     fn layered(state: &(f32, bool), _: &mut Cx<(f32, bool)>) -> El {
@@ -119,6 +127,7 @@ fn packed_fades_survive_group_layer_projection_without_double_application() {
     }
 }
 
+#[cfg(not(target_arch = "wasm32"))]
 #[test]
 fn narrower_nested_edge_and_streaming_mask_survive_outer_fades() {
     use rune::render::unpack_fade;
@@ -161,6 +170,7 @@ fn narrower_nested_edge_and_streaming_mask_survive_outer_fades() {
     }
 }
 
+#[cfg(not(target_arch = "wasm32"))]
 fn faded_rows(faded: &bool, _: &mut Cx<bool>) -> El {
     let row = || col().size(120.0, 20.0).clip_fade(0.0, 0.0, 8.0, 0.0)
         .child(text("MMMMMMMMMMMMMM").color(Color::WHITE));
@@ -168,6 +178,7 @@ fn faded_rows(faded: &bool, _: &mut Cx<bool>) -> El {
         .child(row()).child(el().h(20.0)).child(row()).child(el().h(20.0)).child(row())
 }
 
+#[cfg(not(target_arch = "wasm32"))]
 #[test]
 fn nested_row_text_keeps_full_alpha_in_the_middle_of_a_faded_list() {
     let Some(gpu) = Gpu::test_headless() else { return };
@@ -201,6 +212,7 @@ fn nested_row_text_keeps_full_alpha_in_the_middle_of_a_faded_list() {
     }
 }
 
+#[cfg(not(target_arch = "wasm32"))]
 #[test]
 fn a_linear_fade_falls_in_proportion_to_distance_from_the_edge() {
     fn faded(linear: &bool, _: &mut Cx<bool>) -> El {

@@ -6,6 +6,7 @@
 //!   `trim_calls() == 0`).
 //! - `LD_PRELOAD` allocator override: when `RUNE_EXPECT_FOREIGN_ALLOC=1` is set alongside a
 //!   preloaded non-glibc allocator, verifies the runtime probe returns `false` and skips trimming.
+#![cfg(not(target_arch = "wasm32"))]
 
 use std::sync::Mutex;
 

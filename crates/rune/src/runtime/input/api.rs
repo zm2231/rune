@@ -126,7 +126,7 @@ impl<S: 'static> Runtime<S> {
     pub fn pointer_motion(&mut self, dx: f32, dy: f32) { self.core_mut().pointer_motion(dx, dy); }
 
     #[inline(always)]
-    #[cfg(any(test, target_os = "ios"))]
+    #[cfg(any(all(test, not(target_arch = "wasm32")), target_os = "ios"))]
     pub(crate) fn set_pointer_lock_supported(&mut self, supported: bool) { self.core_mut().set_pointer_lock_supported(supported); }
     #[inline(always)]
     pub fn hit_regions(&self) -> &[[f32; 4]] { self.core().hit_regions() }
@@ -379,16 +379,16 @@ impl<S: 'static> Runtime<S> {
     pub fn drop_rejected_hovered(&self) -> Option<String> { self.core().drop_rejected_hovered() }
 
     #[inline(always)]
-    #[cfg(all(test, not(target_os = "ios")))]
+    #[cfg(all(test, not(any(target_arch = "wasm32", target_os = "ios"))))]
     pub(crate) fn take_drag_out(&mut self) -> Option<crate::drag_out::DragOutStart> { self.core_mut().take_drag_out() }
     #[inline(always)]
-    #[cfg(all(test, not(target_os = "ios")))]
+    #[cfg(all(test, not(any(target_arch = "wasm32", target_os = "ios"))))]
     pub(crate) fn drag_end_sink(&self) -> crate::drag_out::DragEnds { self.core().drag_end_sink() }
     #[inline(always)]
-    #[cfg(all(test, not(target_os = "ios")))]
+    #[cfg(all(test, not(any(target_arch = "wasm32", target_os = "ios"))))]
     pub(crate) fn drag_ends_pending(&self) -> bool { self.core().drag_ends_pending() }
     #[inline(always)]
-    #[cfg(all(test, not(target_os = "ios")))]
+    #[cfg(all(test, not(any(target_arch = "wasm32", target_os = "ios"))))]
     pub(crate) fn set_os_drag(&mut self, supported: bool) { self.core_mut().set_os_drag(supported); }
 
     #[cfg(all(test, target_os = "macos"))]
@@ -437,7 +437,7 @@ impl<S: 'static> Runtime<S> {
     #[cfg(test)]
     #[inline(always)]
     pub(crate) fn set_caption(&mut self, caption: Option<crate::titlebar::Caption>) { self.core_mut().set_caption(caption); }
-    #[cfg(all(test, not(target_os = "ios")))]
+    #[cfg(all(test, not(any(target_arch = "wasm32", target_os = "ios"))))]
     #[inline(always)]
     pub(crate) fn set_window_menu_trigger(&mut self, trigger: WindowMenuTrigger) { self.core_mut().set_window_menu_trigger(trigger); }
     #[inline(always)]
@@ -445,13 +445,13 @@ impl<S: 'static> Runtime<S> {
         self.core_mut().headless_chrome(chrome, titlebar, borderless)
     }
     #[inline(always)]
-    #[cfg(all(test, not(target_os = "ios")))]
+    #[cfg(all(test, not(any(target_arch = "wasm32", target_os = "ios"))))]
     pub(crate) fn take_toggle_maximized(&mut self) -> bool { self.core_mut().take_toggle_maximized() }
     #[inline(always)]
-    #[cfg(all(test, not(target_os = "ios")))]
+    #[cfg(all(test, not(any(target_arch = "wasm32", target_os = "ios"))))]
     pub(crate) fn take_full_screen_request(&mut self) -> Option<crate::el::FullScreenRequest> { self.core_mut().take_full_screen_request() }
     #[inline(always)]
-    #[cfg(all(test, not(target_os = "ios")))]
+    #[cfg(all(test, not(any(target_arch = "wasm32", target_os = "ios"))))]
     pub(crate) fn take_window_menu(&mut self) -> Option<WindowMenu> { self.core_mut().take_window_menu() }
 
     #[inline(always)]

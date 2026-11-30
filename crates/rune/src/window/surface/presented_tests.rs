@@ -1,4 +1,4 @@
-#![cfg(not(target_os = "ios"))]
+#![cfg(not(any(target_arch = "wasm32", target_os = "ios")))]
 use super::*;
 use crate::native_surface::{NativeSurface, SurfaceFit, synthetic};
 use crate::{Align, Color, Cx, El, Env, ManualClock, Runtime, Tx, col, el};

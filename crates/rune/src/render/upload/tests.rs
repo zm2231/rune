@@ -1,7 +1,10 @@
 use super::*;
 
+#[cfg(not(target_arch = "wasm32"))]
 const SIZE: (u32, u32) = (64, 32);
+#[cfg(not(target_arch = "wasm32"))]
 const RED: [u8; 4] = [255, 0, 0, 255];
+#[cfg(not(target_arch = "wasm32"))]
 const CLEAR: [u8; 4] = [0, 0, 0, 0];
 
 fn square(x: f32, y: f32) -> Instance {
@@ -19,11 +22,13 @@ fn live_buffers(device: &wgpu::Device) -> isize {
     device.get_internal_counters().hal.buffers.read()
 }
 
+#[cfg(not(target_arch = "wasm32"))]
 fn pixel(pixels: &[u8], x: u32, y: u32) -> [u8; 4] {
     let at = ((y * SIZE.0 + x) * 4) as usize;
     pixels[at..at + 4].try_into().unwrap()
 }
 
+#[cfg(not(target_arch = "wasm32"))]
 #[cfg(feature = "test-gpu-counters")]
 #[test]
 fn a_steady_animating_frame_creates_no_buffers_and_skips_unchanged_globals() {
@@ -61,6 +66,7 @@ fn a_steady_animating_frame_creates_no_buffers_and_skips_unchanged_globals() {
 
 /// Instances that moved far apart are written alone, ones close together as one span, and every
 /// write lands: the frame draws each square where it is now.
+#[cfg(not(target_arch = "wasm32"))]
 #[test]
 fn instances_are_written_in_the_spans_that_changed() {
     let Some(gpu) = Gpu::test_headless() else { return };
@@ -102,6 +108,7 @@ fn instances_are_written_in_the_spans_that_changed() {
 
 /// The upload has no encoder to go into when the first draw is into a caller's pass, and a
 /// caller may submit without `Renderer::submit`.
+#[cfg(not(target_arch = "wasm32"))]
 #[test]
 fn uploads_land_before_a_draw_into_a_callers_pass() {
     let Some(gpu) = Gpu::test_headless() else { return };
@@ -132,6 +139,7 @@ fn uploads_land_before_a_draw_into_a_callers_pass() {
 
 /// Writes recorded into an encoder that is then dropped never land; the next frame sends what
 /// it would otherwise skip as unchanged.
+#[cfg(not(target_arch = "wasm32"))]
 #[test]
 fn a_dropped_encoder_makes_the_next_frame_resend_everything() {
     let Some(gpu) = Gpu::test_headless() else { return };
@@ -154,6 +162,7 @@ fn a_dropped_encoder_makes_the_next_frame_resend_everything() {
 
 /// `Frame::write_buffer`: each write lands ahead of the commands recorded after it, and a frame's
 /// writes share one reused staging chunk rather than making a buffer each, as a queue write would.
+#[cfg(not(target_arch = "wasm32"))]
 #[cfg(feature = "test-gpu-counters")]
 #[test]
 fn compositor_buffer_writes_land_in_order_and_reuse_staging() {
@@ -196,6 +205,7 @@ fn compositor_buffer_writes_land_in_order_and_reuse_staging() {
     }
 }
 
+#[cfg(not(target_arch = "wasm32"))]
 #[test]
 fn a_frame_with_nothing_to_upload_never_touches_the_staging() {
     let Some(gpu) = Gpu::test_headless_or_noop() else { return };
@@ -220,6 +230,7 @@ fn a_frame_with_nothing_to_upload_never_touches_the_staging() {
 
 /// A compositor asking for `IMMEDIATES` gets the adapter's immediate size and can colour a
 /// draw with `set_immediates`, no buffer written.
+#[cfg(not(target_arch = "wasm32"))]
 #[test]
 fn a_device_asked_for_immediates_draws_with_them() {
     let Some(gpu) = Gpu::test_with_features(wgpu::Features::IMMEDIATES) else { return };
@@ -304,6 +315,7 @@ fn same_takes_lists_at_any_word_offset() {
 
 /// Plain rects between images and glyphs keep the batch they're in; only image and glyph pages
 /// start one.
+#[cfg(not(target_arch = "wasm32"))]
 #[test]
 fn batches_break_only_where_the_bound_page_changes() {
     let Some(gpu) = Gpu::test_headless_or_noop() else { return };
@@ -326,6 +338,7 @@ fn batches_break_only_where_the_bound_page_changes() {
 
 /// Frames whose instances only move keep their batches, and their effects see where they moved;
 /// a changed `params`, a longer list or a lost staging batches again.
+#[cfg(not(target_arch = "wasm32"))]
 #[test]
 fn only_a_changed_params_or_length_batches_again() {
     let Some(gpu) = Gpu::test_headless_or_noop() else { return };
@@ -357,6 +370,7 @@ fn only_a_changed_params_or_length_batches_again() {
 /// pages `ImageAtlas::rest` emptied while keeping visible pages resident; hidden/covered rest
 /// (`give_back(true)`) drops every image GPU texture, and the first drawn frame on wake
 /// recreates and uploads them with pixel-exact output.
+#[cfg(not(target_arch = "wasm32"))]
 #[test]
 fn give_back_drops_freed_image_pages_at_rest_and_all_pages_when_hidden_and_wakes_cleanly() {
     use std::sync::Arc;
@@ -483,6 +497,7 @@ fn give_back_drops_freed_image_pages_at_rest_and_all_pages_when_hidden_and_wakes
 
 /// Idle rest (`give_back(false)`) truncates `Renderer::images` and frees the GPU texture when
 /// `ImageAtlas::rest` truncates trailing empty pages (such as a warm first shelf page).
+#[cfg(not(target_arch = "wasm32"))]
 #[test]
 fn give_back_truncates_trailing_empty_image_pages_at_rest() {
     use crate::el::{El, el};
@@ -559,6 +574,7 @@ fn give_back_truncates_trailing_empty_image_pages_at_rest() {
 /// A steady scene showing more than `IMAGE_ATLAS_MAX_PAGES` (16) pages on every frame must keep
 /// all overflow pages resident with zero CPU re-copies and zero GPU texture uploads per frame,
 /// and still compact back under the bound once the visible set shrinks.
+#[cfg(not(target_arch = "wasm32"))]
 #[test]
 fn steady_overflow_image_atlas_uploads_zero_pages_per_frame() {
     use crate::pixels::{IMAGE_ATLAS_MAX_PAGES, ImageAtlas, Pixels};

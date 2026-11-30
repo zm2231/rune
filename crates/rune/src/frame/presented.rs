@@ -179,6 +179,7 @@ impl FramePresentReports {
     }
 
     /// Whether a callback is registered for this window.
+    #[cfg(not(target_arch = "wasm32"))]
     pub(crate) fn wanted(&self) -> bool { self.0.is_some() }
 
     /// Connects the platform completion source (called once when the Metal layer log is created).
@@ -260,7 +261,7 @@ impl FramePresentReports {
         self.0.as_ref().map_or(0, |t| t.pending.len())
     }
 
-    #[cfg(all(test, not(target_os = "ios")))]
+    #[cfg(all(test, not(any(target_arch = "wasm32", target_os = "ios"))))]
     pub(crate) fn is_watching(&self) -> bool {
         self.0.as_ref().is_some_and(|t| t.watch == WatchState::Watching)
     }

@@ -240,7 +240,7 @@ fn a_timer_from_an_earlier_hold_changes_nothing() {
 }
 
 #[test]
-#[cfg(not(target_os = "ios"))]
+#[cfg(not(any(target_arch = "wasm32", target_os = "ios")))]
 fn no_clipboard_reports_a_failed_write_and_wakes() {
     let worker = native::Worker::spawn(|| None::<Board>);
     let (woke, wakes) = mpsc::channel();
@@ -305,6 +305,7 @@ fn a_newer_clone_s_holding_is_never_overwritten_by_an_older_board() {
 
 // r212: nothing is scheduled past the secret's own delay.
 
+#[cfg(not(target_arch = "wasm32"))]
 #[test]
 fn a_failed_clear_schedules_nothing_past_the_delay() {
     // No deadline: an unreadable clipboard gives up at once, and nothing polls.
@@ -358,7 +359,7 @@ impl Backend for Stuck {
 }
 
 #[test]
-#[cfg(not(target_os = "ios"))]
+#[cfg(not(any(target_arch = "wasm32", target_os = "ios")))]
 fn the_worker_s_exit_leaves_no_handle_holding() {
     for (unreadable, refuse, clear_first, expected) in [
         (true, false, false, SecretState::Replaced),

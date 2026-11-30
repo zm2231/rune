@@ -1,13 +1,16 @@
 use super::*;
-use super::tests::{rect, pixels, rgba, near};
+#[cfg(not(target_arch = "wasm32"))]
+use super::tests::{near, pixels, rect, rgba};
 use crate::{Color, Cx, El, Env, Live, Runtime, el};
 
+#[cfg(not(target_arch = "wasm32"))]
 fn filtered(bounds: [f32; 4], sigma: f32) -> Vec<Instance> {
     vec![Instance::begin_layer(bounds, NO_CLIP, LayerSpec { blur: sigma, ..Default::default() }),
         rect(bounds, [1.0; 4]), Instance::end_layer()]
 }
 
 // Independent discrete Gaussian oracle (no paired taps, no renderer bounds/pooling logic).
+#[cfg(not(target_arch = "wasm32"))]
 fn coverage(x: i32, start: i32, end: i32, sigma: f32) -> f32 {
     let radius = (3.0 * sigma).ceil() as i32;
     let weight = |d: i32| (-0.5 * (d as f32 / sigma).powi(2)).exp();
@@ -15,6 +18,7 @@ fn coverage(x: i32, start: i32, end: i32, sigma: f32) -> f32 {
     (-radius..=radius).filter(|d| (start..end).contains(&(x + d))).map(weight).sum::<f32>() / total
 }
 
+#[cfg(not(target_arch = "wasm32"))]
 #[test]
 fn gaussian_pixels_support_offscreen_saturation_and_pooling() {
     let Some(gpu) = Gpu::test_headless() else { return };
@@ -48,6 +52,7 @@ fn gaussian_pixels_support_offscreen_saturation_and_pooling() {
     }
 }
 
+#[cfg(not(target_arch = "wasm32"))]
 #[test]
 fn cached_blur_only_counts_passes_when_it_draws_the_layer() {
     fn view(_: &(), _: &mut Cx<()>) -> El {
@@ -103,6 +108,7 @@ fn blur_live_springs_curves_and_zero_bypass() {
     assert_eq!(rt.instances.len(), 1);
 }
 
+#[cfg(not(target_arch = "wasm32"))]
 #[test]
 fn runtime_keeps_offscreen_blur_sources_and_presence_transitions() {
     fn offscreen(_: &(), _: &mut Cx<()>) -> El {
@@ -142,6 +148,7 @@ fn later_live_blur_binding_replaces_the_earlier_source() {
     assert_eq!(rt.instances[0].params[2], 2.0);
 }
 
+#[cfg(not(target_arch = "wasm32"))]
 #[test]
 fn nested_blur_and_capsule_mask_apply_to_completed_output() {
     let Some(gpu) = Gpu::test_headless() else { return };
@@ -175,6 +182,7 @@ fn nested_blur_and_capsule_mask_apply_to_completed_output() {
     near(&out[(24 * 64 + 20) * 4..(24 * 64 + 21) * 4], [0; 4]);
 }
 
+#[cfg(not(target_arch = "wasm32"))]
 #[test]
 fn nested_targets_bound_ancestor_support_without_losing_halos() {
     let Some(gpu) = Gpu::test_headless() else { return };
@@ -207,6 +215,7 @@ fn nested_targets_bound_ancestor_support_without_losing_halos() {
     assert!(halo, "off-wall source still contributes through all ancestor filters");
 }
 
+#[cfg(not(target_arch = "wasm32"))]
 #[test]
 fn unchanged_blur_reuses_uniforms_and_changed_inputs_refresh_them() {
     let Some(gpu) = Gpu::test_headless() else { return };
@@ -226,6 +235,7 @@ fn unchanged_blur_reuses_uniforms_and_changed_inputs_refresh_them() {
     }
 }
 
+#[cfg(not(target_arch = "wasm32"))]
 #[test]
 fn filtered_video_and_image_page_match_primitive_source() {
     use crate::native_surface::{ByteFrame, ColorInfo, Format, NativeSurface, SurfaceDraw, SurfaceFit};
@@ -268,6 +278,7 @@ fn filtered_video_and_image_page_match_primitive_source() {
     assert_eq!(black[(18 * 64 + 22) * 4 + 3], reference[(18 * 64 + 22) * 4 + 3]);
 }
 
+#[cfg(not(target_arch = "wasm32"))]
 pub(super) fn gpu_time(gpu: &Gpu, mut draw: impl FnMut(&mut wgpu::CommandEncoder, wgpu::RenderPassTimestampWrites<'_>)) -> (f64, f64) {
     const N: u32 = 68;
     let queries = gpu.device.create_query_set(&wgpu::QuerySetDescriptor { label: None, ty: wgpu::QueryType::Timestamp, count: N * 2 });
@@ -299,6 +310,7 @@ pub(super) fn gpu_time(gpu: &Gpu, mut draw: impl FnMut(&mut wgpu::CommandEncoder
     (ms[30], ms[56])
 }
 
+#[cfg(not(target_arch = "wasm32"))]
 #[test]
 #[ignore = "manual 400x40pt pill and oversized 400x120pt stress fixture at 2x"]
 fn pill_blur_gpu_cost() {
@@ -321,6 +333,7 @@ fn pill_blur_gpu_cost() {
     }
 }
 
+#[cfg(not(target_arch = "wasm32"))]
 #[test]
 fn reduced_gaussian_accuracy_and_resolution_boundary_continuity() {
     let Some(gpu) = Gpu::test_headless() else { return };
@@ -347,6 +360,7 @@ fn reduced_gaussian_accuracy_and_resolution_boundary_continuity() {
     }
 }
 
+#[cfg(not(target_arch = "wasm32"))]
 #[test]
 #[ignore = "manual legacy/4pt/equivalent/capped presence-blur comparison and list GPU cost"]
 fn blur_replace_cost_and_appearance() {
@@ -415,6 +429,7 @@ fn blur_replace_cost_and_appearance() {
 }
 
 // Rotate order every sample to avoid attributing a changing shared-worker load to a variant.
+#[cfg(not(target_arch = "wasm32"))]
 fn interleaved_gpu_times(gpu: &Gpu, renderers: &[Renderer], target: &Offscreen) -> Vec<Vec<f64>> {
     let count = 68 * renderers.len() as u32;
     let queries = gpu.device.create_query_set(&wgpu::QuerySetDescriptor { label: None, ty: wgpu::QueryType::Timestamp, count: count * 2 });

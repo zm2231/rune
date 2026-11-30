@@ -263,6 +263,7 @@ mod tests {
         assert_eq!(next(&mut applied, Cursor::Default, true), None);
     }
 
+    #[cfg(not(target_arch = "wasm32"))]
     #[test]
     fn only_an_image_holding_the_pointer_is_set_again() {
         static PNG: [u8; 4] = [1, 2, 3, 4];

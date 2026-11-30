@@ -6,7 +6,9 @@
 //! interior seam darkening, `NonZero` and `EvenOdd` match SVG 2 / Canvas2D on same-winding rings
 //! and self-crossing stars, and subtree zoom / HiDPI scaling preserve both.
 
-use rune::render::{Gpu, Instance, KIND_LAYER, OFFSCREEN_FORMAT, Offscreen, Renderer, cpu_boot};
+use rune::render::{Instance, KIND_LAYER, cpu_boot};
+#[cfg(not(target_arch = "wasm32"))]
+use rune::render::{Gpu, OFFSCREEN_FORMAT, Offscreen, Renderer};
 use rune::{Color, Cx, El, Env, FillRule, Path, Runtime, Shape, canvas, el};
 
 const RED: Color = Color { r: 0.2, g: 0.7, b: 0.3, a: 1.0 };
@@ -19,6 +21,7 @@ fn render_cpu<S>(rt: &Runtime<S>, w: u32, h: u32) -> Vec<u8> {
     buf
 }
 
+#[cfg(not(target_arch = "wasm32"))]
 fn render_gpu<S>(gpu: &Gpu, rt: &mut Runtime<S>, w: u32, h: u32) -> Vec<u8> {
     let mut renderer = Renderer::new(&gpu.device, OFFSCREEN_FORMAT);
     let target = Offscreen::new(&gpu.device, w, h);
@@ -66,6 +69,7 @@ fn pentagram_path(cx: f32, cy: f32, r: f32) -> Path {
         .close()
 }
 
+#[cfg(not(target_arch = "wasm32"))]
 #[test]
 fn compound_frame_leaves_transparent_hole_and_reveals_backdrop() {
     fn view(backdrop: &Option<Color>, _: &mut Cx<Option<Color>>) -> El {
@@ -100,6 +104,7 @@ fn compound_frame_leaves_transparent_hole_and_reveals_backdrop() {
     assert_eq!(px(&cpu_bg, 200, 25, 100), [255, 255, 255, 255]);
 }
 
+#[cfg(not(target_arch = "wasm32"))]
 #[test]
 fn translucent_compound_frame_has_uniform_alpha_without_bridge_seams() {
     fn view(_: &(), _: &mut Cx<()>) -> El {
@@ -207,6 +212,7 @@ fn single_compound_fill_needs_no_layer_when_fading() {
     assert!(!layered(&rt.instances), "single compound fill is non-overlapping and needs no layer");
 }
 
+#[cfg(not(target_arch = "wasm32"))]
 #[test]
 fn svg_path_compound_fill_and_stroke_render_through_runtime() {
     // Two concentric circles built from SVG 2 elliptical arcs (same sweep -> hollow under EvenOdd),

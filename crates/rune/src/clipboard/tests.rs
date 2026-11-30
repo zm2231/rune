@@ -1,13 +1,13 @@
 use super::*;
-#[cfg(not(target_os = "ios"))]
+#[cfg(not(any(target_arch = "wasm32", target_os = "ios")))]
 use super::native::Worker;
 
 #[derive(Default)]
-#[cfg(not(target_os = "ios"))]
+#[cfg(not(any(target_arch = "wasm32", target_os = "ios")))]
 struct State { text: String, revision: u64, clears: usize, drops: usize }
-#[cfg(not(target_os = "ios"))]
+#[cfg(not(any(target_arch = "wasm32", target_os = "ios")))]
 struct Fake { state: Arc<Mutex<State>>, dropped: Option<mpsc::Sender<()>> }
-#[cfg(not(target_os = "ios"))]
+#[cfg(not(any(target_arch = "wasm32", target_os = "ios")))]
 impl Backend for Fake {
     fn write(&mut self, copy: &ClipboardWrite) -> Result<(), String> {
         let mut s = self.state.lock().unwrap();
@@ -18,7 +18,7 @@ impl Backend for Fake {
     fn revision(&self) -> Option<u64> { Some(self.state.lock().unwrap().revision) }
     fn clear(&mut self) -> Result<(), String> { let mut s = self.state.lock().unwrap(); s.text.clear(); s.clears += 1; Ok(()) }
 }
-#[cfg(not(target_os = "ios"))]
+#[cfg(not(any(target_arch = "wasm32", target_os = "ios")))]
 impl Drop for Fake {
     fn drop(&mut self) {
         self.state.lock().unwrap().drops += 1;
@@ -37,7 +37,7 @@ fn copy(m: &MemoryClipboard, text: &str, clear_after: Duration) -> SecretCopy {
 fn text(m: &MemoryClipboard) -> Option<String> { m.text().map(|t| t.to_string()) }
 
 #[test]
-#[cfg(not(target_os = "ios"))]
+#[cfg(not(any(target_arch = "wasm32", target_os = "ios")))]
 fn shutdown_expires_only_our_pending_secret_before_dropping_backend() {
     for replacement in [None, Some("new value"), Some("fixture")] {
         let state = Arc::new(Mutex::new(State::default()));
@@ -59,7 +59,7 @@ fn shutdown_expires_only_our_pending_secret_before_dropping_backend() {
 }
 
 #[test]
-#[cfg(not(target_os = "ios"))]
+#[cfg(not(any(target_arch = "wasm32", target_os = "ios")))]
 fn shutdown_does_not_wait_indefinitely_for_a_blocked_backend() {
     let (entered, waiting) = mpsc::channel();
     let (release, released) = mpsc::channel();
@@ -79,7 +79,7 @@ fn shutdown_does_not_wait_indefinitely_for_a_blocked_backend() {
 
 /// The OS worker reports the write, then notices another app's change on its own.
 #[test]
-#[cfg(not(target_os = "ios"))]
+#[cfg(not(any(target_arch = "wasm32", target_os = "ios")))]
 fn worker_reports_the_write_and_watches_for_outside_changes() {
     let state = Arc::new(Mutex::new(State::default()));
     let shared = state.clone();
@@ -274,6 +274,7 @@ fn windows_pack_dibv5_writes_bottom_up_bgra_with_v5_header() {
 /// A slow image encode must never overwrite newer clipboard content written either by another app
 /// (OS revision advanced during encode) or by a newer in-app write (generation superseded), while
 /// consecutive in-app writes that snapshotted the same initial revision still both land in order.
+#[cfg(not(target_arch = "wasm32"))]
 #[test]
 fn late_image_encode_never_overwrites_newer_external_or_in_app_clipboard_write() {
     #[derive(Clone, Default)]
@@ -345,7 +346,7 @@ fn late_image_encode_never_overwrites_newer_external_or_in_app_clipboard_write()
 
 /// A plain paste leaves an empty clipboard alone; a read always answers.
 #[test]
-#[cfg(not(target_os = "ios"))]
+#[cfg(not(any(target_arch = "wasm32", target_os = "ios")))]
 fn the_worker_answers_reads_with_sanitised_content() {
     let state = Arc::new(Mutex::new(State::default()));
     let shared = state.clone();
@@ -479,6 +480,7 @@ fn memory_clipboard_revision_tracks_writes_clears_and_failures() {
     assert_eq!(m.text(), None);
 }
 
+#[cfg(not(target_arch = "wasm32"))]
 #[test]
 fn system_clipboard_revision_matches_platform_support() {
     let first = revision();
@@ -518,7 +520,7 @@ fn web_files_are_rich_and_text_forms_drop_them() {
 /// `Worker::spawn` runs PNG encoding off the calling thread while reporting `Superseded` on
 /// late overwrites.
 #[test]
-#[cfg(not(target_os = "ios"))]
+#[cfg(not(any(target_arch = "wasm32", target_os = "ios")))]
 fn copy_image_then_reports_outcomes_and_worker_encodes_off_calling_thread() {
     use crate::{col, Cx, El, Env};
     fn view(_: &Vec<Result<(), CopyImageError>>, _: &mut Cx<Vec<Result<(), CopyImageError>>>) -> El { col() }

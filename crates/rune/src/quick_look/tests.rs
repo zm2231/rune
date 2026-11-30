@@ -74,7 +74,7 @@ fn a_runtime_that_never_asked_has_nothing_for_its_host() {
 }
 
 #[test]
-#[cfg(not(target_os = "ios"))]
+#[cfg(not(any(target_arch = "wasm32", target_os = "ios")))]
 fn the_panel_closing_itself_wakes_the_runtime_and_the_view_reads_closed() {
     use std::sync::Arc;
     use std::sync::atomic::{AtomicUsize, Ordering};

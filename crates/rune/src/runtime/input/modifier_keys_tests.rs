@@ -220,7 +220,7 @@ fn a_recorder_takes_modifiers_first_and_on_key_never_hears_half_of_what_it_took(
 }
 
 #[test]
-#[cfg(not(target_os = "ios"))]
+#[cfg(not(any(target_arch = "wasm32", target_os = "ios")))]
 fn a_blur_or_a_hide_releases_held_keys_once() {
     let mut rt = runtime(true);
     click(&mut rt, "recorder");

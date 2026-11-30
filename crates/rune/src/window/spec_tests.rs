@@ -1,5 +1,5 @@
 use super::*;
-#[cfg(not(target_os = "ios"))]
+#[cfg(not(any(target_arch = "wasm32", target_os = "ios")))]
 use winit::dpi::{LogicalSize, Size};
 
 #[test]
@@ -82,7 +82,7 @@ fn window_app_args_override_inherited_scene_and_size() {
 }
 
 #[test]
-#[cfg(not(target_os = "ios"))]
+#[cfg(not(any(target_arch = "wasm32", target_os = "ios")))]
 fn compact_window_overrides_the_legacy_minimum_without_changing_defaults() {
     let defaults = WindowOptions::default().attributes("app", (560.0, 440.0), None, true);
     assert_eq!(defaults.min_inner_size, Some(Size::Logical(LogicalSize::new(420.0, 400.0))));
@@ -100,7 +100,7 @@ fn compact_window_overrides_the_legacy_minimum_without_changing_defaults() {
 }
 
 #[test]
-#[cfg(not(target_os = "ios"))]
+#[cfg(not(any(target_arch = "wasm32", target_os = "ios")))]
 fn maximum_alone_caps_the_inherited_minimum_per_axis() {
     let options = WindowOptions { max_size: Some((320.0, 120.0)), ..Default::default() };
     for (app_min, expected) in [
@@ -114,7 +114,7 @@ fn maximum_alone_caps_the_inherited_minimum_per_axis() {
 }
 
 #[test]
-#[cfg(not(target_os = "ios"))]
+#[cfg(not(any(target_arch = "wasm32", target_os = "ios")))]
 fn default_options_inherit_the_app_minimum() {
     let attrs = WindowOptions::default().attributes("app", (900.0, 600.0), Some((860.0, 560.0)), true);
     assert_eq!(attrs.min_inner_size, Some(Size::Logical(LogicalSize::new(860.0, 560.0))));
@@ -145,7 +145,7 @@ fn windows_transparent_attributes_disable_redirection_bitmap() {
 }
 
 #[test]
-#[cfg(not(target_os = "ios"))]
+#[cfg(not(any(target_arch = "wasm32", target_os = "ios")))]
 fn a_window_that_fits_its_content_has_no_default_minimum_height() {
     let fit = WindowOptions::default().fit_min_size(None);
     assert_eq!(WindowOptions::default().size_limits(fit), ((420.0, 0.0), None));
@@ -155,7 +155,7 @@ fn a_window_that_fits_its_content_has_no_default_minimum_height() {
 }
 
 #[test]
-#[cfg(not(target_os = "ios"))]
+#[cfg(not(any(target_arch = "wasm32", target_os = "ios")))]
 fn forwarded_window_spec_builders_and_map_app_configure_the_inner_app() {
     struct DummyCompositor;
     impl crate::compose::Compositor<()> for DummyCompositor {
@@ -446,7 +446,7 @@ fn app_and_window_spec_ambient_fps_default_and_normalize() {
     assert_eq!(fast, Some(Duration::from_secs_f64(1.0 / 10_000.0)));
 }
 
-#[cfg(not(target_os = "ios"))]
+#[cfg(not(any(target_arch = "wasm32", target_os = "ios")))]
 #[test]
 fn reveal_focus_skips_activation_for_no_activate_windows() {
     use crate::window::host::lifecycle::reveal_focus;
@@ -508,7 +508,7 @@ fn resize_edge_maps_to_winit_direction_and_default_cursors() {
 }
 
 #[test]
-#[cfg(not(target_os = "ios"))]
+#[cfg(not(any(target_arch = "wasm32", target_os = "ios")))]
 fn window_options_attributes_with_theme_sets_preferred_theme_without_changing_default() {
     use winit::window::Theme;
     let default_attrs = WindowOptions::default().attributes("app", (640.0, 480.0), None, true);

@@ -4,7 +4,7 @@
 use std::sync::{Arc, Mutex, Weak, atomic::{AtomicBool, AtomicU32, Ordering}};
 #[cfg(not(any(target_arch = "wasm32", target_os = "ios")))]
 use std::{cell::RefCell, rc::Rc};
-#[cfg(all(test, not(target_os = "ios")))]
+#[cfg(all(test, not(any(target_arch = "wasm32", target_os = "ios"))))]
 use std::time::Duration;
 #[cfg(not(any(target_arch = "wasm32", target_os = "ios")))]
 use crate::time::Instant;
@@ -42,9 +42,9 @@ use crate::tooling::Args;
 use crate::windows::WindowSpec;
 #[cfg(not(target_os = "ios"))]
 use crate::windows::{AnyWindowSpec, Display};
-#[cfg(all(test, not(target_os = "ios")))]
+#[cfg(all(test, not(any(target_arch = "wasm32", target_os = "ios"))))]
 use crate::el::Tx;
-#[cfg(all(test, not(target_os = "ios")))]
+#[cfg(all(test, not(any(target_arch = "wasm32", target_os = "ios"))))]
 use crate::tooling::Chrome;
 
 #[cfg(not(any(target_arch = "wasm32", target_os = "ios")))]
@@ -104,11 +104,11 @@ pub use handle::WindowHandle;
 pub use resize_sync::ResizeSync;
 #[cfg(not(any(target_arch = "wasm32", target_os = "ios")))]
 pub use event_loop::run;
-#[cfg(all(test, not(target_os = "ios")))]
+#[cfg(all(test, not(any(target_arch = "wasm32", target_os = "ios"))))]
 pub(crate) use event_loop::finish_run;
 #[cfg(not(target_os = "ios"))]
 pub(crate) use event_loop::run_windows;
-#[cfg(all(not(target_os = "ios"), any(test, target_os = "windows", all(unix, not(target_os = "android")))))]
+#[cfg(all(not(any(target_arch = "wasm32", target_os = "ios")), any(test, target_os = "windows", all(unix, not(target_os = "android")))))]
 pub(crate) use file_drop::FileStep;
 #[cfg(any(test, target_arch = "wasm32", all(unix, not(target_os = "macos"), not(target_os = "ios"), not(target_os = "android"))))]
 pub(crate) use keys::consumed_from;
@@ -146,7 +146,7 @@ pub(crate) use surface::{Missed, TIMER_FRAME, rebuild_renderer_core};
 pub(crate) use surface::configure_then;
 #[cfg(target_os = "macos")]
 pub(crate) use surface::native::Prime;
-#[cfg(all(test, not(target_os = "ios")))]
+#[cfg(all(test, not(any(target_arch = "wasm32", target_os = "ios"))))]
 pub(crate) use surface::{
     ConfigureErrorKind, classify_scope_error,
     HIDDEN_REFRESH, OCCLUDED_MAX, OCCLUDED_RETRY, TIMEOUT_RETRY, TIMER_FRAME_STALL, TimerFrame,
@@ -163,17 +163,17 @@ pub(crate) use win32::slot;
 
 #[cfg(not(any(target_arch = "wasm32", target_os = "ios")))]
 use host::Host;
-#[cfg(all(test, not(target_os = "ios")))]
+#[cfg(all(test, not(any(target_arch = "wasm32", target_os = "ios"))))]
 use chrome::uses_drag_regions;
-#[cfg(all(test, not(target_os = "ios")))]
+#[cfg(all(test, not(any(target_arch = "wasm32", target_os = "ios"))))]
 use host::setup_waker;
 #[cfg(all(test, feature = "hot"))]
 pub(crate) use host::app::{TypedWindowApp, WindowApp};
-#[cfg(all(test, not(target_os = "ios")))]
+#[cfg(all(test, not(any(target_arch = "wasm32", target_os = "ios"))))]
 use state::{WakeFacts, WakeWork};
 #[cfg(all(test, target_os = "macos"))]
 pub(crate) use surface::LaunchDrawables;
-#[cfg(all(test, not(target_os = "ios")))]
+#[cfg(all(test, not(any(target_arch = "wasm32", target_os = "ios"))))]
 use surface::{SurfaceRetries, composing};
 
 /// Records a presented frame and wakes Windows' deferred ICU word segmenter on the first one.

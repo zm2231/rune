@@ -1,8 +1,8 @@
 use super::*;
 use crate::app::{AppHandle, Shared};
-#[cfg(not(target_os = "ios"))]
+#[cfg(not(any(target_arch = "wasm32", target_os = "ios")))]
 use crate::el::el;
-#[cfg(not(target_os = "ios"))]
+#[cfg(not(any(target_arch = "wasm32", target_os = "ios")))]
 use crate::runtime::{Cx, Env, Runtime};
 
 fn ready(mut f: RegisterUrlScheme) -> Option<Result<(), UrlSchemeError>> {
@@ -22,7 +22,7 @@ fn only_url_schemes_are_claimed() {
 }
 
 #[test]
-#[cfg(not(target_os = "ios"))]
+#[cfg(not(any(target_arch = "wasm32", target_os = "ios")))]
 fn headless_runs_record_the_scheme_and_claim_nothing() {
     let shared = Arc::new(Shared::default());
     let handle = AppHandle { shared: shared.clone() };
@@ -45,7 +45,7 @@ fn a_dropped_request_answers_instead_of_hanging() {
     assert!(matches!(ready(claim), Some(Err(UrlSchemeError::Failed(_)))));
 }
 
-#[cfg(not(any(target_os = "macos", target_os = "windows", target_os = "ios")))]
+#[cfg(not(any(target_arch = "wasm32", target_os = "macos", target_os = "windows", target_os = "ios")))]
 #[test]
 fn a_live_window_elsewhere_answers_unsupported() {
     let shared = Arc::new(Shared::default());

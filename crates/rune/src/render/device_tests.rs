@@ -370,7 +370,7 @@ fn software_fallback_picks_cpu_adapter_offscreen() {
 }
 
 #[test]
-#[cfg(not(target_os = "ios"))]
+#[cfg(not(any(target_arch = "wasm32", target_os = "ios")))]
 fn configure_error_classification_separates_oom_from_refusal() {
     use crate::window::{ConfigureErrorKind, classify_scope_error};
 

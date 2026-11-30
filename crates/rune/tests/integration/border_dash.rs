@@ -1,5 +1,9 @@
-use rune::render::{Gpu, KIND_DASHED, KIND_RECT, OFFSCREEN_FORMAT_LINEAR, Offscreen, Renderer};
-use rune::{Color, Cx, Dash, El, Env, LineCap, Runtime, Shape, canvas, el};
+use rune::render::{KIND_DASHED, KIND_RECT};
+#[cfg(not(target_arch = "wasm32"))]
+use rune::render::{Gpu, OFFSCREEN_FORMAT_LINEAR, Offscreen, Renderer};
+use rune::{Color, Cx, El, Env, LineCap, Runtime, el};
+#[cfg(not(target_arch = "wasm32"))]
+use rune::{Dash, Shape, canvas};
 
 const TOP: Color = Color { r: 1.0, g: 0.0, b: 0.0, a: 1.0 };
 const BOTTOM: Color = Color { r: 0.0, g: 0.0, b: 1.0, a: 1.0 };
@@ -15,20 +19,25 @@ fn frame(build: Build, size: (f32, f32), scale: f32) -> Runtime<Build> {
     rt
 }
 
+#[cfg(not(target_arch = "wasm32"))]
 struct Image {
     rgba: Vec<u8>,
     width: usize,
 }
 
+#[cfg(not(target_arch = "wasm32"))]
 impl Image {
+    #[cfg(not(target_arch = "wasm32"))]
     fn px(&self, x: usize, y: usize) -> [u8; 4] {
         self.rgba[(y * self.width + x) * 4..][..4].try_into().unwrap()
     }
 
+    #[cfg(not(target_arch = "wasm32"))]
     fn alpha(&self, x: usize, y: usize) -> u8 {
         self.px(x, y)[3]
     }
 
+    #[cfg(not(target_arch = "wasm32"))]
     fn centres(&self, y: usize, xs: std::ops::Range<usize>) -> Vec<f32> {
         let mut out = Vec::new();
         let (mut sum, mut weight) = (0.0f32, 0.0f32);
@@ -45,11 +54,13 @@ impl Image {
         out
     }
 
+    #[cfg(not(target_arch = "wasm32"))]
     fn patch(&self, cx: usize, cy: usize) -> Vec<u8> {
         (cy - 2..=cy + 2).flat_map(|y| (cx - 2..=cx + 2).map(move |x| (x, y))).map(|(x, y)| self.alpha(x, y)).collect()
     }
 }
 
+#[cfg(not(target_arch = "wasm32"))]
 fn draw<S>(gpu: &Gpu, rt: &mut Runtime<S>, px: (u32, u32)) -> Image {
     let mut renderer = Renderer::new(&gpu.device, OFFSCREEN_FORMAT_LINEAR);
     let target = Offscreen::with_format(&gpu.device, px.0, px.1, OFFSCREEN_FORMAT_LINEAR);
@@ -61,6 +72,7 @@ fn draw<S>(gpu: &Gpu, rt: &mut Runtime<S>, px: (u32, u32)) -> Image {
     Image { rgba: target.read(&gpu.device), width: px.0 as usize }
 }
 
+#[cfg(not(target_arch = "wasm32"))]
 fn pixels(gpu: &Gpu, build: Build, size: (f32, f32), scale: f32) -> Image {
     let mut rt = frame(build, size, scale);
     draw(gpu, &mut rt, ((size.0 * scale) as u32, (size.1 * scale) as u32))
@@ -103,6 +115,7 @@ fn a_dashed_border_is_its_own_ring_over_the_fill() {
     assert_eq!((ring.params[0], ring.params[1]), (2.0, KIND_RECT), "a zero dash with butt ends draws the border solid");
 }
 
+#[cfg(not(target_arch = "wasm32"))]
 #[test]
 fn dashes_centre_on_corners_and_antialias_like_the_solid_border() {
     let Some(gpu) = Gpu::test_headless() else { return };
@@ -142,14 +155,17 @@ fn dashes_centre_on_corners_and_antialias_like_the_solid_border() {
     assert!(filled.px(dash, 8)[0] > 250, "a dash draws over the fill");
 }
 
+#[cfg(not(target_arch = "wasm32"))]
 fn dotted() -> El {
     el().absolute(8.0, 8.0).size(96.0, 64.0).radius(16.0).border(2.0, RIM).border_dash(0.0, 5.0).border_dash_cap(LineCap::Round)
 }
 
+#[cfg(not(target_arch = "wasm32"))]
 fn dashed_notice() -> El {
     el().absolute(8.0, 8.0).size(150.0, 64.0).radius(10.0).border(1.0, RIM).border_dash(4.0, 3.0)
 }
 
+#[cfg(not(target_arch = "wasm32"))]
 #[test]
 fn every_gap_along_a_side_matches_the_middle_one_included() {
     let Some(gpu) = Gpu::test_headless() else { return };
@@ -168,6 +184,7 @@ fn every_gap_along_a_side_matches_the_middle_one_included() {
     }
 }
 
+#[cfg(not(target_arch = "wasm32"))]
 #[test]
 fn round_dots_are_round_and_alike_at_fractional_scales() {
     let Some(gpu) = Gpu::test_headless() else { return };
@@ -210,6 +227,7 @@ fn top_count(rt: &Runtime<f32>) -> f32 {
     counts(ring.params[3])[0]
 }
 
+#[cfg(not(target_arch = "wasm32"))]
 #[test]
 fn a_growing_box_keeps_its_corners_and_moves_its_dashes_smoothly_but_for_one_step_per_count() {
     let Some(gpu) = Gpu::test_headless() else { return };
@@ -282,10 +300,12 @@ fn a_new_dash_pattern_takes_its_own_count_rather_than_the_held_one() {
     assert_eq!(held(&rt), held(&fresh), "after the change the box counts as a fresh one with the new pattern");
 }
 
+#[cfg(not(target_arch = "wasm32"))]
 fn square(dash: f32, gap: f32, cap: LineCap) -> El {
     el().absolute(4.0, 4.0).size(40.0, 20.0).border(2.0, RIM).border_dash(dash, gap).border_dash_cap(cap)
 }
 
+#[cfg(not(target_arch = "wasm32"))]
 #[test]
 fn round_caps_reach_half_a_border_past_each_dash_and_a_zero_dash_draws_dots() {
     let Some(gpu) = Gpu::test_headless() else { return };
@@ -304,6 +324,7 @@ fn round_caps_reach_half_a_border_past_each_dash_and_a_zero_dash_draws_dots() {
     assert_eq!(dots.alpha(22, 13), 0, "a dot is round, not a dash across the ring");
 }
 
+#[cfg(not(target_arch = "wasm32"))]
 #[test]
 fn a_dashed_stroke_draws_its_dashes() {
     let Some(gpu) = Gpu::test_headless() else { return };

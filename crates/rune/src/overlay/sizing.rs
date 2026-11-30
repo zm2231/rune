@@ -3,7 +3,7 @@
 //! helpers, an explicit Wayland layer-shell `PendingConfigure` state machine, and `OverlayCore`
 //! pre-show measurement and same-frame resize integration.
 
-#[cfg(any(all(test, not(target_os = "ios")), all(unix, not(target_os = "macos"), not(target_os = "ios"), not(target_os = "android"))))]
+#[cfg(any(all(test, not(any(target_arch = "wasm32", target_os = "ios"))), all(unix, not(target_os = "macos"), not(target_os = "ios"), not(target_os = "android"))))]
 use crate::machine::Effects;
 #[cfg(not(target_arch = "wasm32"))]
 use crate::OverlayPlacement;
@@ -209,7 +209,7 @@ pub(crate) fn local_rect_for(
 /// Explicit state machine for Wayland `zwlr_layer_surface_v1` asynchronous content-driven resize
 /// configures: after sending `set_size` + `commit`, holds the previous frame until the compositor
 /// answers with `configure` (including when the compositor clamps or keeps the old size).
-#[cfg(any(all(test, not(target_os = "ios")), all(unix, not(target_os = "macos"), not(target_os = "ios"), not(target_os = "android"))))]
+#[cfg(any(all(test, not(any(target_arch = "wasm32", target_os = "ios"))), all(unix, not(target_os = "macos"), not(target_os = "ios"), not(target_os = "android"))))]
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub(crate) enum WaylandResize {
     #[default]
@@ -217,7 +217,7 @@ pub(crate) enum WaylandResize {
     PendingConfigure { target: (u32, u32) },
 }
 
-#[cfg(any(all(test, not(target_os = "ios")), all(unix, not(target_os = "macos"), not(target_os = "ios"), not(target_os = "android"))))]
+#[cfg(any(all(test, not(any(target_arch = "wasm32", target_os = "ios"))), all(unix, not(target_os = "macos"), not(target_os = "ios"), not(target_os = "android"))))]
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum WaylandResizeEvent {
     RequestResize((u32, u32)),
@@ -225,15 +225,16 @@ pub(crate) enum WaylandResizeEvent {
     Reset,
 }
 
-#[cfg(any(all(test, not(target_os = "ios")), all(unix, not(target_os = "macos"), not(target_os = "ios"), not(target_os = "android"))))]
+#[cfg(any(all(test, not(any(target_arch = "wasm32", target_os = "ios"))), all(unix, not(target_os = "macos"), not(target_os = "ios"), not(target_os = "android"))))]
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum WaylandResizeEffect {
     CommitAndHold((u32, u32)),
     ApplyConfigured((u32, u32)),
 }
 
-#[cfg(any(all(test, not(target_os = "ios")), all(unix, not(target_os = "macos"), not(target_os = "ios"), not(target_os = "android"))))]
+#[cfg(any(all(test, not(any(target_arch = "wasm32", target_os = "ios"))), all(unix, not(target_os = "macos"), not(target_os = "ios"), not(target_os = "android"))))]
 impl WaylandResize {
+    #[cfg(not(target_arch = "wasm32"))]
     pub(crate) fn step(&mut self, event: WaylandResizeEvent) -> Effects<WaylandResizeEffect> {
         match (*self, event) {
             (_, WaylandResizeEvent::Reset) => {
@@ -261,6 +262,7 @@ impl WaylandResize {
         }
     }
 
+    #[cfg(not(target_arch = "wasm32"))]
     #[inline]
     pub(crate) const fn is_pending(self) -> bool {
         matches!(self, Self::PendingConfigure { .. })
@@ -273,7 +275,7 @@ impl WaylandResize {
 /// `OverlayPlacement::Edge`) use `work_area_size` when available (Windows `rcWork`), while
 /// `OverlayPlacement::Rect` and `OverlayPlacement::FullScreen` stay in full `display_size`
 /// coordinates.
-#[cfg(any(all(test, not(target_os = "ios")), target_os = "windows"))]
+#[cfg(any(all(test, not(any(target_arch = "wasm32", target_os = "ios"))), target_os = "windows"))]
 pub(crate) fn target_area_px(
     placement: Option<OverlayPlacement>,
     display_size: (u32, u32),

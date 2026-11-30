@@ -503,7 +503,7 @@ fn caption_button_labels_follow_set_labels_across_states_and_edges() {
 }
 
 #[test]
-#[cfg(not(target_os = "ios"))]
+#[cfg(not(any(target_arch = "wasm32", target_os = "ios")))]
 fn full_screen_requests_latch_and_last_call_wins() {
     use crate::el::{FullScreenRequest, Tx, el};
     use crate::runtime::Runtime;
@@ -573,7 +573,7 @@ fn full_screen_requests_latch_and_last_call_wins() {
 }
 
 #[test]
-#[cfg(not(target_os = "ios"))]
+#[cfg(not(any(target_arch = "wasm32", target_os = "ios")))]
 fn deferred_titlebar_press_machine_holds_until_threshold_and_arms_double_click() {
     use super::{DRAG_THRESHOLD, Event, Pair, Request, TitlebarPress, step};
     use crate::runtime::TitlebarAction;
@@ -948,7 +948,7 @@ mod linux_frame {
         a.iter().zip(b).all(|(a, b)| (a - b).abs() < 1e-3)
     }
 
-    #[cfg(not(target_os = "ios"))]
+    #[cfg(not(any(target_arch = "wasm32", target_os = "ios")))]
     fn click(rt: &mut Runtime<State>, (x, y): (f32, f32), at: f64) {
         rt.pointer_move(x, y);
         rt.pointer_down(x, y);
@@ -956,7 +956,7 @@ mod linux_frame {
         rt.frame(at);
     }
 
-    #[cfg(not(target_os = "ios"))]
+    #[cfg(not(any(target_arch = "wasm32", target_os = "ios")))]
     fn centre([x0, y0, x1, y1]: [f32; 4]) -> (f32, f32) {
         ((x0 + x1) / 2.0, (y0 + y1) / 2.0)
     }
@@ -1058,7 +1058,7 @@ mod linux_frame {
     }
 
     #[test]
-    #[cfg(not(target_os = "ios"))]
+    #[cfg(not(any(target_arch = "wasm32", target_os = "ios")))]
     fn the_pointer_presses_the_buttons_and_a_modal_leaves_the_frame_in_reach() {
         let mut rt = rig(caption("appmenu:minimize,maximize,close", FLOATING));
         let maximize = centre(drawn(&rt, "rune-caption-maximize").expect("maximize"));

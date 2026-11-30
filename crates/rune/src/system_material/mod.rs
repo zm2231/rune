@@ -320,7 +320,7 @@ pub(crate) fn windows_present_draws(rt: &crate::runtime::RuntimeCore) -> &[Mater
 pub(crate) type OnMaterials = Box<dyn FnMut(MaterialFrame<'_>)>;
 
 /// Hands a frame about to present to `ConfiguredOverlay::on_materials`, when one is set.
-#[cfg(any(test, not(any(target_arch = "wasm32", target_os = "ios"))))]
+#[cfg(all(not(target_arch = "wasm32"), any(test, not(target_os = "ios"))))]
 pub(crate) fn announce(hook: &mut Option<OnMaterials>, rt: &crate::runtime::RuntimeCore) {
     if let Some(hook) = hook {
         let (draws, scale) = present_draws(rt);

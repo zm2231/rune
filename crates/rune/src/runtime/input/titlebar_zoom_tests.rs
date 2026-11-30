@@ -3,11 +3,16 @@
 //! after the toggle completes still toggle normally.
 #![cfg(not(target_os = "ios"))]
 
+#[cfg(not(target_arch = "wasm32"))]
 use std::time::Duration;
 
 use super::{Event, Request, TitlebarPress, step};
+#[cfg(not(target_arch = "wasm32"))]
 use crate::el::{col, el};
-use crate::runtime::{Runtime, TitlebarAction};
+use crate::runtime::TitlebarAction;
+#[cfg(not(target_arch = "wasm32"))]
+use crate::runtime::Runtime;
+#[cfg(not(target_arch = "wasm32"))]
 use crate::{Cx, El, Env};
 
 const POINT: (f32, f32) = (200.0, 20.0);
@@ -116,6 +121,7 @@ fn pure_machine_native_band_empty_drops_stale_clicks_and_non_blocking_toggle_pre
     );
 }
 
+#[cfg(not(target_arch = "wasm32"))]
 #[test]
 fn host_seam_counts_one_zoom_and_one_drag_for_five_queued_double_clicks_then_allows_deliberate_toggle() {
     fn view(_: &(), _: &mut Cx<()>) -> El {

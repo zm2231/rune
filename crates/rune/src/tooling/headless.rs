@@ -18,7 +18,7 @@ use app::{HeadlessApp, TypedHeadlessApp};
 pub(in crate::tooling) use frame::{step_window_frame, take_window_frame};
 use frame::{FrameShot, HeadlessFrame, HeadlessLoop};
 
-#[cfg(all(test, not(target_os = "ios")))]
+#[cfg(all(test, not(any(target_arch = "wasm32", target_os = "ios"))))]
 pub(crate) use crate::render::surface_alpha::straight_alpha;
 
 struct HeadlessPrep {
@@ -144,7 +144,7 @@ pub(crate) fn headless_window_spec<S: 'static>(mut app: crate::app::App<S>, opti
     try_headless_configured(app, args, transparent).map_err(StartError::Headless)
 }
 
-#[cfg(test)]
+#[cfg(all(test, not(target_arch = "wasm32")))]
 pub(crate) fn headless_configured<S: 'static>(app: crate::app::App<S>, args: Args, transparent: bool) {
     if let Err(error) = try_headless_configured(app, args, transparent) {
         panic!("{error}");

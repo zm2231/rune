@@ -1,4 +1,4 @@
-#![cfg(not(target_os = "ios"))]
+#![cfg(not(any(target_arch = "wasm32", target_os = "ios")))]
 use crate::el::{col, el, row, text};
 use crate::runtime::{Runtime, TitlebarAction, TouchPhase, WindowMenu, WindowMenuTrigger};
 use crate::{Cx, El, Env};

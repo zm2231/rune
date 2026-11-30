@@ -136,7 +136,7 @@ impl Slot {
     pub(super) fn released(&self, report: Report) { self.step(SecretEvent::Released(report)); }
     pub(super) fn cancelled(&self) -> bool { matches!(*lock(&self.secret), Secret::Cancelled { .. }) }
     fn state(&self) -> SecretState { lock(&self.secret).report().shown() }
-    #[cfg(test)]
+    #[cfg(all(test, not(target_arch = "wasm32")))]
     pub(super) fn snapshot(&self) -> Secret { lock(&self.secret).clone() }
 }
 

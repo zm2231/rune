@@ -317,6 +317,7 @@ fn virtual_desktop_window_follows_fit_content_height_and_resize_window() {
     assert_eq!(w.frame()[2..4], [360.0, 130.0], "Tx::resize_window_instant resizes virtual desktop window");
 }
 
+#[cfg(not(target_arch = "wasm32"))]
 #[test]
 fn virtual_desktop_reports_frames_to_on_frame_encoded() {
     if !crate::render::Gpu::test_adapter_available() { return; }

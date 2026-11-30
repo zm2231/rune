@@ -164,6 +164,7 @@ pub(super) struct Requests {
 #[cfg(all(test, not(target_os = "ios")))]
 impl Requests {
     /// Whether the latest request shows (`Some(true)`) or hides the overlay.
+    #[cfg(not(target_arch = "wasm32"))]
     pub fn visible(&self) -> Option<bool> { self.visibility.map(|v| matches!(v, Visibility::Show(_))) }
 }
 

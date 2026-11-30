@@ -58,7 +58,7 @@ pub(super) struct DamageState {
     #[cfg(target_arch = "wasm32")]
     cycle: Option<((u64, (u32, u32)), Result<Cull, &'static str>)>,
     /// The paint `arm_loop` last looked for layers in, and whether it holds any.
-    #[cfg(any(target_os = "windows", test))]
+    #[cfg(any(target_os = "windows", all(test, not(target_arch = "wasm32"))))]
     loop_layers: Option<(u64, bool)>,
     /// Whether a run of the armed rectangles holds a layer's scope.
     layers_reached: bool,
@@ -159,7 +159,7 @@ impl Renderer {
     /// paint `paint`'s. Arms the pixels they drew on and draw on now, each redrawn with every
     /// instance in one draw clipped to it, the way the whole frame draws there. Returns those
     /// rectangles (x0, y0, x1, y1) to present, or why this frame draws whole.
-    #[cfg(any(target_os = "windows", test))]
+    #[cfg(any(target_os = "windows", all(test, not(target_arch = "wasm32"))))]
     #[allow(clippy::too_many_arguments)]
     pub(crate) fn arm_loop(&mut self, device: &wgpu::Device, queue: &wgpu::Queue, paint: u64, instances: &[Instance], patched: &[u32], clear: [f32; 4], size: (u32, u32), format: wgpu::TextureFormat) -> Result<Vec<[i32; 4]>, &'static str> {
         #[cfg(feature = "frame-profile")]
@@ -442,6 +442,6 @@ fn cull_runs(instances: &[Instance], units: &Units, rects: &[[i32; 4]], always: 
     (rects.iter().map(|r| [r[0] as u32, r[1] as u32, (r[2] - r[0]) as u32, (r[3] - r[1]) as u32]).collect(), runs, layers)
 }
 
-#[cfg(test)]
+#[cfg(all(test, not(target_arch = "wasm32")))]
 #[path = "damaged_tests.rs"]
 mod tests;

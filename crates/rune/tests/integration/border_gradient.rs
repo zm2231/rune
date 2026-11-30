@@ -1,4 +1,6 @@
-use rune::render::{Gpu, Instance, KIND_GRADIENT, KIND_RECT, OFFSCREEN_FORMAT_LINEAR, Offscreen, Renderer};
+use rune::render::{Instance, KIND_GRADIENT, KIND_RECT};
+#[cfg(not(target_arch = "wasm32"))]
+use rune::render::{Gpu, OFFSCREEN_FORMAT_LINEAR, Offscreen, Renderer};
 use rune::{Color, Cx, El, Env, Runtime, el};
 
 const TOP: Color = Color { r: 1.0, g: 0.0, b: 0.0, a: 1.0 };
@@ -12,6 +14,7 @@ enum Mode {
     Gradient,
     BorderThenGradient,
     GradientThenBorder,
+    #[cfg(not(target_arch = "wasm32"))]
     RimGradient,
     RimBorder,
     SolidBottom,
@@ -23,6 +26,7 @@ fn view(mode: &Mode, _: &mut Cx<Mode>) -> El {
         Mode::Gradient => capsule.border_gradient(0.5, TOP, BOTTOM),
         Mode::BorderThenGradient => capsule.border(1.0, RIM).border_gradient(0.5, TOP, BOTTOM),
         Mode::GradientThenBorder => capsule.border_gradient(0.5, TOP, BOTTOM).border(1.0, RIM),
+        #[cfg(not(target_arch = "wasm32"))]
         Mode::RimGradient => capsule.fill(DARK).border_gradient(0.5, RIM, RIM),
         Mode::RimBorder => capsule.fill(DARK).border(0.5, RIM),
         Mode::SolidBottom => capsule.border(0.5, BOTTOM),
@@ -41,6 +45,7 @@ fn ring(rt: &Runtime<Mode>) -> Instance {
     *rt.instances.iter().find(|i| i.params[0] > 0.0).expect("a border instance")
 }
 
+#[cfg(not(target_arch = "wasm32"))]
 fn pixels(gpu: &Gpu, rt: &mut Runtime<Mode>) -> Vec<u8> {
     let size = (136, 44);
     let mut renderer = Renderer::new(&gpu.device, OFFSCREEN_FORMAT_LINEAR);
@@ -106,6 +111,7 @@ fn solid_border_springs_from_a_gradient_without_moving_a_settled_bottom() {
     assert_eq!((i.params[1], i.border, i.uv), (KIND_RECT, bottom, [0.0; 4]));
 }
 
+#[cfg(not(target_arch = "wasm32"))]
 #[test]
 fn border_gradient_pixels_run_top_to_bottom_with_border_coverage() {
     let Some(gpu) = Gpu::test_headless() else { return };

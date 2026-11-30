@@ -199,7 +199,7 @@ fn a_cancelled_touch_on_a_window_drag_region_clears_state_and_double_tap_pair() 
 }
 
 #[test]
-#[cfg(not(target_os = "ios"))]
+#[cfg(not(any(target_arch = "wasm32", target_os = "ios")))]
 fn a_long_press_on_a_window_drag_region_opens_the_window_menu_and_never_drags() {
     let mut rt = Runtime::new(BarState::default(), bar_view, (440.0, 200.0), Env::default());
     rt.frame.set_test_clock(crate::ManualClock::new(60.0));

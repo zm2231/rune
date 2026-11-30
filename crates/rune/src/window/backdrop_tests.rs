@@ -1,7 +1,9 @@
 use std::cell::Cell;
 use std::rc::Rc;
 
-use crate::window::{WakeEvent, WindowHandle};
+#[cfg(not(target_arch = "wasm32"))]
+use crate::window::WakeEvent;
+use crate::window::WindowHandle;
 use crate::{
     App, AppSpec, Color, Cx, El, Env, OverlayOptions, OverlaySpec, Runtime, WindowBackdrop,
     WindowOptions, WindowSpec, el, memo,
@@ -365,6 +367,7 @@ fn window_backdrop_supported_defaults_memo_invalidates_and_clear_chrome_resets()
     assert!(!blur_sup.get());
 }
 
+#[cfg(not(target_arch = "wasm32"))]
 #[test]
 fn translucent_blur_window_redraw_does_not_ghost_previous_text() {
     // Wayland translucent GPU windows draw whole frames with `LoadOp::Clear([0, 0, 0, 0])`

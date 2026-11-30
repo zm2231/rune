@@ -1,13 +1,13 @@
-#[cfg(all(test, not(target_os = "ios")))]
+#[cfg(all(test, not(any(target_arch = "wasm32", target_os = "ios"))))]
 use crate::compose::Compositor;
-#[cfg(all(test, not(target_os = "ios")))]
+#[cfg(all(test, not(any(target_arch = "wasm32", target_os = "ios"))))]
 use crate::runtime::Runtime;
 #[cfg(not(target_os = "ios"))]
 use crate::runtime::RuntimeCore;
 
 /// Whether a compositor draws motion of its own (`Compositor::animating`): its window never
 /// rests, and a due timer draws.
-#[cfg(all(test, not(target_os = "ios")))]
+#[cfg(all(test, not(any(target_arch = "wasm32", target_os = "ios"))))]
 pub(in crate::window) fn composing<S: 'static>(comp: Option<&dyn Compositor<S>>) -> bool {
     comp.is_some_and(|c| c.animating())
 }
@@ -38,7 +38,7 @@ impl Presented {
     /// the running display link's next tick; `rests`: the window may rest on this frame (shown,
     /// and no trace counting frames). A frame that left work for the next one doesn't settle:
     /// a compositor may update or invalidate the state while it draws.
-    #[cfg(test)]
+    #[cfg(all(test, not(target_arch = "wasm32")))]
     #[inline(always)]
     pub(in crate::window) fn settle<S: 'static>(this: &mut Option<Self>, rt: &Runtime<S>, config: &wgpu::SurfaceConfiguration,
         moving: bool, next_tick: Option<crate::time::Instant>, rests: bool, composed: bool) -> bool {
@@ -55,7 +55,7 @@ impl Presented {
     }
 
     #[inline(always)]
-    #[cfg(test)]
+    #[cfg(all(test, not(target_arch = "wasm32")))]
     pub(crate) fn record<S: 'static>(this: &mut Option<Self>, rt: &Runtime<S>, config: &wgpu::SurfaceConfiguration, composed: bool) {
         Self::record_core(this, rt.core(), config, composed);
     }
@@ -83,7 +83,7 @@ impl Presented {
     /// moves or waits, no timer wants the display link's next tick (`next_tick`), and it draws
     /// what this frame did.
     #[inline(always)]
-    #[cfg(test)]
+    #[cfg(all(test, not(target_arch = "wasm32")))]
     pub(crate) fn unchanged<S: 'static>(&self, rt: &Runtime<S>, config: &wgpu::SurfaceConfiguration, animating: bool,
         next_tick: Option<crate::time::Instant>) -> bool {
         self.unchanged_core(rt.core(), config, animating, next_tick)
@@ -99,7 +99,7 @@ impl Presented {
     /// Whether `rt`'s built frame draws what this one did: the same instances and
     /// `SurfaceDraw` stamps into the same surface, with no glyph or image upload waiting, and
     /// nothing drawn outside them (a compositor, native materials).
-    #[cfg(test)]
+    #[cfg(all(test, not(target_arch = "wasm32")))]
     #[inline(always)]
     pub(in crate::window) fn same<S: 'static>(&self, rt: &Runtime<S>, config: &wgpu::SurfaceConfiguration) -> bool {
         self.same_core(rt.core(), config)

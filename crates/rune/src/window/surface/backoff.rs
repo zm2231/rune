@@ -121,6 +121,6 @@ impl Backoff {
 
     /// A window whose occluded and hidden waits start at `occluded` and `hidden`, as a long
     /// occluded spell or a test leaves them.
-    #[cfg(all(test, not(target_os = "ios")))]
+    #[cfg(all(test, not(any(target_arch = "wasm32", target_os = "ios"))))]
     pub(crate) fn seeded(occluded: Duration, hidden: Duration) -> Self { Backoff { at: None, occluded, hidden } }
 }

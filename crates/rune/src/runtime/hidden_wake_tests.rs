@@ -21,9 +21,9 @@ fn reach_next_timer<S>(rt: &mut Runtime<S>) {
 
 #[derive(Default)]
 struct CoveredTabApp {
-    #[cfg(not(target_os = "ios"))]
+    #[cfg(not(any(target_arch = "wasm32", target_os = "ios")))]
     next: f64,
-    #[cfg(not(target_os = "ios"))]
+    #[cfg(not(any(target_arch = "wasm32", target_os = "ios")))]
     sent: u32,
     polls: Vec<f64>,
     focuses: Vec<(&'static str, f64)>,
@@ -46,7 +46,7 @@ fn covered_tab_view(_: &CoveredTabApp, _: &mut Cx<CoveredTabApp>) -> El {
     col().children([btn("one"), btn("two"), btn("three"), btn("four"), btn("five"), btn("six")])
 }
 
-#[cfg(not(target_os = "ios"))]
+#[cfg(not(any(target_arch = "wasm32", target_os = "ios")))]
 fn covered_tab_poll(s: &mut CoveredTabApp, now: f64, tx: &mut Tx) -> bool {
     s.polls.push(now);
     if s.next == 0.0 {
@@ -69,7 +69,7 @@ fn covered_tab_poll(s: &mut CoveredTabApp, now: f64, tx: &mut Tx) -> bool {
 /// without waiting for the next timer or uncover, and with zero GPU draws or submissions.
 /// Uncovering finds no stale queued input.
 #[test]
-#[cfg(not(target_os = "ios"))]
+#[cfg(not(any(target_arch = "wasm32", target_os = "ios")))]
 fn covered_window_poll_send_key_delivers_each_key_in_same_wake_with_poll_clock() {
     #[cfg(feature = "test-gpu-counters")]
     let gpu = crate::render::Gpu::try_new(crate::render::Gpu::wgpu_instance(), None).ok();

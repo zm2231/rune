@@ -1,7 +1,7 @@
 //! Bounded painter scopes. The ordinary path retains its instance buffer, batches and pass;
 //! only scopes requiring isolation acquire a target. Scope records are also compositor fences.
 use super::*;
-#[cfg(test)]
+#[cfg(all(test, not(target_arch = "wasm32")))]
 use bytemuck::Zeroable;
 use std::ops::Range;
 
@@ -21,7 +21,7 @@ const SPARE_BYTES: u64 = 32 * 1024 * 1024;
 /// Maximum width or height of a cached subtree's offscreen texture in device pixels.
 const MAX_CACHE_DIM: u32 = 4096;
 
-#[cfg(test)]
+#[cfg(all(test, not(target_arch = "wasm32")))]
 #[path = "layers/plan_frame_tests.rs"]
 mod plan_frame_tests;
 #[cfg(test)]
@@ -36,13 +36,13 @@ mod filter_tests;
 #[cfg(test)]
 #[path = "../runtime/rounded_clip_tests.rs"]
 mod rounded_clip_tests;
-#[cfg(test)]
+#[cfg(all(test, not(target_arch = "wasm32")))]
 #[path = "continuous_corner_tests.rs"]
 mod continuous_corner_tests;
-#[cfg(test)]
+#[cfg(all(test, not(target_arch = "wasm32")))]
 #[path = "layer_show_tests.rs"]
 mod show_tests;
-#[cfg(test)]
+#[cfg(all(test, not(target_arch = "wasm32")))]
 #[path = "layer_rebind_tests.rs"]
 mod rebind_tests;
 
@@ -142,7 +142,7 @@ impl Layers {
     }
 
     /// Test-only: the most live target bytes the last frame held at once.
-    #[cfg(test)]
+    #[cfg(all(test, not(target_arch = "wasm32")))]
     pub(super) fn peak_bytes(&self) -> u64 { self.peak }
 
     /// Makes every blurred layer write its blur uniforms again on its next prepare.
@@ -377,7 +377,7 @@ impl Renderer {
     }
 
     /// Test-only: number of spare layer targets currently parked for reuse.
-    #[cfg(test)]
+    #[cfg(all(test, not(target_arch = "wasm32")))]
     pub(crate) fn spare_layers(&self) -> usize {
         self.layers.spare.len()
     }

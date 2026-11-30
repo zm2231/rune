@@ -116,7 +116,7 @@ impl CpuFirst {
     }
 
     /// Effective mode on desktop, resolving `RUNE_CPU_FIRST` over `self`.
-    #[cfg(any(test, target_os = "windows", all(unix, not(target_os = "macos"), not(target_os = "ios"), not(target_os = "android"))))]
+    #[cfg(any(all(test, not(target_arch = "wasm32")), target_os = "windows", all(unix, not(target_os = "macos"), not(target_os = "ios"), not(target_os = "android"))))]
     pub(crate) fn effective(self) -> Self {
         self.resolve(crate::env::var("RUNE_CPU_FIRST").as_deref())
     }
@@ -184,7 +184,7 @@ impl CpuFirst {
 
     /// Whether a Linux CPU window whose GPU job permanently failed (`GpuJob::Failed`) should paint
     /// a degradable `NeedsGpu` frame without its GPU-only modifier instead of aborting forever.
-    #[cfg(any(test, all(unix, not(target_os = "macos"), not(target_os = "ios"), not(target_os = "android"))))]
+    #[cfg(any(all(test, not(target_arch = "wasm32")), all(unix, not(target_os = "macos"), not(target_os = "ios"), not(target_os = "android"))))]
     pub(crate) const fn linux_degraded_when_gpu_failed(
         gpu_failed: bool,
         reason: crate::render::cpu_boot::NeedsGpu,

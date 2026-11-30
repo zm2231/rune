@@ -88,6 +88,7 @@ pub(crate) fn asked_by_handlers(shell: Option<Shell>, minimize: bool, opened: us
 
 /// Takes the windows `rune::open_window` queued on this thread, which no event loop here
 /// starts, and says how many there were: left queued, each would keep its state for good.
+#[cfg(not(target_arch = "wasm32"))]
 pub(crate) fn take_opened() -> usize {
     crate::windows::take_opened().len()
 }

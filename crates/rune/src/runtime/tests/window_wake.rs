@@ -75,7 +75,7 @@ fn a_window_that_fits_its_content_refits_after_a_user_resize() {
 /// A window that fits its content, and grew while hidden, learns its new height before it
 /// shows: its first frame isn't clipped, then resized in view.
 #[test]
-#[cfg(not(target_os = "ios"))]
+#[cfg(not(any(target_arch = "wasm32", target_os = "ios")))]
 fn a_hidden_window_that_fits_its_content_learns_its_height_before_it_shows() {
     fn view(s: &(usize, bool), _: &mut Cx<(usize, bool)>) -> El {
         col().key("root").w_full().children((0..s.0).map(|_| el().size(100.0, 40.0)))

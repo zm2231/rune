@@ -109,7 +109,7 @@ impl RuntimeCore {
     /// Drops uploaded image atlas pages and every `Pixels` reference kept in the last committed
     /// tree and memo cache, marking the view dirty so the next frame rebuilds and re-uploads any
     /// image the view still shows.
-    #[cfg(any(all(test, not(target_os = "ios")), all(unix, not(target_os = "macos"), not(target_os = "ios"), not(target_os = "android"))))]
+    #[cfg(any(all(test, not(any(target_arch = "wasm32", target_os = "ios"))), all(unix, not(target_os = "macos"), not(target_os = "ios"), not(target_os = "android"))))]
     pub(crate) fn drop_images(&mut self) {
         let mut dropped = self.images.clear();
         let has_tree_pixels = self.tree.nodes.iter().any(|n| {

@@ -557,6 +557,7 @@ fn kind_runs_matches_reference_across_valid_none_and_out_of_bounds_spans() {
     }
 }
 
+#[cfg(not(target_arch = "wasm32"))]
 #[test]
 fn gpu_spring_opacity_folding_matches_cpu_across_all_kinds() {
     use crate::gpu::springs::{Node, Track};

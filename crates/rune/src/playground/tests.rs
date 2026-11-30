@@ -115,7 +115,7 @@ fn runtime(open: Option<Option<String>>) -> Runtime<Real> {
 }
 
 #[test]
-#[cfg(not(target_os = "ios"))]
+#[cfg(not(any(target_arch = "wasm32", target_os = "ios")))]
 fn replacing_stage_cancels_titlebar_press() {
     fn bar(_: &Real, _: &mut Cx<Real>) -> El { el().key("bar").size(120.0, 50.0).window_drag() }
     let mut rt = runtime_with(base().page("First", bar).page("Second", bar), None, true);

@@ -1,15 +1,15 @@
 //! `App::on_frame_encoded`: reports carry what the window said, and reporting decides nothing.
 use std::cell::RefCell;
-#[cfg(not(target_os = "ios"))]
+#[cfg(not(any(target_arch = "wasm32", target_os = "ios")))]
 use std::time::Duration;
 
 use super::*;
 use crate::{App, AppSpec, WindowSpec};
 
-#[cfg(not(target_os = "ios"))]
+#[cfg(not(any(target_arch = "wasm32", target_os = "ios")))]
 type Log = Rc<RefCell<Vec<FrameEncoded>>>;
 
-#[cfg(not(target_os = "ios"))]
+#[cfg(not(any(target_arch = "wasm32", target_os = "ios")))]
 fn logging() -> (Log, OnFrameEncoded) {
     let log = Log::default();
     let sink = log.clone();
@@ -17,7 +17,7 @@ fn logging() -> (Log, OnFrameEncoded) {
 }
 
 #[test]
-#[cfg(not(target_os = "ios"))]
+#[cfg(not(any(target_arch = "wasm32", target_os = "ios")))]
 fn reports_number_each_frame_of_their_window() {
     let (log, hook) = logging();
     let mut reports = FrameReports::new(Some(hook), Some("main"));
@@ -40,7 +40,7 @@ fn reports_number_each_frame_of_their_window() {
 }
 
 #[test]
-#[cfg(not(target_os = "ios"))]
+#[cfg(not(any(target_arch = "wasm32", target_os = "ios")))]
 fn a_drawn_frame_splits_its_work_into_update_and_encode() {
     let (log, hook) = logging();
     let mut reports = FrameReports::new(Some(hook), Some("main"));
@@ -62,7 +62,7 @@ fn a_drawn_frame_splits_its_work_into_update_and_encode() {
 }
 
 #[test]
-#[cfg(not(target_os = "ios"))]
+#[cfg(not(any(target_arch = "wasm32", target_os = "ios")))]
 fn reports_carry_the_display_refresh_the_host_last_set() {
     let (log, hook) = logging();
     let mut reports = FrameReports::new(Some(hook), Some("main"));
@@ -78,7 +78,7 @@ fn reports_carry_the_display_refresh_the_host_last_set() {
 }
 
 #[test]
-#[cfg(not(target_os = "ios"))]
+#[cfg(not(any(target_arch = "wasm32", target_os = "ios")))]
 fn without_a_hook_nothing_is_timed_or_counted() {
     let mut reports = FrameReports::new(None, Some("main"));
     assert_eq!(reports.stamp(), None);
@@ -90,6 +90,7 @@ fn without_a_hook_nothing_is_timed_or_counted() {
     assert!(reports.0.is_none());
 }
 
+#[cfg(not(target_arch = "wasm32"))]
 #[test]
 fn a_window_spec_keeps_its_app_s_hook_until_it_sets_its_own() {
     fn spec() -> AppSpec<()> { AppSpec::new("test", (100.0, 100.0), || (), |_, _| crate::el()) }

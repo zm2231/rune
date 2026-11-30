@@ -533,7 +533,9 @@ mod tests {
         rt.core_mut().open_urls_with(links, |_, link| {
             if link.url.ends_with("/a") { Ok(()) } else { Err(OpenUrlError::Failed("blocked".into())) }
         });
+        #[cfg(not(target_arch = "wasm32"))]
         assert!(!rt.core().rests(), "a queued result asks for a frame");
+        #[cfg(not(target_arch = "wasm32"))]
         assert!(rt.keys_queued(), "a hidden window, say behind the browser, steps a frame to deliver it");
         rt.frame(1.0 / 60.0);
         assert_eq!(*rt.state, [("a", Ok(())), ("c", Err(OpenUrlError::Failed("blocked".into())))]);

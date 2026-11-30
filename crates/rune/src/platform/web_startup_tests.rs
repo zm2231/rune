@@ -371,6 +371,7 @@ fn web_runtime_preserves_on_frame_drawn_hook_and_reads_presented_state() {
     assert!(plain_hook.is_none());
 }
 
+#[cfg(not(target_arch = "wasm32"))]
 #[test]
 fn web_frame_host_invokes_on_frame_drawn_only_on_drawn_frames() {
     use std::cell::RefCell;

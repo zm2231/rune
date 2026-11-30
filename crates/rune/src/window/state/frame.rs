@@ -161,11 +161,11 @@ mod tests {
         assert_eq!(scale_change_size((2560, 1440), 1.0, 1.5, true, true), (2560, 1440));
     }
 
-    #[cfg(not(target_os = "ios"))]
+    #[cfg(not(any(target_arch = "wasm32", target_os = "ios")))]
     const SCREEN: [f32; 4] = [0.0, 33.0, 1728.0, 1084.0];
 
     #[test]
-    #[cfg(not(target_os = "ios"))]
+    #[cfg(not(any(target_arch = "wasm32", target_os = "ios")))]
     fn a_resize_keeps_the_top_edge_and_stays_on_screen() {
         let window = [100.0, 200.0, 400.0, 432.0];
         assert_eq!(target(window, Some((400.0, 632.0)), false, SCREEN), [100.0, 200.0, 400.0, 632.0]);
@@ -176,7 +176,7 @@ mod tests {
     }
 
     #[test]
-    #[cfg(not(target_os = "ios"))]
+    #[cfg(not(any(target_arch = "wasm32", target_os = "ios")))]
     fn a_window_already_off_screen_is_not_pulled_back() {
         let window = [-200.0, 900.0, 400.0, 400.0];
         // Shrinking leaves it where the user put it.
@@ -186,7 +186,7 @@ mod tests {
     }
 
     #[test]
-    #[cfg(not(target_os = "ios"))]
+    #[cfg(not(any(target_arch = "wasm32", target_os = "ios")))]
     fn centring_matches_appkit() {
         // Measured from NSWindow.center on a 1728 x 1084 visible frame: a quarter of the spare
         // height above, three quarters below.

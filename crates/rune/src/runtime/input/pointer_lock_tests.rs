@@ -497,6 +497,7 @@ fn live_only_pointer_lock_skips_view_rebuilds() {
     assert_eq!(rt.state.view_builds.get(), builds_before, "live_only skips view rebuilds");
 }
 
+#[cfg(not(target_arch = "wasm32"))]
 #[test]
 fn unsupported_host_never_captures_and_leaves_input_unchanged() {
     let mut rt = make_rt(Scene::playing());

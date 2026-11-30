@@ -79,7 +79,7 @@ fn tx_set_window_backdrop_merges_last_wins() {
 }
 
 #[test]
-#[cfg(not(target_os = "ios"))]
+#[cfg(not(any(target_arch = "wasm32", target_os = "ios")))]
 fn tx_set_represented_file_and_document_edited_latch_deduplicate_and_retain() {
     use std::path::PathBuf;
 

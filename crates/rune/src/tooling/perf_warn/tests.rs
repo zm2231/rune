@@ -320,7 +320,7 @@ fn a_wake_after_loop_under_running_motion_stays_quiet() {
 }
 
 #[test]
-#[cfg(not(target_os = "ios"))]
+#[cfg(not(any(target_arch = "wasm32", target_os = "ios")))]
 fn a_slow_launch_names_its_slowest_part_and_rune_s_own_time_stays_quiet() {
     assert_eq!(launch::report(5.0, 40.0, 20.0, 400.0), None, "Rune's own window and GPU time doesn't count");
     let message = launch::report(10.0, 180.0, 12.0, 260.0).unwrap();

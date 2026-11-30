@@ -1,9 +1,12 @@
 use std::borrow::Cow;
 
+#[cfg(not(target_arch = "wasm32"))]
 use serde_json::Value;
 
 use super::SETTLE_PASSES;
-use crate::{App, AppSpec, Color, Cx, El, Env, GrowthSpec, Live, Runtime, ScrollSpec, col, el, oklch, text};
+use crate::{Color, Cx, El, Env, GrowthSpec, Live, Runtime, ScrollSpec, col, el};
+#[cfg(not(target_arch = "wasm32"))]
+use crate::{App, AppSpec, oklch, text};
 
 fn headless_rt<S: 'static>(state: S, view: fn(&S, &mut Cx<S>) -> El, size: (f32, f32)) -> Runtime<S> {
     let mut rt = Runtime::new(state, view, size, Env::new(true, 1.0));
@@ -20,6 +23,7 @@ fn rect_of<S: 'static>(rt: &Runtime<S>, key: &str) -> Option<[f32; 4]> {
     rt.elements().into_iter().find(|e| e.key.as_deref() == Some(key)).map(|e| e.rect)
 }
 
+#[cfg(not(target_arch = "wasm32"))]
 fn find_tree_node<'a>(tree: &'a Value, key: &str) -> Option<&'a Value> {
     tree["elements"]
         .as_array()?
@@ -247,6 +251,7 @@ fn settle_terminates_at_cap_on_layout_feedback_loop() {
     assert_eq!(rt.clock, 0.0);
 }
 
+#[cfg(not(target_arch = "wasm32"))]
 #[test]
 fn headless_snap_and_tree_with_settle_capture_settled_geometry_while_default_stays_frame_0() {
     if !crate::render::Gpu::test_adapter_available() { return; }
@@ -326,6 +331,7 @@ fn headless_snap_and_tree_with_settle_capture_settled_geometry_while_default_sta
     assert!(settled_px[1] > 150 && settled_px[0] < 120, "with --settle, green settled rect is painted: {settled_px:?}");
 }
 
+#[cfg(not(target_arch = "wasm32"))]
 #[test]
 fn headless_tree_with_settle_terminates_cleanly_on_feedback_loop() {
     if !crate::render::Gpu::test_adapter_available() { return; }
@@ -360,6 +366,7 @@ fn headless_tree_with_settle_terminates_cleanly_on_feedback_loop() {
     assert_eq!(node["rect"][3].as_f64(), Some(48.0), "3 settle passes flip false -> true -> false -> true (48 pt)");
 }
 
+#[cfg(not(target_arch = "wasm32"))]
 #[test]
 fn headless_tree_with_settle_also_settles_at_nonzero_at_time() {
     if !crate::render::Gpu::test_adapter_available() { return; }

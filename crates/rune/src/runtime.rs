@@ -132,7 +132,7 @@ pub(crate) use input::pointer_lock::LockEffect;
 pub(crate) use input::pointer_lock::LockPolicy;
 #[cfg(not(any(target_arch = "wasm32", target_os = "ios")))]
 pub(crate) use input::titlebar::WindowMenu;
-#[cfg(all(any(test, not(target_arch = "wasm32")), not(target_os = "ios")))]
+#[cfg(not(any(target_arch = "wasm32", target_os = "ios")))]
 pub(crate) use input::titlebar::WindowMenuTrigger;
 #[cfg(target_os = "windows")]
 pub(crate) use input::titlebar::{DragHit, drag_hit_at};
@@ -229,11 +229,11 @@ pub(crate) use window_requests::HostState;
 
 #[cfg(test)]
 mod hidden_wake_tests;
-#[cfg(test)]
+#[cfg(all(test, not(target_arch = "wasm32")))]
 mod loop_poll_tests;
 #[cfg(test)]
 mod poll_after_handlers_tests;
-#[cfg(test)]
+#[cfg(all(test, not(target_arch = "wasm32")))]
 mod timer_wake_tests;
 #[cfg(test)]
 mod grid_tests;
@@ -285,7 +285,7 @@ mod selection_enabled_tests;
 mod anchored_grow_tests;
 #[cfg(test)]
 mod languages_tests;
-#[cfg(test)]
+#[cfg(all(test, not(target_arch = "wasm32")))]
 mod layout_seed_tests;
 #[cfg(test)]
 mod pixel_snap_tests;

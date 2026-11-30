@@ -55,7 +55,7 @@ use crate::runtime::{Cx, Waker};
 use crate::window::{AnyHost, WakeEvent};
 #[cfg(target_os = "windows")]
 use crate::window::slot::{Slot, Take};
-#[cfg(any(all(test, not(target_os = "ios")), all(unix, not(target_os = "macos"), not(target_os = "ios"), not(target_os = "android"))))]
+#[cfg(any(all(test, not(any(target_arch = "wasm32", target_os = "ios"))), all(unix, not(target_os = "macos"), not(target_os = "ios"), not(target_os = "android"))))]
 use crate::KeyPolicy;
 #[cfg(not(any(target_arch = "wasm32", target_os = "ios")))]
 use crate::OverlayOptions;
@@ -110,7 +110,7 @@ mod presence;
 use presence::{Presence, Release};
 #[cfg(target_os = "ios")]
 pub(crate) mod ios;
-#[cfg(any(test, target_os = "ios"))]
+#[cfg(any(all(test, not(target_arch = "wasm32")), target_os = "ios"))]
 #[path = "overlay/standby.rs"]
 mod standby;
 #[cfg(not(target_arch = "wasm32"))]

@@ -99,7 +99,7 @@ impl Uploads {
             || self.frame_writes.as_ref().is_some_and(Staging::has_oversized_in_flight)
     }
 
-    #[cfg(test)]
+    #[cfg(all(test, not(target_arch = "wasm32")))]
     pub(super) fn stats(&self) -> rune_staging::Stats {
         self.staging.as_ref().map(Staging::stats).unwrap_or_default()
     }
@@ -246,17 +246,17 @@ impl Renderer {
         dropped
     }
 
-    #[cfg(test)]
+    #[cfg(all(test, not(target_arch = "wasm32")))]
     pub(crate) fn has_images(&self) -> bool {
         self.images.iter().any(Option::is_some)
     }
 
-    #[cfg(test)]
+    #[cfg(all(test, not(target_arch = "wasm32")))]
     pub(crate) fn image_texture_count(&self) -> usize {
         self.images.iter().flatten().count()
     }
 
-    #[cfg(test)]
+    #[cfg(all(test, not(target_arch = "wasm32")))]
     pub(crate) fn image_texture_bytes(&self) -> u64 {
         self.images.iter().flatten().map(|(t, _)| {
             u64::from(t.width()) * u64::from(t.height())
@@ -609,7 +609,7 @@ impl Renderer {
     }
 
     /// The instances the buffer holds, when they are paint `paint`'s and `len` of them.
-    #[cfg(any(target_os = "windows", test))]
+    #[cfg(any(target_os = "windows", all(test, not(target_arch = "wasm32"))))]
     pub(super) fn held_instances(&self, paint: u64, len: usize) -> Option<&[Instance]> {
         (self.uploads.held_paint == Some(paint) && self.uploads.instances.len() == len).then_some(&self.uploads.instances[..])
     }
@@ -655,5 +655,5 @@ impl Renderer {
 
 #[cfg(test)]
 mod tests;
-#[cfg(test)]
+#[cfg(all(test, not(target_arch = "wasm32")))]
 mod atlas_bind_tests;

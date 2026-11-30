@@ -1,7 +1,9 @@
 use std::collections::HashSet;
 use std::path::PathBuf;
 
-use super::args::{Args, HELP, RELAUNCH_DROPS, decode_argv};
+use super::args::{Args, HELP, RELAUNCH_DROPS};
+#[cfg(not(target_arch = "wasm32"))]
+use super::args::decode_argv;
 use super::flags::{FlagId, FlagValue, flag_names, flags, flags_for, lookup_flag};
 
 fn vec_s(items: &[&str]) -> Vec<String> {
@@ -73,6 +75,7 @@ fn settle_flag_requires_snap_or_tree() {
     assert_eq!(extra, raw);
 }
 
+#[cfg(not(target_arch = "wasm32"))]
 #[test]
 fn non_utf8_os_args_decode_lossily_without_panicking() {
     #[cfg(windows)]

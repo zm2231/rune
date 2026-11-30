@@ -1,11 +1,15 @@
+#[cfg(not(target_arch = "wasm32"))]
 use super::bin::{Bins, Show};
-use super::{CpuPainter, HalfRounding, Pixels, Scene, Target, drift, paint};
+use super::{CpuPainter, Scene, Target, paint};
+#[cfg(not(target_arch = "wasm32"))]
+use super::{HalfRounding, Pixels, drift};
 use crate::color::Color;
 use crate::pixels::ImageAtlas;
-use crate::render::{
-    Gpu, Instance, KIND_BACKDROP_BLUR, KIND_RECT, LayerSpec, MAX_BACKDROP_BLURS, NO_CLIP, Offscreen,
-    Renderer, pack_clip_radii, pack_fade,
-};
+use crate::render::{Instance, KIND_BACKDROP_BLUR, KIND_RECT, NO_CLIP};
+#[cfg(not(target_arch = "wasm32"))]
+use crate::render::{Gpu, Offscreen, Renderer};
+#[cfg(not(target_arch = "wasm32"))]
+use crate::render::{LayerSpec, MAX_BACKDROP_BLURS, pack_clip_radii, pack_fade};
 use crate::text::Atlas;
 
 fn rect(bounds: [f32; 4], fill: [f32; 4], clip: [f32; 4]) -> Instance {
@@ -21,6 +25,7 @@ fn rect(bounds: [f32; 4], fill: [f32; 4], clip: [f32; 4]) -> Instance {
     }
 }
 
+#[cfg(not(target_arch = "wasm32"))]
 fn render_gpu_bgra(gpu: &Gpu, instances: &[Instance], size: (u32, u32), clear: [f32; 4]) -> Vec<u8> {
     let format = wgpu::TextureFormat::Bgra8Unorm;
     let mut renderer = Renderer::new(&gpu.device, format);
@@ -35,6 +40,7 @@ fn render_gpu_bgra(gpu: &Gpu, instances: &[Instance], size: (u32, u32), clear: [
     target.read(&gpu.device)
 }
 
+#[cfg(not(target_arch = "wasm32"))]
 #[test]
 fn many_backdrop_blurs_match_gpu() {
     let (w, h) = (256u32, 64u32);
@@ -83,6 +89,7 @@ fn many_backdrop_blurs_match_gpu() {
     assert_eq!(d.over_two, 0, "CPU and GPU backdrop blur frames drifted: {d:?}");
 }
 
+#[cfg(not(target_arch = "wasm32"))]
 #[test]
 fn scissor_clipped_layer_flattens_and_matches_gpu() {
     let (w, h) = (128u32, 64u32);
@@ -176,6 +183,7 @@ fn scissor_clipped_layer_flattens_and_matches_gpu() {
     assert_eq!(at(&retained, 60, 30), bg_px, "frame 2 must repaint pixel exposed when flat scissor shrinks");
 }
 
+#[cfg(not(target_arch = "wasm32"))]
 #[test]
 fn plus_lighter_overlapping_opaque_rects_match_gpu() {
     use crate::render::Blend;
@@ -232,6 +240,7 @@ fn plus_lighter_overlapping_opaque_rects_match_gpu() {
     );
 }
 
+#[cfg(not(target_arch = "wasm32"))]
 #[test]
 fn plus_lighter_turned_and_scaled_layers_saturate_before_interpolation() {
     use crate::render::{Blend, OFFSCREEN_FORMAT, pack_u64_f32};
@@ -848,6 +857,7 @@ fn transparent_cpu_painter_clears_to_zero_alpha_and_premultiplies_translucent_pi
     assert!(corner[0] > 140 && corner[1] > 90 && corner[2] > 40, "expected theme bg BGRA, got {corner:?}");
 }
 
+#[cfg(not(target_arch = "wasm32"))]
 #[test]
 fn transparent_cpu_painter_matches_gpu_corpus_and_premultiplied_bgra_invariant() {
     use crate::{Env, Pixels as ImagePixels, Runtime, col, el, row, text};

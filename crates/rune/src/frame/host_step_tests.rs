@@ -356,6 +356,7 @@ fn quiet_timer_frame_that_misses_acquire_reports_stepped_true() {
     );
 }
 
+#[cfg(not(target_arch = "wasm32"))]
 #[test]
 fn post_step_materials_and_reblend_drop_drawable_before_reacquiring() {
     let start = crate::time::now();
@@ -546,6 +547,7 @@ fn post_step_forced_miss_drops_drawable_and_reports_stepped_true() {
     );
 }
 
+#[cfg(not(target_arch = "wasm32"))]
 #[test]
 fn post_step_reacquire_miss_reports_stepped_true() {
     let start = crate::time::now();

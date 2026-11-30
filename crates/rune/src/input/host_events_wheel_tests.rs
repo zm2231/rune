@@ -1,4 +1,4 @@
-#![cfg(not(target_os = "ios"))]
+#![cfg(not(any(target_arch = "wasm32", target_os = "ios")))]
 use winit::dpi::PhysicalPosition;
 use winit::event::MouseScrollDelta;
 #[cfg(target_os = "macos")]

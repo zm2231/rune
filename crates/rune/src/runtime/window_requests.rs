@@ -459,7 +459,7 @@ enum LatchedEvent<T> {
     Seed(T),
     Set(T),
     TakeChange,
-    #[cfg(any(all(test, not(target_os = "ios")), target_os = "macos"))]
+    #[cfg(any(all(test, not(any(target_arch = "wasm32", target_os = "ios"))), target_os = "macos"))]
     MarkApplied,
 }
 
@@ -476,7 +476,7 @@ impl<T: PartialEq> Latched<T> {
     }
 
     /// Returns the latest value (applied or pending) for native creation/recreation.
-    #[cfg(any(all(test, not(target_os = "ios")), target_os = "macos"))]
+    #[cfg(any(all(test, not(any(target_arch = "wasm32", target_os = "ios"))), target_os = "macos"))]
     pub(crate) fn current(&self) -> Option<&T> {
         match self {
             Latched::Unset => None,
@@ -485,7 +485,7 @@ impl<T: PartialEq> Latched<T> {
     }
 
     /// Marks the current value as already applied to a freshly created native window.
-    #[cfg(any(all(test, not(target_os = "ios")), target_os = "macos"))]
+    #[cfg(any(all(test, not(any(target_arch = "wasm32", target_os = "ios"))), target_os = "macos"))]
     pub(crate) fn mark_applied(&mut self) {
         *self = std::mem::take(self).step(LatchedEvent::MarkApplied).0;
     }
@@ -514,9 +514,9 @@ impl<T: PartialEq> Latched<T> {
             (Latched::Pending { applied, .. }, LatchedEvent::Set(v)) => (Latched::Pending { applied, next: v }, false),
             (Latched::Pending { next, .. }, LatchedEvent::TakeChange) => (Latched::Applied(next), true),
             (state, LatchedEvent::TakeChange) => (state, false),
-            #[cfg(any(all(test, not(target_os = "ios")), target_os = "macos"))]
+            #[cfg(any(all(test, not(any(target_arch = "wasm32", target_os = "ios"))), target_os = "macos"))]
             (Latched::Pending { next, .. }, LatchedEvent::MarkApplied) => (Latched::Applied(next), false),
-            #[cfg(any(all(test, not(target_os = "ios")), target_os = "macos"))]
+            #[cfg(any(all(test, not(any(target_arch = "wasm32", target_os = "ios"))), target_os = "macos"))]
             (state, LatchedEvent::MarkApplied) => (state, false),
         }
     }

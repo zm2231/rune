@@ -429,7 +429,7 @@ impl Renderer {
         }
     }
 
-    #[cfg(all(test, not(target_os = "ios")))]
+    #[cfg(all(test, not(any(target_arch = "wasm32", target_os = "ios"))))]
     pub(crate) fn has_frame_wake(&self) -> bool {
         self.frame_wake.is_some()
     }

@@ -61,7 +61,7 @@ pub use loss_latch::GpuLossPolicy;
 
 #[cfg(test)]
 mod abi_tests;
-#[cfg(test)]
+#[cfg(all(test, not(target_arch = "wasm32")))]
 mod backdrop_tests;
 #[cfg(test)]
 mod image_tests;

@@ -255,7 +255,7 @@ impl RuntimeCore {
         self.loop_step_polling(dt, Some((app, woke)))
     }
 
-    #[cfg(any(test, target_vendor = "apple"))]
+    #[cfg(any(all(test, not(target_arch = "wasm32")), target_vendor = "apple"))]
     pub(crate) fn poll_timer_due(&self) -> bool {
         self.poll_wake_deadline().is_some_and(|d| d <= self.now_clock())
     }

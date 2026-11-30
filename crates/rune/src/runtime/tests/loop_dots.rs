@@ -66,6 +66,7 @@ impl Host {
         self.clock.advance_core(core, &mut app, at, false).0
     }
 
+    #[cfg(not(target_arch = "wasm32"))]
     fn step(&mut self) -> Result<Vec<u32>, &'static str> {
         let at = self.next();
         crate::frame::loop_frame::step(&mut self.clock, self.rt.core_mut(), None, at).map(|(patched, _)| patched)
@@ -99,6 +100,7 @@ fn a_dots_loop_paints_what_a_child_per_dot_paints() {
     }
 }
 
+#[cfg(not(target_arch = "wasm32"))]
 #[test]
 fn a_dots_loop_steps_without_a_paint_and_lands_where_a_frame_would() {
     let (mut framed, mut stepped) = (Host::new(Spin::default()), Host::new(Spin::default()));
@@ -127,7 +129,7 @@ fn a_dots_loop_wakes_at_its_cycles_rate_and_rests_under_reduced_motion() {
 }
 
 #[test]
-#[cfg(not(target_os = "ios"))]
+#[cfg(not(any(target_arch = "wasm32", target_os = "ios")))]
 fn an_ambient_period_paces_a_loop_until_input_steers_it() {
     let mut host = Host::new(Spin::default());
     host.rt.core_mut().set_ambient_period(Some(std::time::Duration::from_secs_f64(1.0 / 30.0)));
@@ -146,7 +148,7 @@ fn an_ambient_period_paces_a_loop_until_input_steers_it() {
 }
 
 #[test]
-#[cfg(not(target_os = "ios"))]
+#[cfg(not(any(target_arch = "wasm32", target_os = "ios")))]
 fn a_one_hertz_ambient_period_still_steps_the_loop_without_a_paint() {
     let (mut framed, mut stepped) = (Host::new(Spin::default()), Host::new(Spin::default()));
     for host in [&mut framed, &mut stepped] {

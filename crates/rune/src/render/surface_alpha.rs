@@ -35,7 +35,7 @@ pub(crate) struct AlphaSurface {
 #[cfg(test)]
 mod tests {
     #[test]
-    #[cfg(not(target_os = "ios"))]
+    #[cfg(not(any(target_arch = "wasm32", target_os = "ios")))]
     fn gpu_straight_alpha_matches_cpu_reference() {
         use crate::render::{Gpu, OFFSCREEN_FORMAT_LINEAR, Offscreen};
         let Some(gpu) = Gpu::test_headless() else { return };

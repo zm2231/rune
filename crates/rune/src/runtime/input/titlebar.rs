@@ -432,7 +432,7 @@ impl RuntimeCore {
     }
 
     /// Test-only override for deferred mouse window dragging on bare `.window_drag()` regions.
-    #[cfg(all(test, not(target_os = "ios")))]
+    #[cfg(all(test, not(any(target_arch = "wasm32", target_os = "ios"))))]
     pub(crate) fn set_defer_titlebar_drag(&mut self, defer: bool) {
         self.host.titlebar.defer_drag_override = Some(defer);
     }

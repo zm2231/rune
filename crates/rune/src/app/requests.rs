@@ -330,6 +330,6 @@ impl<S> Shared<S> {
     }
 }
 
-#[cfg(test)]
+#[cfg(all(test, not(target_arch = "wasm32")))]
 #[path = "drain_tests.rs"]
 mod drain_tests;

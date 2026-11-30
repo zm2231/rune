@@ -301,10 +301,10 @@ pub(crate) fn read(shared: &Mutex<SurfaceStats>) -> SurfaceStats {
     shared.lock().unwrap().clone().aged(crate::time::now())
 }
 
-#[cfg(test)]
+#[cfg(all(test, not(target_arch = "wasm32")))]
 #[path = "surface_stats_tests.rs"]
 mod tests;
 
-#[cfg(test)]
+#[cfg(all(test, not(target_arch = "wasm32")))]
 #[path = "surface_stats_walk_tests.rs"]
 mod walk_tests;

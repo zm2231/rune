@@ -1,11 +1,12 @@
 use std::path::PathBuf;
-use std::sync::{Arc, Mutex};
+use std::sync::Arc;
+#[cfg(not(target_arch = "wasm32"))]
+use std::sync::Mutex;
 
 use super::*;
-use crate::{
-    Cx, El, Env, FileDialogKind, Image, ImageCache, ImageMenu, Key, KeyEvent, Label, Mods,
-    PopupEntry, Runtime, SurfaceFit, TouchPhase, col, el,
-};
+use crate::{Cx, El, Env, Image, ImageCache, ImageMenu, Key, KeyEvent, Label, Mods, PopupEntry, Runtime, SurfaceFit, TouchPhase, col, el};
+#[cfg(not(target_arch = "wasm32"))]
+use crate::FileDialogKind;
 
 fn item_summary(menu: &crate::PopupMenu) -> Vec<(&str, &str, bool)> {
     menu.entries()
@@ -230,6 +231,7 @@ fn scene_view(s: &Scene, _: &mut Cx<Scene>) -> El {
     root
 }
 
+#[cfg(not(target_arch = "wasm32"))]
 #[test]
 fn runtime_image_menu_copy_save_address_linked_and_overrides() {
     let _label_guard = crate::labels::test_lock();
@@ -507,6 +509,7 @@ fn broken_image_disabled_inert_keyboard_touch_accesskit_and_labels() {
     assert!(rt.popup_menu().is_none(), "inert image must not open menu");
 }
 
+#[cfg(not(target_arch = "wasm32"))]
 #[test]
 fn save_path_active_descendant_64mp_limit_and_linux_popup_fallback() {
     let _label_guard = crate::labels::test_lock();

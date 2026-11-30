@@ -10,9 +10,14 @@ use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::time::Duration;
 
 use super::*;
-use crate::frame::encoded::{FrameReports, OnFrameEncoded};
+use crate::frame::encoded::FrameReports;
+#[cfg(not(target_arch = "wasm32"))]
+use crate::frame::encoded::OnFrameEncoded;
+#[cfg(not(target_arch = "wasm32"))]
 use crate::platform::display_link_machine::{DisplayLinkCore, LinkEffect, LinkState, Opportunity};
-use crate::{App, AppSpec, FrameEncoded, FrameOutcome, WindowSpec};
+use crate::{App, AppSpec, WindowSpec};
+#[cfg(not(target_arch = "wasm32"))]
+use crate::{FrameEncoded, FrameOutcome};
 
 #[derive(Default)]
 struct FakeSource {
@@ -60,6 +65,7 @@ fn logging() -> (Seen, OnFramePresented) {
     (seen, Box::new(move |p: &FramePresented| sink.borrow_mut().push(p.clone())))
 }
 
+#[cfg(not(target_arch = "wasm32"))]
 #[test]
 fn unset_hook_does_zero_work_and_never_watches() {
     let source = Arc::new(FakeSource::default());
@@ -76,6 +82,7 @@ fn unset_hook_does_zero_work_and_never_watches() {
     assert_eq!(reports.pending_len(), 0);
 }
 
+#[cfg(not(target_arch = "wasm32"))]
 #[test]
 fn correlates_drawable_seq_to_frame_encoded_seq_in_submission_order() {
     let base = crate::time::now();
@@ -273,6 +280,7 @@ fn frame_encoded_always_fires_before_frame_presented_for_same_seq() {
     assert_eq!(*order.borrow(), vec![("encoded", 0), ("presented", 0)]);
 }
 
+#[cfg(not(target_arch = "wasm32"))]
 #[test]
 fn only_on_frame_presented_without_on_frame_encoded_numbers_seq_without_stamping() {
     let base = crate::time::now();
@@ -314,6 +322,7 @@ fn window_spec_keeps_app_on_frame_presented_until_overridden() {
 /// lifecycle without a real 120 Hz panel: frames correlate against display-link targets, in-flight
 /// drawables finish after the window settles, watch turns off, and the resting window draws and
 /// calls nothing.
+#[cfg(not(target_arch = "wasm32"))]
 #[test]
 fn display_link_state_machine_and_present_reports_settle_cleanly_at_rest() {
     let period = Duration::from_nanos(1_000_000_000 / 120);

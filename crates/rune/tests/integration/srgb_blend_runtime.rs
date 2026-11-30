@@ -2,6 +2,7 @@
 //! with `Runtime::set_srgb_blend`, hover and press tints included, as an `App::srgb_blend`
 //! window does.
 use rune::color::over;
+#[cfg(not(target_arch = "wasm32"))]
 use rune::render::{Gpu, OFFSCREEN_FORMAT, OFFSCREEN_FORMAT_LINEAR, Offscreen, Renderer};
 use rune::text::TextSystem;
 use rune::{Color, Cx, El, Env, Runtime, el};
@@ -28,6 +29,7 @@ fn tinted(rt: &Runtime<()>) -> [f32; 4] {
     rt.instances.iter().find(|i| i.rect[2] == 20.0 && i.rect[3] == 20.0).expect("the child's box").fill
 }
 
+#[cfg(not(target_arch = "wasm32"))]
 fn pixel(gpu: &Gpu, rt: &mut Runtime<()>) -> [u8; 4] {
     let format = if rt.srgb_blend() { OFFSCREEN_FORMAT } else { OFFSCREEN_FORMAT_LINEAR };
     let mut renderer = Renderer::new(&gpu.device, format);
@@ -53,6 +55,7 @@ fn hover_tints_follow_the_runtime_blend_mode() {
     assert_eq!(tinted(&linear), over(tint.premul(1.0), RED.premul(1.0)), "composited linearly");
 }
 
+#[cfg(not(target_arch = "wasm32"))]
 #[test]
 fn a_self_drawn_runtime_renders_gamma_blended_pixels() {
     let Some(gpu) = Gpu::test_headless() else { return };
@@ -90,6 +93,7 @@ fn a_handler_switches_blend_mode_live() {
 
 /// A headless run follows a switch made by a handler: the renderer, its target and the
 /// compositor's `Frame` change format on the frame that switches.
+#[cfg(not(target_arch = "wasm32"))]
 #[test]
 fn a_headless_run_follows_a_live_switch() {
     if !Gpu::test_adapter_available() { return; }
@@ -136,6 +140,7 @@ fn a_headless_run_follows_a_live_switch() {
     assert_eq!(seen.last(), Some(&(true, OFFSCREEN_FORMAT)), "ends gamma-space");
 }
 
+#[cfg(not(target_arch = "wasm32"))]
 #[test]
 fn switching_format_keeps_the_glyph_atlas_and_extra_pipelines() {
     let Some(gpu) = Gpu::test_headless() else { return };

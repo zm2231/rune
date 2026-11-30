@@ -11,7 +11,7 @@
 use std::hash::{BuildHasher, RandomState};
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard, mpsc};
-#[cfg(any(test, not(target_arch = "wasm32")))]
+#[cfg(not(target_arch = "wasm32"))]
 use std::sync::OnceLock;
 use std::time::Duration;
 use crate::time::Instant;
@@ -26,7 +26,7 @@ mod html;
 #[cfg(target_os = "ios")]
 mod ios;
 mod secret;
-#[cfg(test)]
+#[cfg(all(test, not(target_arch = "wasm32")))]
 mod secret_tests;
 pub(crate) mod tx;
 #[cfg(target_os = "macos")]
@@ -330,9 +330,9 @@ impl Client {
     pub fn connect(&mut self, wake: Waker) { self.wake = wake; }
     /// Routes this client's flushes and reads to `clipboard` instead of the OS worker, without
     /// attaching it to the runtime (so `latch_requests` leaves requests queued until `flush_core`).
-    #[cfg(test)]
+    #[cfg(all(test, not(target_arch = "wasm32")))]
     pub(crate) fn use_memory(&mut self, clipboard: &MemoryClipboard) { self.memory = Some(clipboard.clone()); }
-    #[cfg(any(test, target_vendor = "apple"))]
+    #[cfg(any(all(test, not(target_arch = "wasm32")), target_vendor = "apple"))]
     pub(crate) fn read_core(&self, rt: &crate::runtime::RuntimeCore) {
         let purpose = Purpose::paste(rt, rt.paste_target());
         let mem = rt.edit.clipboard();

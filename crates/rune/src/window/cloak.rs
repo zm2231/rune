@@ -9,7 +9,9 @@
 //! the compositor doesn't take soon shows anyway. However long the GPU takes, the window comes on
 //! screen by the deadline its show set, painted with its background if no frame is up.
 
-use std::time::{Duration, Instant};
+use std::time::Duration;
+
+use crate::time::Instant;
 
 /// How long the compositor may take to take a finished frame before the window shows with it
 /// anyway.

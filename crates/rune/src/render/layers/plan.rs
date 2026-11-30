@@ -479,7 +479,7 @@ impl Planner {
     }
 
     /// Test-only: the scratch's capacities, which a warm frame never changes.
-    #[cfg(test)]
+    #[cfg(all(test, not(target_arch = "wasm32")))]
     pub(super) fn capacities(&self) -> [usize; 5] {
         [self.dispositions.capacity(), self.moves.capacity(), self.slots.capacity(),
             self.kept.order.capacity(), self.parked.order.capacity()]

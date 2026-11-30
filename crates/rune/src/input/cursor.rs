@@ -237,7 +237,7 @@ pub struct CursorImage {
 
 /// [`Cursor::Cell`] where the OS has none: Chromium's Windows `cell` cursor, each pixel of its
 /// 32 px bitmap doubled.
-#[cfg(any(all(test, not(target_os = "ios")), windows))]
+#[cfg(any(all(test, not(any(target_arch = "wasm32", target_os = "ios"))), windows))]
 pub(crate) const CELL: CursorImage = CursorImage { bytes: include_bytes!("cursor/cell.png"), hot: [7.0, 7.0], crisp: true };
 
 /// The picture Windows shows for `c` where it has no system cursor of its own: Chromium's Windows
@@ -246,7 +246,7 @@ pub(crate) const CELL: CursorImage = CursorImage { bytes: include_bytes!("cursor
 /// arrow for `Cell`, `Alias`, `Copy`, and both magnifiers. (Chromium's `col-resize` and
 /// `row-resize` invert the screen under them, which a colour cursor can't, and one-way resizes
 /// stay Windows's two-way arrows as Chrome shows them.)
-#[cfg(any(all(test, not(target_os = "ios")), windows))]
+#[cfg(any(all(test, not(any(target_arch = "wasm32", target_os = "ios"))), windows))]
 pub(crate) fn windows_image(c: Cursor) -> Option<CursorImage> {
     let picture = |bytes: &'static [u8], hot: [f32; 2]| CursorImage { bytes, hot, crisp: true };
     match c {

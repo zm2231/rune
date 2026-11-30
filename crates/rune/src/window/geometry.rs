@@ -119,7 +119,7 @@ pub(in crate::window) fn sample_if_watched(
 
 /// Selects the first entered output that is still present in `live`, mirroring vendored winit's
 /// Wayland `Window::current_monitor` filtering of removed `wl_output` globals.
-#[cfg(all(test, not(target_os = "ios")))]
+#[cfg(all(test, not(any(target_arch = "wasm32", target_os = "ios"))))]
 pub(crate) fn select_live_output<T: Copy + PartialEq>(entered: &[T], live: &[T]) -> Option<T> {
     entered.iter().copied().find(|output| live.contains(output))
 }

@@ -77,7 +77,7 @@ pub enum ResizeSync {
 impl ResizeSync {
     /// Environment variable overriding [`App::resize_sync`](crate::App::resize_sync) and
     /// [`WindowSpec::resize_sync`](crate::WindowSpec::resize_sync) without a rebuild.
-    #[cfg(any(test, target_os = "windows"))]
+    #[cfg(any(all(test, not(target_arch = "wasm32")), target_os = "windows"))]
     pub(crate) const ENV_VAR: &str = "RUNE_RESIZE_SYNC";
 
     /// Parses a `RUNE_RESIZE_SYNC` environment value.
@@ -112,7 +112,7 @@ impl ResizeSync {
     }
 
     /// Effective mode for this window, resolving `RUNE_RESIZE_SYNC` over `self`.
-    #[cfg(any(test, target_os = "windows"))]
+    #[cfg(any(all(test, not(target_arch = "wasm32")), target_os = "windows"))]
     pub(crate) fn effective(self) -> Self {
         self.resolve(crate::env::var(Self::ENV_VAR).as_deref())
     }

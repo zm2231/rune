@@ -166,7 +166,7 @@ impl GpuCallbacks {
         let _ = device;
     }
 
-    #[cfg(test)]
+    #[cfg(all(test, not(target_arch = "wasm32")))]
     pub(crate) fn has_surface_error_policy(&self) -> bool {
         self.uncaptured_logged.load(Ordering::Acquire)
     }
@@ -312,7 +312,7 @@ impl Gpu {
         self.callbacks.install_surface_error_policy(&self.device);
     }
 
-    #[cfg(test)]
+    #[cfg(all(test, not(target_arch = "wasm32")))]
     pub(crate) fn has_surface_error_policy(&self) -> bool {
         self.callbacks.has_surface_error_policy()
     }

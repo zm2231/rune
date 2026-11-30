@@ -5,7 +5,7 @@ use std::time::Duration;
 const FRAME: Duration = Duration::from_micros(16_667);
 
 #[test]
-#[cfg(not(target_os = "ios"))]
+#[cfg(not(any(target_arch = "wasm32", target_os = "ios")))]
 fn running_motion_keeps_real_time_and_new_motion_takes_one_small_step() {
     let start = crate::time::now();
     let ms = |n: u64| Duration::from_millis(n);

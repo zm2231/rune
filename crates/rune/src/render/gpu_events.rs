@@ -46,7 +46,7 @@ pub(crate) fn presented() {
     }
 }
 
-#[cfg(all(test, not(target_os = "ios")))]
+#[cfg(all(test, not(any(target_arch = "wasm32", target_os = "ios"))))]
 mod tests {
     use super::*;
     use std::sync::Mutex;

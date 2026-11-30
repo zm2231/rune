@@ -48,7 +48,7 @@ pub(super) fn is_toplevel(window: &Window) -> bool {
 /// What a toplevel fallback with `input` can do: no capture exclusion, global pointer,
 /// placement or stacking, keys only as the compositor focuses it, and clicks passed through only
 /// when it takes none (`set_cursor_hittest` empties or clears the whole input region).
-#[cfg_attr(not(any(test, all(unix, not(target_os = "macos"), not(target_os = "ios"), not(target_os = "android")))), allow(dead_code))]
+#[cfg(any(test, all(unix, not(target_os = "macos"), not(target_os = "ios"), not(target_os = "android"))))]
 pub(super) fn toplevel_capabilities(input: OverlayInput) -> crate::OverlayCapabilities {
     let unsupported = OverlaySupport::Unsupported;
     crate::OverlayCapabilities {

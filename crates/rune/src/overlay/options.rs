@@ -334,7 +334,7 @@ pub struct OverlayCapabilities {
 impl OverlayCapabilities {
     /// A backend that places, stacks and passes clicks through as asked (every one but the
     /// Wayland toplevel fallback), with what else it reports.
-    #[cfg_attr(any(target_arch = "wasm32", target_os = "ios", target_os = "android"), allow(dead_code))]
+    #[cfg(not(target_arch = "wasm32"))]
     pub(crate) const fn placed(capture_exclusion: OverlaySupport, nonactivating_keys: OverlaySupport, global_pointer: OverlaySupport) -> Self {
         let s = OverlaySupport::Supported;
         OverlayCapabilities { capture_exclusion, nonactivating_keys, global_pointer, placement: s, always_on_top: s, click_through: s, idle_inhibit: OverlaySupport::Unsupported, shortcuts_inhibit: OverlaySupport::Unsupported, outside: OverlaySupport::Unsupported }
@@ -416,7 +416,7 @@ pub(crate) fn choose_display(bounds: &[[f64; 4]], primary: Option<usize>, reques
 /// The scale of the display holding most of `frame` (`[x, y, w, h]`), as AppKit picks a
 /// window's backing scale; `None` when it's on none. `displays` are `(frame, scale)` in the
 /// same space.
-#[cfg_attr(not(target_os = "macos"), allow(dead_code))]
+#[cfg(any(test, target_os = "macos"))]
 pub(crate) fn scale_under(frame: [f64; 4], displays: &[([f64; 4], f64)]) -> Option<f64> {
     let overlap = |d: [f64; 4]| {
         let w = (frame[0] + frame[2]).min(d[0] + d[2]) - frame[0].max(d[0]);

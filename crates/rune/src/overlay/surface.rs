@@ -733,6 +733,7 @@ impl OverlayCore {
             self.x11_drag_window.take();
         }
         drop(backing);
+        #[cfg(any(all(test, not(target_os = "ios")), all(unix, not(target_os = "macos"), not(target_os = "ios"), not(target_os = "android"))))]
         self.wayland_resize.step(super::sizing::WaylandResizeEvent::Reset);
         self.position_owner.step(input::PositionEvent::WindowReleased);
         self.clear_screen_transform();

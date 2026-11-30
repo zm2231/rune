@@ -294,10 +294,7 @@ impl OverlayCore {
     /// Handles a Wayland layer surface closed by the compositor (`zwlr_layer_surface_v1.closed`)
     /// or a fatal display connection failure: hides and drops the surface like a refused GPU
     /// surface, records why in `OverlayHandle::failure`, and notifies `on_availability`.
-    #[cfg_attr(
-        not(any(test, all(unix, not(target_os = "macos"), not(target_os = "ios"), not(target_os = "android")))),
-        allow(dead_code)
-    )]
+    #[cfg(any(test, all(unix, not(target_os = "macos"), not(target_os = "ios"), not(target_os = "android"))))]
     pub(super) fn layer_closed(&mut self, app: &mut dyn OverlayApp, reason: Option<&str>) {
         #[cfg(all(unix, not(target_os = "macos"), not(target_os = "ios"), not(target_os = "android")))]
         {
@@ -600,7 +597,7 @@ impl OverlayCore {
     /// Drops the last shown frame's `Pixels` references, CPU image atlas pages and GPU image
     /// textures when a Wayland overlay's surface is destroyed on hide. The next show rebuilds
     /// the view and uploads whatever images it still draws.
-    #[cfg_attr(not(any(test, all(unix, not(target_os = "macos"), not(target_os = "ios"), not(target_os = "android")))), allow(dead_code))]
+    #[cfg(any(test, all(unix, not(target_os = "macos"), not(target_os = "ios"), not(target_os = "android"))))]
     pub(super) fn drop_hidden_images(&mut self, app: &mut dyn OverlayApp) {
         app.rt_mut().drop_images();
         let dropped_gpu = self.renderer.as_mut().is_some_and(Renderer::clear_images);

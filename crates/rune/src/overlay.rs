@@ -324,10 +324,9 @@ pub(in crate::overlay) struct OverlayCore {
     origin: Option<winit::dpi::PhysicalPosition<i32>>,
     interactive: bool,
     /// `ConfiguredOverlay::macos_level` or the last `set_macos_level`.
-    #[cfg_attr(not(target_os = "macos"), allow(dead_code))]
     macos_level: Option<isize>,
     /// `ConfiguredOverlay::macos_color_space`.
-    #[cfg_attr(not(any(target_os = "macos", test)), allow(dead_code))]
+    #[cfg_attr(not(any(test, target_vendor = "apple")), allow(dead_code))]
     pub(in crate::overlay) macos_color_space: crate::MacColorSpace,
     /// `ConfiguredOverlay::window_backdrop` or the last `set_window_backdrop`.
     pub(in crate::overlay) window_backdrop: crate::WindowBackdrop,
@@ -432,7 +431,7 @@ pub(in crate::overlay) struct OverlayCore {
     #[cfg(target_os = "windows")]
     cpu_layered_failed: bool,
     /// Logged once when `RendererKind::Cpu` is paired with `.compositor(...)`.
-    #[cfg_attr(not(target_os = "windows"), allow(dead_code))]
+    #[cfg(not(any(all(unix, not(target_os = "macos"), not(target_os = "ios"), not(target_os = "android")), target_os = "macos")))]
     compositor_override_logged: bool,
     /// Windows: permanent CPU layered overlay host (`None` on GPU overlays).
     #[cfg(target_os = "windows")]
@@ -597,6 +596,7 @@ impl OverlayCore {
             requested_renderer: crate::RendererKind::Gpu,
             #[cfg(target_os = "windows")]
             cpu_layered_failed: false,
+            #[cfg(not(any(all(unix, not(target_os = "macos"), not(target_os = "ios"), not(target_os = "android")), target_os = "macos")))]
             compositor_override_logged: false,
             #[cfg(target_os = "windows")]
             cpu: None,
@@ -913,7 +913,7 @@ impl OverlayCore {
     }
 
     /// Whether the overlay currently holds a live surface (GPU or Windows CPU layered).
-    #[cfg_attr(not(target_os = "windows"), allow(dead_code))]
+    #[cfg(not(any(all(unix, not(target_os = "macos"), not(target_os = "ios"), not(target_os = "android")), target_os = "macos")))]
     pub(super) fn is_live(&self) -> bool {
         if self.surface.live().is_some() {
             return true;

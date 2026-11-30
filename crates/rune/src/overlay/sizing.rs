@@ -50,7 +50,7 @@ pub enum ContentSizing {
 
 impl ContentSizing {
     #[inline]
-    #[cfg_attr(target_arch = "wasm32", allow(dead_code))]
+    #[cfg(not(target_arch = "wasm32"))]
     pub(crate) const fn is_fixed(self) -> bool {
         matches!(self, Self::Fixed)
     }

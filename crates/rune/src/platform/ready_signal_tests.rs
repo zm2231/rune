@@ -42,7 +42,7 @@ fn a_launcher_can_wait_for_the_ready_file() {
     write_failed();
     assert!(read(&dir).get("error").is_none(), "a GPU lost after the process was ready changes nothing");
 
-    clear();
+    ends();
     assert!(!dir.join(format!("{}.{}", bundle_id(), std::process::id())).exists(), "exiting removes it");
     std::fs::remove_dir_all(&root).ok();
 }
@@ -64,18 +64,19 @@ fn a_launcher_learns_the_process_failed_before_it_was_ready() {
     ready();
     write_failed();
     assert_eq!(read(&root)["error"], "the GPU device was lost", "the first outcome stays");
-    clear();
+    ends();
+    assert_eq!(read(&root)["error"], "the GPU device was lost", "a failure outlives the process");
     std::fs::remove_dir_all(&root).ok();
 }
 
 #[test]
-fn a_failure_the_process_exits_before_writing_leaves_no_file() {
+fn a_failure_is_written_when_the_process_ends_before_its_next_turn() {
     let root = scratch("exited");
     in_dir(&root);
     failed("the GPU device was lost");
-    clear();
-    write_failed();
-    assert!(!root.exists());
+    ends();
+    assert_eq!(read(&root)["error"], "the GPU device was lost");
+    std::fs::remove_dir_all(&root).ok();
 }
 
 #[test]

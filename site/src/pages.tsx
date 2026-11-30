@@ -708,8 +708,9 @@ export function LaunchFastView() {
             process started) and <code>rune</code> (its version). A window under{" "}
             <code>GpuLossPolicy::Terminal</code> whose GPU fails before then never runs <code>on_ready</code>, so the
             file says the process failed instead: <code>failed_ms</code> and <code>error</code> (the reason) in place
-            of <code>ready_ms</code>. Only the first of the two is written. It removes the file when it exits
-            normally; a process killed outright leaves it, so treat one whose PID isn't running as stale.
+            of <code>ready_ms</code>. Only the first of the two is written. It removes a ready file when it exits
+            normally and keeps a failed one, so the reason is there even if the app quit at once; a process killed
+            outright leaves a ready file, so treat one whose PID isn't running as stale.
           </p>
         </div>
       </section>

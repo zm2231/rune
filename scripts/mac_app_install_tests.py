@@ -10,7 +10,7 @@ import unittest
 from unittest.mock import patch
 
 from mac_app_bundle import Bundle
-from mac_app_install import build, launch, receipt_ready, parse_argv
+from mac_app_install import build, launch, raise_failed_receipt, receipt_ready, parse_argv
 
 
 class InstallerRegression(unittest.TestCase):
@@ -207,9 +207,11 @@ with Bundle(live) as bundle:
             self.assertFalse(receipt_ready(directory, "com.example.demo", 123))
             receipt.write_text('{"pid": 123, "bundle_id": "com.example.demo"}')
             self.assertTrue(receipt_ready(directory, "com.example.demo", 123))
+            raise_failed_receipt(directory, "com.example.demo")
             receipt.write_text('{"pid": 123, "bundle_id": "com.example.demo", "error": "the GPU device was lost"}')
+            self.assertFalse(receipt_ready(directory, "com.example.demo", 123))
             with self.assertRaisesRegex(RuntimeError, "the GPU device was lost"):
-                receipt_ready(directory, "com.example.demo", 123)
+                raise_failed_receipt(directory, "com.example.demo")
 
     def test_missing_stage_does_not_remove_live_app(self):
         with tempfile.TemporaryDirectory() as tmp:

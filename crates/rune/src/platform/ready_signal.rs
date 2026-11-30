@@ -5,9 +5,10 @@
 //! counts from the process's start (from `run` where that's unknown). A window under
 //! `GpuLossPolicy::Terminal` whose GPU fails before then never becomes ready, so the same file
 //! says so instead: `{"pid":123,"bundle_id":"com.example.app","failed_ms":412,"error":"the GPU
-//! device was lost","rune":"0.1.0"}`. Whichever comes first is the only one written. The bundle
-//! id is the main bundle's on macOS, else the executable's name. A process killed outright leaves
-//! its file behind, so a reader treats one whose PID is no longer running as stale.
+//! device was lost","rune":"0.1.0"}`. Whichever comes first is the only one written. A failed file
+//! stays after the process exits, so a launcher reads the reason even if the app then quit. The
+//! bundle id is the main bundle's on macOS, else the executable's name. A process killed outright
+//! leaves a ready file behind, so a reader treats one whose PID is no longer running as stale.
 
 #[cfg(not(target_os = "ios"))]
 use std::ffi::OsStr;
@@ -87,51 +88,59 @@ fn age_ms() -> u64 {
 #[cfg(not(target_os = "ios"))]
 fn ready_in(written: &mut Written, dir: Option<&OsStr>) {
     if *written != Written::NotYet { return; }
-    *written = write(dir, age_ms(), None);
+    *written = match write(dir, age_ms(), None) {
+        Some(path) => {
+            on_exit();
+            Written::At(path)
+        }
+        None => Written::NoFile,
+    };
 }
 
 #[cfg(not(target_os = "ios"))]
 fn write_failed_in(written: &mut Written, dir: Option<&OsStr>) {
     let Written::Failing { reason, ms } = written else { return };
     let (reason, ms) = (std::mem::take(reason), *ms);
-    *written = write(dir, ms, Some(reason));
+    write(dir, ms, Some(reason));
+    *written = Written::NoFile;
 }
 
 #[cfg(not(target_os = "ios"))]
-fn write(dir: Option<&OsStr>, ms: u64, error: Option<String>) -> Written {
+fn write(dir: Option<&OsStr>, ms: u64, error: Option<String>) -> Option<PathBuf> {
     let signal = Signal { pid: std::process::id(), bundle_id: bundle_id(), ms, error };
-    match signal.write_in(dir) {
-        Some(Ok(path)) => {
-            on_exit();
-            Written::At(path)
-        }
-        Some(Err(error)) => {
+    match signal.write_in(dir)? {
+        Ok(path) => Some(path),
+        Err(error) => {
             #[cfg(debug_assertions)]
             eprintln!("rune: couldn't write the {VAR} readiness file: {error}");
             let _ = error;
-            Written::NoFile
+            None
         }
-        None => Written::NoFile,
     }
 }
 
-/// Removes the file, if this process wrote one. Runs as the event loop returns and at exit.
+/// The process is ending, as the event loop returns and at exit: a ready file is removed, and a
+/// failure not yet written is written and kept.
 #[cfg(all(not(target_os = "ios"), not(test)))]
-pub(crate) fn clear() {
+pub(crate) fn ends() {
     // At exit, another thread may hold the lock; leaving the file then is what a kill does.
     let Ok(mut written) = WRITTEN.try_lock() else { return };
-    clear_in(&mut written);
+    ends_in(&mut written, std::env::var_os(VAR).as_deref());
 }
 
 #[cfg(all(not(target_os = "ios"), test))]
-pub(crate) fn clear() {
+pub(crate) fn ends() {
     TEST_PROCESS.try_with(|process| {
-        if let Ok(mut process) = process.try_borrow_mut() { clear_in(&mut process.0); }
+        if let Ok(mut process) = process.try_borrow_mut() {
+            let (written, dir) = &mut *process;
+            ends_in(written, dir.as_deref());
+        }
     }).unwrap_or_default();
 }
 
 #[cfg(not(target_os = "ios"))]
-fn clear_in(written: &mut Written) {
+fn ends_in(written: &mut Written, dir: Option<&OsStr>) {
+    write_failed_in(written, dir);
     if let Written::At(path) = &*written { std::fs::remove_file(path).ok(); }
     if *written != Written::NotYet { *written = Written::NoFile; }
 }
@@ -202,7 +211,7 @@ fn main_bundle_id() -> Option<String> {
 fn on_exit() {
     #[cfg(unix)]
     {
-        extern "C" fn at_exit() { clear() }
+        extern "C" fn at_exit() { ends() }
         // SAFETY: registers a plain function with no captured state.
         unsafe { libc::atexit(at_exit) };
     }

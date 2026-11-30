@@ -17,7 +17,7 @@ to its own directory and invoke this installer on the destination machine.
 The replacement must write its Rune ready receipt within 15 seconds. Each launch
 gets a unique `RUNE_READY_DIR`; the receipt must identify its PID and bundle ID.
 A receipt that records an `error` (the app failed before it was ready) fails the
-launch at once.
+launch at once, even if the app has already exited.
 `--no-rune-ready` is only for binaries built before Rune's readiness protocol.
 Failed launch or readiness restores the previous bundle with another atomic
 exchange and reopens it. If the failed app refuses Cocoa quit, the installed

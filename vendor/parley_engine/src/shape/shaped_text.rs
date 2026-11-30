@@ -105,7 +105,8 @@ impl FontMetrics {
             });
             return metrics;
         }
-        Self::compute_from_font_instance(font, font_size, variations)
+        #[cfg(not(feature = "std"))]
+        return Self::compute_from_font_instance(font, font_size, variations);
     }
 
     fn compute_from_font_instance(

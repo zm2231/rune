@@ -205,6 +205,11 @@ impl PathBuilder {
 
     // We do not support conic segments, but Skia still relies on them from time to time.
     // This method will simply convert the input data into quad segments.
+    /// Adds a conic segment from the last point through the control point `x1`, `y1` to `x`, `y`
+    /// with `weight`, kept as a conic after `set_keep_conics(true)` and otherwise cut into quads.
+    ///
+    /// A weight of zero, below zero or NaN adds a line to `x`, `y`; a positive infinite weight
+    /// adds lines through `x1`, `y1` to `x`, `y`; a weight of one adds a single quad.
     pub fn conic_to(&mut self, x1: f32, y1: f32, x: f32, y: f32, weight: f32) {
         // check for <= 0 or NaN with this test
         if !(weight > 0.0) {

@@ -5,7 +5,6 @@
 //!
 //! Kept outside `platform/web/` (which only builds on `wasm32`) so every transition,
 //! early-use outcome, and idle poll count runs in headless native tests.
-#![cfg_attr(not(test), allow(dead_code))]
 
 use std::time::Duration;
 use crate::machine::{Attempt, Effects, Seq};
@@ -92,6 +91,7 @@ pub(crate) enum GlLinkEffect {
 
 impl GlLinkState {
     /// True while a poll timer is armed for pending links.
+    #[cfg(test)]
     pub(crate) fn is_polling(&self) -> bool {
         matches!(self, Self::Polling { .. })
     }

@@ -344,8 +344,8 @@ impl<S: 'static> LayerHost<S> {
 
     /// # Safety
     /// As [`Self::from_core_animation_layer`].
-    #[cfg_attr(not(target_os = "ios"), allow(dead_code))]
     #[allow(clippy::too_many_arguments)]
+    #[cfg(target_os = "ios")]
     pub(crate) unsafe fn transparent(
         layer: *mut c_void,
         title: &str,
@@ -420,7 +420,7 @@ impl<S: 'static> LayerHost<S> {
 
     /// The host shows the share sheets handlers ask for ([`Tx::share`](crate::Tx::share)),
     /// taking each with the runtime's share request. Without this they are refused.
-    #[cfg_attr(not(target_os = "ios"), allow(dead_code))]
+    #[cfg(target_os = "ios")]
     pub(crate) fn with_share_sheets(mut self) -> Self {
         self.core.shares = true;
         self
@@ -428,7 +428,7 @@ impl<S: 'static> LayerHost<S> {
 
     /// The host closes its own window when a handler asks ([`Tx::close_window`](crate::Tx::close_window)),
     /// taking the runtime's shell request after the frame. Without this the request is dropped.
-    #[cfg_attr(not(target_os = "ios"), allow(dead_code))]
+    #[cfg(target_os = "ios")]
     pub(crate) fn with_shell(mut self) -> Self {
         self.core.shell = true;
         self
@@ -562,7 +562,6 @@ impl<S: 'static> LayerHost<S> {
         self.frame_summary(target, only_loops).into()
     }
 
-    #[cfg_attr(not(target_os = "ios"), allow(dead_code))]
     pub(crate) fn frame_summary(&mut self, target: Option<Instant>, only_loops: bool) -> embed_frame::FrameSummary {
         let now = crate::time::now();
         if !self.core.suspended && self.core.backoff.waiting(now) {

@@ -1,7 +1,6 @@
 //! The arithmetic behind the browser shell: the canvas's size in device pixels, when a resize
 //! needs the surface configured again, and the band a page's canvas covers. Kept out of
 //! `platform/web.rs`, which only builds on `wasm32`, so the tests run headless.
-#![cfg_attr(not(test), allow(dead_code))]
 
 pub(crate) mod handover_machine;
 pub(crate) mod platform_events;
@@ -253,14 +252,12 @@ pub(crate) fn web_frame_gate(
 /// Whether a web wake (due timer or app wake) runs `covered_wake` directly instead of calling
 /// `request_redraw`: browsers pause `requestAnimationFrame` while a tab is hidden, and a
 /// zero-size suspended canvas skips drawing in [`web_frame_gate`].
-#[cfg_attr(not(any(test, target_arch = "wasm32")), allow(dead_code))]
 pub(crate) fn web_wake_covered(hidden: bool, suspended: bool) -> bool {
     hidden || suspended
 }
 
 /// Next timer wait target on the web while hidden or suspended: floors overdue/zero timers by
 /// one frame interval after `polled_at` so `wake_after(Duration::ZERO)` never spins.
-#[cfg_attr(not(any(test, target_arch = "wasm32")), allow(dead_code))]
 pub(crate) fn web_hidden_timer_target(deadline: f64, polled_at: f64) -> f64 {
     deadline.max(polled_at + crate::window::TIMER_FRAME.as_secs_f64())
 }
@@ -354,6 +351,7 @@ pub(crate) fn should_post_step_reblend(
 ///   (start) edge, `-max` at the left (end) edge.
 /// - `Reverse` (legacy Edge/IE): `0` at the right (start) edge, `+max` at the left (end) edge.
 /// - `Default` (legacy Blink/WebKit): `+max` at the right (start) edge, `0` at the left (end) edge.
+#[cfg(test)]
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum RtlScrollModel {
     Negative,
@@ -363,6 +361,7 @@ pub(crate) enum RtlScrollModel {
 
 /// Converts a DOM `Element.scrollLeft` reading into Rune's logical horizontal scroll offset
 /// (`0..=max_scroll`, measuring distance from the inline-start edge).
+#[cfg(test)]
 pub(crate) fn scroll_x_from_dom(
     scroll_left: f32,
     max_scroll: f32,
@@ -387,6 +386,7 @@ pub(crate) fn scroll_x_from_dom(
 
 /// Converts Rune's logical horizontal scroll offset (`0..=max_scroll`) into the DOM
 /// `Element.scrollLeft` value expected by the browser's RTL scroll model.
+#[cfg(test)]
 pub(crate) fn scroll_x_to_dom(
     offset: f32,
     max_scroll: f32,

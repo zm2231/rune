@@ -130,7 +130,7 @@ impl SerialState {
 
     /// Returns the most recent input serial across all seats (pointer press/release, keyboard
     /// press/release, or touch down), for selection requests such as `set_selection`.
-    #[cfg_attr(not(test), allow(dead_code))]
+    #[cfg(test)]
     pub(crate) fn latest_input(&self) -> Option<CapturedSerial> {
         let mut best: Option<(u64, CapturedSerial)> = None;
         for (&seat, info) in &self.seats {
@@ -358,18 +358,6 @@ pub(crate) mod wire {
             let listener = map.get_mut(&display_ptr)?;
             listener.drain_pending();
             listener.state.tracker.latest_for_surface(surface)
-        }).ok().flatten()
-    }
-
-    /// Dispatches already-read events sitting in the private serial queue (non-blocking
-    /// `dispatch_pending`) and returns the latest pointer, keyboard, or touch serial.
-    #[allow(dead_code)]
-    pub(crate) fn latest_input(display_ptr: usize) -> Option<CapturedSerial> {
-        LISTENERS.try_with(|map| {
-            let mut map = map.borrow_mut();
-            let listener = map.get_mut(&display_ptr)?;
-            listener.drain_pending();
-            listener.state.tracker.latest_input()
         }).ok().flatten()
     }
 

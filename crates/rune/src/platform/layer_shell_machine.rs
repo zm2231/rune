@@ -157,7 +157,6 @@ pub(crate) mod keyboard {
     }
 
     impl FocusState {
-        #[cfg_attr(not(all(unix, not(target_os = "macos"), not(target_os = "ios"), not(target_os = "android"))), allow(dead_code))]
         pub(crate) fn focused(self) -> bool { matches!(self, FocusState::Focused) }
     }
 
@@ -210,7 +209,7 @@ pub(crate) mod keyboard {
 
     /// Last modifier mask sent by `wl_keyboard.modifiers`, reapplied whenever a new `keymap`
     /// replaces the XKB state (e.g. layout switch or `Modifiers` arriving before `Keymap`).
-    #[cfg_attr(not(all(unix, not(target_os = "macos"), not(target_os = "ios"), not(target_os = "android"))), allow(dead_code))]
+    #[cfg(all(unix, not(target_os = "macos"), not(target_os = "ios"), not(target_os = "android")))]
     #[derive(Clone, Copy, Debug, PartialEq, Eq)]
     pub(crate) struct ModState {
         pub(crate) depressed: u32,
@@ -599,7 +598,6 @@ pub(crate) mod repeat {
         }
 
         /// Currently repeating Wayland keycode, if any.
-        #[cfg_attr(not(any(test, all(unix, not(target_os = "macos"), not(target_os = "ios"), not(target_os = "android")))), allow(dead_code))]
         pub(crate) fn key(&self) -> Option<u32> {
             match *self {
                 Self::Holding { key, .. } => Some(key),

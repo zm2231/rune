@@ -5,7 +5,6 @@
 /// `xdg_activation_token_v1.set_serial` serial. Per `xdg-activation-v1`, compositors validate
 /// tokens against the seat and serial of the triggering pointer button, key press, touch down, or
 /// keyboard focus enter on the requesting surface.
-#[cfg_attr(not(any(test, all(unix, not(target_os = "macos"), not(target_os = "ios"), not(target_os = "android")))), allow(dead_code))]
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum InputEvent {
     /// `wl_pointer.button` (`inside`: pointer is over our surface; `pressed`: press, not release).
@@ -21,7 +20,6 @@ pub(crate) enum InputEvent {
 }
 
 /// The latest valid activating input serial received on a layer surface.
-#[cfg_attr(not(any(test, all(unix, not(target_os = "macos"), not(target_os = "ios"), not(target_os = "android")))), allow(dead_code))]
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub(crate) enum InputSerial {
     #[default]
@@ -29,7 +27,6 @@ pub(crate) enum InputSerial {
     Recorded(u32),
 }
 
-#[cfg_attr(not(any(test, all(unix, not(target_os = "macos"), not(target_os = "ios"), not(target_os = "android")))), allow(dead_code))]
 impl InputSerial {
     pub(crate) fn step(&mut self, event: InputEvent) {
         match event {
@@ -56,7 +53,6 @@ impl InputSerial {
 /// Wire seam for one `xdg_activation_v1` token exchange so the exact request order
 /// (`get_activation_token`, optional `set_serial`, `set_surface`, `commit`, `roundtrip`,
 /// `destroy`, post-destroy queue drain, `flush`) is verified on every host.
-#[cfg_attr(not(any(test, all(unix, not(target_os = "macos"), not(target_os = "ios"), not(target_os = "android")))), allow(dead_code))]
 pub(crate) trait Wire {
     fn get_activation_token(&mut self);
     fn set_serial(&mut self, serial: u32);
@@ -74,7 +70,6 @@ pub(crate) trait Wire {
 /// Drives one `xdg_activation_v1` token request in protocol order. Returns `None` without
 /// touching the wire when `closed` is true, or when the compositor sends no non-empty token
 /// within two roundtrips.
-#[cfg_attr(not(any(test, all(unix, not(target_os = "macos"), not(target_os = "ios"), not(target_os = "android")))), allow(dead_code))]
 pub(crate) fn run_request(wire: &mut impl Wire, serial: Option<u32>, closed: bool) -> Option<String> {
     if closed { return None; }
     wire.get_activation_token();

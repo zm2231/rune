@@ -8,7 +8,6 @@ thread_local! {
     static REPORTED: Cell<bool> = const { Cell::new(false) };
 }
 
-#[cfg_attr(not(any(target_os = "ios", target_os = "macos")), allow(dead_code))]
 pub(crate) fn guarded<R>(entry: &'static str, body: impl FnOnce() -> R) -> R {
     report_panics();
     let outer = ENTRY.replace(Some(entry));

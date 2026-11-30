@@ -85,7 +85,7 @@ impl Windows {
 
     pub(crate) fn len(&self) -> usize { self.windows.len() }
 
-    #[cfg_attr(not(target_os = "ios"), allow(dead_code))]
+    #[cfg(target_os = "ios")]
     pub(crate) fn key(&self, window: usize) -> &str { &self.windows[window].key }
 
     pub(crate) fn state(&self, window: usize) -> State { self.windows[window].state }

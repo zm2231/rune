@@ -80,8 +80,8 @@ impl DibHeaderSpec {
         }
     }
 
-    #[cfg_attr(not(test), allow(dead_code))]
     #[inline]
+    #[cfg(test)]
     pub(crate) const fn dimensions(self) -> (u32, u32) {
         (self.width.unsigned_abs(), self.height.unsigned_abs())
     }
@@ -136,7 +136,6 @@ pub(crate) struct CpuLayeredWindowFlags {
 }
 
 /// Returns the winit window attributes for a Windows CPU layered overlay.
-#[cfg_attr(not(any(target_os = "windows", test)), allow(dead_code))]
 #[inline]
 pub(crate) const fn window_attrs_for_cpu_layered() -> CpuLayeredWindowFlags {
     CpuLayeredWindowFlags {
@@ -163,7 +162,7 @@ pub(crate) fn overlay_layered_ex_style(current: u32, mode: OverlayInput, keys: K
 /// Under Win32's Raw Input Thread, pixels whose DIB alpha byte is `0` are always click-through
 /// before `WM_NCHITTEST` runs; non-zero alpha pixels reach `OverlayWindow`'s `WM_NCHITTEST`
 /// subclass, which follows `fading`, `captured`, `OverlayInput`, and `regions`.
-#[cfg_attr(not(test), allow(dead_code))]
+#[cfg(test)]
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum LayeredHitResult {
     /// DIB pixel has `alpha == 0`: Win32 RIT passes the pointer through before `WM_NCHITTEST`.
@@ -174,7 +173,7 @@ pub(crate) enum LayeredHitResult {
     Client,
 }
 
-#[cfg_attr(not(test), allow(dead_code))]
+#[cfg(test)]
 pub(crate) fn layered_hit_test(
     pixel_alpha: u8,
     fading: bool,
@@ -345,7 +344,7 @@ impl<S: LayeredSeam> LayeredPresenter<S> {
     }
 
 
-    #[cfg_attr(not(test), allow(dead_code))]
+    #[cfg(test)]
     pub(crate) fn has_surface(&self) -> bool {
         self.surface.is_some()
     }

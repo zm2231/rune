@@ -241,8 +241,8 @@ impl SurfaceBlurTracker {
     }
 
     /// True when a per-surface blur object is currently live on the compositor.
-    #[cfg_attr(not(all(unix, not(target_os = "macos"), not(target_os = "ios"), not(target_os = "android"))), allow(dead_code))]
     #[inline]
+    #[cfg(all(unix, not(target_os = "macos"), not(target_os = "ios"), not(target_os = "android")))]
     pub(crate) fn is_active(&self) -> bool {
         matches!(self.state, BlurState::ActiveExt { .. } | BlurState::ActiveKde { .. })
     }

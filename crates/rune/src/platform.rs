@@ -13,7 +13,7 @@ pub(crate) mod display_link_machine;
 pub mod embed;
 #[cfg(any(test, target_vendor = "apple"))]
 pub(crate) mod embed_frame;
-#[cfg(any(target_arch = "wasm32", test))]
+#[cfg(any(test, all(target_arch = "wasm32", feature = "webgl")))]
 pub(crate) mod gl_links;
 pub(crate) mod ime;
 #[cfg(any(test, target_os = "ios"))]
@@ -29,6 +29,7 @@ pub(crate) mod macos;
 pub(crate) mod objc_class;
 #[cfg(target_vendor = "apple")]
 pub(crate) use rune_core::main_queue;
+#[cfg(any(test, target_vendor = "apple"))]
 pub(crate) mod objc_boundary;
 #[cfg(any(test, all(target_os = "linux", feature = "dbus")))]
 pub(crate) mod portal;

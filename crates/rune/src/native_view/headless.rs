@@ -26,7 +26,7 @@ impl Container {
 
     pub(crate) fn in_window(&self) -> bool { false }
 
-    #[cfg_attr(not(test), allow(dead_code))]
+    #[cfg(test)]
     pub(crate) fn focus(&self) -> bool {
         #[cfg(test)]
         { self.calls.borrow_mut().push(Call::Focus); }
@@ -44,7 +44,7 @@ impl Container {
         { false }
     }
 
-    #[cfg_attr(not(test), allow(dead_code))]
+    #[cfg(test)]
     pub(crate) fn enter(&self, back: bool) -> bool {
         #[cfg(test)]
         { self.calls.borrow_mut().push(Call::Enter { back }); }
@@ -52,7 +52,7 @@ impl Container {
         self.can_enter()
     }
 
-    #[cfg_attr(not(test), allow(dead_code))]
+    #[cfg(test)]
     pub(crate) fn reclaim(&self) {
         #[cfg(test)]
         self.calls.borrow_mut().push(Call::Reclaim);

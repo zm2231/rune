@@ -2,19 +2,23 @@
 //! links, links, images and buttons positioned over the canvas so assistive tech, the keyboard
 //! and browser Find-in-page see the scene. In a page (`App::web_document`) the rects are in
 //! document coordinates and the mirror carries the page's scroll, selection and anchors.
-#![cfg_attr(not(target_arch = "wasm32"), allow(dead_code))]
+#[cfg(any(test, target_arch = "wasm32"))]
 use std::hash::{Hash, Hasher};
 
-use serde_json::{Value, json};
+#[cfg(any(test, target_arch = "wasm32"))]
+use serde_json::json;
+use serde_json::Value;
 
 use super::*;
 use crate::a11y::roles;
 
 pub(crate) mod patch;
+#[cfg(any(test, target_arch = "wasm32"))]
 pub(crate) mod schedule;
 
 /// Per-frame scroll/commit snapshot used to detect whether scroll or virtual-window movement
 /// happened on the current frame rather than comparing against the last flushed mirror.
+#[cfg(any(test, target_arch = "wasm32"))]
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 struct FrameStamp {
     commits: u64,
@@ -22,6 +26,7 @@ struct FrameStamp {
     scroll_digest: u64,
 }
 
+#[cfg(any(test, target_arch = "wasm32"))]
 #[derive(Default)]
 pub(crate) struct A11yMirror {
     commits: u64,
@@ -39,6 +44,7 @@ pub(crate) struct A11yMirror {
     root_dir: Option<&'static str>,
     root_lang: Option<parley::fontique::Language>,
     focused_path: String,
+    #[cfg(test)]
     json: String,
     patch: patch::PatchState,
     patch_json: String,
@@ -51,6 +57,7 @@ pub(crate) struct A11yMirror {
 /// While motion runs (a sheet sliding in, a panel opening), how often the mirror follows what's
 /// drawn. Its boxes are the drawn ones, so a build at the commit alone keeps a sliding element
 /// where it started: off screen for a sheet, under a reader's focus ring.
+#[cfg(any(test, target_arch = "wasm32"))]
 const MOVING_EVERY: f64 = 0.1;
 
 #[derive(Debug, PartialEq)]
@@ -370,6 +377,7 @@ impl RuntimeCore {
     #[cfg(test)]
     pub(super) fn scroll_digest_for_test(&self) -> u64 { self.scroll_digest() }
 
+    #[cfg(any(test, target_arch = "wasm32"))]
     fn scroll_digest(&self) -> u64 {
         let mut h = std::collections::hash_map::DefaultHasher::new();
         // A page hands horizontal scrolling to the DOM, whose container scrolls its own children:
@@ -442,6 +450,7 @@ impl RuntimeCore {
         out
     }
 
+    #[cfg(any(test, target_arch = "wasm32"))]
     pub(crate) fn descendant_label(&self, root: usize, end: usize) -> String {
         self.descendant_label_with_mask(root, end, None)
     }
@@ -505,11 +514,13 @@ impl RuntimeCore {
     }
 
     /// HTML `dir` attribute value for `[data-rune-a11y]` (`"ltr"` or `"rtl"`).
+    #[cfg(any(test, target_arch = "wasm32"))]
     pub(crate) fn web_a11y_root_dir(&self) -> &'static str {
         flow_name(self.web_a11y_root_flow())
     }
 
     /// Active BCP 47 language for `[data-rune-a11y]`'s `lang` attribute, when set.
+    #[cfg(any(test, target_arch = "wasm32"))]
     pub(crate) fn web_a11y_root_lang(&self) -> Option<parley::fontique::Language> {
         self.text.current_language()
     }
@@ -985,6 +996,7 @@ impl RuntimeCore {
 
     /// The page's horizontal scroll viewports: their paths and how far each is scrolled right.
     /// The browser's mirror holds the containers, so the DOM keeps an offset Rune scrolls too.
+    #[cfg(target_arch = "wasm32")]
     pub(crate) fn page_scroll_x(&self) -> Vec<(String, f32)> {
         if self.host.page.is_none() { return Vec::new(); }
         self.tree.nodes.iter()
@@ -994,12 +1006,14 @@ impl RuntimeCore {
     }
 
     #[inline]
+    #[cfg(any(test, target_arch = "wasm32"))]
     fn mirror_viewport(&self) -> (u32, u32) {
         (self.viewport.0.to_bits(), if self.host.page.is_some() { 0 } else { self.viewport.1.to_bits() })
     }
 
     /// Cheap O(1) stamp check: true when the mirror has not been built yet or commits, live text,
     /// viewport, zoom, scroll offsets, or motion moved since the last build.
+    #[cfg(any(test, target_arch = "wasm32"))]
     pub(crate) fn web_a11y_needs_sync(&self, mirror: &A11yMirror) -> bool {
         if !mirror.built { return true; }
         let vp = self.mirror_viewport();
@@ -1025,6 +1039,7 @@ impl RuntimeCore {
     /// pending direct scroll, momentum coast, glide, or wheel ease). Unlike [`Self::scrolling`],
     /// this does not stay true from the one-step `hand.scrolling` latch after a scroll finishes
     /// and no later frame steps it.
+    #[cfg(any(test, target_arch = "wasm32"))]
     pub(crate) fn web_a11y_scroll_active(&self) -> bool {
         self.pointer.touch_scroll().is_some()
             || self.scroll.scrolls.values().any(|st| {
@@ -1042,6 +1057,7 @@ impl RuntimeCore {
     /// Reports whether scroll motion is active or scroll / `CommitWhy::VIRTUAL` movement occurred
     /// on *this* frame (compared against the previous frame's stamp), not how stale the unflushed
     /// mirror is.
+    #[cfg(any(test, target_arch = "wasm32"))]
     pub(crate) fn web_a11y_frame_event(
         &self,
         mirror: &mut A11yMirror,
@@ -1069,6 +1085,7 @@ impl RuntimeCore {
     }
 
     /// Builds the [`schedule::ScheduleEvent::SettleDue`] input for the web host and tests alike.
+    #[cfg(any(test, target_arch = "wasm32"))]
     pub(crate) fn web_a11y_settle_event(
         &self,
         attempt: crate::machine::Attempt,
@@ -1082,6 +1099,7 @@ impl RuntimeCore {
     }
 
     /// Builds the [`schedule::ScheduleEvent::IdleDue`] input for the web host and tests alike.
+    #[cfg(any(test, target_arch = "wasm32"))]
     pub(crate) fn web_a11y_idle_event(
         &self,
         attempt: crate::machine::Attempt,
@@ -1096,6 +1114,7 @@ impl RuntimeCore {
 
     /// Builds and diffs the mirror against what was previously sent, returning a compact
     /// incremental patch JSON (`{ "p": 1, "d"?, "u"?, "o"? }`) or `None` when nothing changed.
+    #[cfg(any(test, target_arch = "wasm32"))]
     pub(crate) fn web_a11y_patch<'a>(&self, mirror: &'a mut A11yMirror) -> Option<&'a str> {
         if !self.web_a11y_needs_sync(mirror) {
             return None;
@@ -1129,6 +1148,7 @@ impl RuntimeCore {
 
     /// Returns updated full-snapshot JSON only when layout commits, viewport, zoom or scroll
     /// positions changed.
+    #[cfg(test)]
     pub(crate) fn web_a11y<'a>(&self, mirror: &'a mut A11yMirror) -> Option<&'a str> {
         let vp = self.mirror_viewport();
         let zoom = self.zoom().to_bits();
@@ -1164,6 +1184,7 @@ impl RuntimeCore {
     /// reader heard nothing as Tab, arrows or a request moved Rune's focus. The focused
     /// element's ARIA role, name, description and states; empty when nothing has focus. `None`
     /// when unchanged since the last call.
+    #[cfg(any(test, target_arch = "wasm32"))]
     fn web_caret_selection_digest(&self) -> u64 {
         let Some((h, ai, a, fi, f)) = self.caret_browse_endpoints() else { return 0 };
         let mut hasher = std::collections::hash_map::DefaultHasher::new();
@@ -1178,6 +1199,7 @@ impl RuntimeCore {
         hasher.finish().max(1)
     }
 
+    #[cfg(any(test, target_arch = "wasm32"))]
     pub(crate) fn web_a11y_focus<'a>(&self, mirror: &'a mut A11yMirror) -> Option<&'a str> {
         let at = (
             self.commit.commits,
@@ -1214,6 +1236,7 @@ impl RuntimeCore {
         Some(&mirror.focus_json)
     }
 
+    #[cfg(any(test, target_arch = "wasm32"))]
     fn web_focus_item(&self, i: usize) -> Value {
         let n = &self.tree.nodes[i];
         if self.focused_index() == Some(i) && !n.is_secure()
@@ -1303,6 +1326,7 @@ impl RuntimeCore {
     }
 
     /// Dispatches assistive-tech activation of a mirrored button or inline link.
+    #[cfg(any(test, target_arch = "wasm32"))]
     pub(crate) fn web_a11y_action(&mut self, event: &serde_json::Value) -> bool {
         let Some(path) = event["path"].as_str() else { return false };
         match event["kind"].as_str() {

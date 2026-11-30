@@ -49,6 +49,7 @@ impl RuntimeCore {
     }
 
     /// Takes a `Tx::minimize` that `what` can't carry out, saying so in debug builds.
+    #[cfg(not(target_arch = "wasm32"))]
     pub(crate) fn ignore_minimize(&mut self, what: &str) {
         let field = self.host.minimize.field();
         self.minimize_step(crate::window::MinimizeEvent::Lost);

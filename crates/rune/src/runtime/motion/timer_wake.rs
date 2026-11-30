@@ -473,6 +473,7 @@ impl RuntimeCore {
     /// then draws as any other: motion, scrolls or a window frame in flight, queued input, a
     /// hover or tooltip delay, a loop, a live value, `SurfaceDraw` content, or a poll stepping
     /// every frame.
+    #[cfg(not(target_arch = "wasm32"))]
     pub(crate) fn resting_wake(&mut self, app: &mut dyn AppDriver) -> Option<bool> {
         if !self.rests() { return None; }
         Some(self.poll_alone_wants_frame(app))
@@ -520,6 +521,7 @@ impl RuntimeCore {
     }
 
     /// Nothing but a timer asks this runtime for a frame.
+    #[cfg(not(target_arch = "wasm32"))]
     pub(crate) fn rests(&self) -> bool {
         self.motion.loop_wake().is_none() && self.rests_except_loop()
     }

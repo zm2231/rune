@@ -8,7 +8,6 @@
 //! mirror, `beforeprint`, right-click `armMenu`, `Ctrl/Cmd+F`) flush immediately. Document mode
 //! (`App::web_document()`) keeps synchronous first-frame and commit updates so
 //! `syncPage`/`dropStatic` see the document mirror immediately.
-#![cfg_attr(not(target_arch = "wasm32"), allow(dead_code))]
 
 use std::time::Duration;
 

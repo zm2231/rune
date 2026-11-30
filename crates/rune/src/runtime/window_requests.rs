@@ -356,7 +356,7 @@ impl HostState {
     }
 
     #[inline]
-    #[cfg_attr(target_arch = "wasm32", allow(dead_code))]
+    #[cfg(not(target_arch = "wasm32"))]
     pub(crate) const fn fit_height(&self) -> bool {
         matches!(self.content_sizing, crate::ContentSizing::FitHeight)
     }
@@ -451,16 +451,17 @@ pub(crate) enum Latched<T> {
 }
 
 enum LatchedEvent<T> {
-    #[cfg_attr(target_arch = "wasm32", allow(dead_code))]
+    #[cfg(not(target_arch = "wasm32"))]
     Seed(T),
     Set(T),
     TakeChange,
+    #[cfg(any(test, target_os = "macos"))]
     MarkApplied,
 }
 
 impl<T: PartialEq> Latched<T> {
     /// Seeds the initial creation-time value before any `Tx` update runs.
-    #[cfg_attr(target_arch = "wasm32", allow(dead_code))]
+    #[cfg(not(target_arch = "wasm32"))]
     pub(crate) fn seed(&mut self, value: T) {
         *self = std::mem::take(self).step(LatchedEvent::Seed(value)).0;
     }
@@ -471,7 +472,7 @@ impl<T: PartialEq> Latched<T> {
     }
 
     /// Returns the latest value (applied or pending) for native creation/recreation.
-    #[cfg_attr(not(any(target_os = "macos", test)), allow(dead_code))]
+    #[cfg(any(test, target_os = "macos"))]
     pub(crate) fn current(&self) -> Option<&T> {
         match self {
             Latched::Unset => None,
@@ -480,7 +481,7 @@ impl<T: PartialEq> Latched<T> {
     }
 
     /// Marks the current value as already applied to a freshly created native window.
-    #[cfg_attr(not(any(target_os = "macos", test)), allow(dead_code))]
+    #[cfg(any(test, target_os = "macos"))]
     pub(crate) fn mark_applied(&mut self) {
         *self = std::mem::take(self).step(LatchedEvent::MarkApplied).0;
     }
@@ -498,7 +499,9 @@ impl<T: PartialEq> Latched<T> {
 
     fn step(self, event: LatchedEvent<T>) -> (Self, bool) {
         match (self, event) {
+            #[cfg(not(target_arch = "wasm32"))]
             (Latched::Unset, LatchedEvent::Seed(v)) => (Latched::Applied(v), false),
+            #[cfg(not(target_arch = "wasm32"))]
             (state, LatchedEvent::Seed(_)) => (state, false),
             (Latched::Unset, LatchedEvent::Set(v)) => (Latched::Pending { applied: None, next: v }, false),
             (Latched::Applied(a), LatchedEvent::Set(v)) if a == v => (Latched::Applied(a), false),
@@ -507,7 +510,9 @@ impl<T: PartialEq> Latched<T> {
             (Latched::Pending { applied, .. }, LatchedEvent::Set(v)) => (Latched::Pending { applied, next: v }, false),
             (Latched::Pending { next, .. }, LatchedEvent::TakeChange) => (Latched::Applied(next), true),
             (state, LatchedEvent::TakeChange) => (state, false),
+            #[cfg(any(test, target_os = "macos"))]
             (Latched::Pending { next, .. }, LatchedEvent::MarkApplied) => (Latched::Applied(next), false),
+            #[cfg(any(test, target_os = "macos"))]
             (state, LatchedEvent::MarkApplied) => (state, false),
         }
     }

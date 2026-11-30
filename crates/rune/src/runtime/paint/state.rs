@@ -319,8 +319,8 @@ impl PaintState {
         self.windows_acrylic_materials = on;
     }
 
-    #[cfg_attr(not(any(target_os = "ios", test)), allow(dead_code))]
     #[inline]
+    #[cfg(any(test, target_os = "ios"))]
     pub(crate) fn set_backdrop_materials(&mut self, on: bool) -> bool {
         if self.backdrop_materials == on {
             return false;
@@ -330,6 +330,7 @@ impl PaintState {
     }
 
     #[inline]
+    #[cfg(any(test, all(unix, not(target_os = "macos"), not(target_os = "ios"), not(target_os = "android"))))]
     pub(crate) fn set_wayland_blur_materials(&mut self, on: bool) -> bool {
         if self.wayland_blur_materials == on {
             return false;
@@ -358,6 +359,7 @@ impl PaintState {
     }
 
     #[inline]
+    #[cfg(target_os = "windows")]
     pub(in crate::runtime) fn animated_icons_shown(&self) -> bool {
         self.animated_icons_shown
     }
@@ -660,14 +662,8 @@ impl PaintState {
         &self.windows_material_draws
     }
 
-    #[cfg_attr(
-        not(any(
-            all(unix, not(target_os = "macos"), not(target_os = "ios"), not(target_os = "android")),
-            test
-        )),
-        allow(dead_code)
-    )]
     #[inline]
+    #[cfg(any(test, all(unix, not(target_os = "macos"), not(target_os = "ios"), not(target_os = "android"))))]
     pub(crate) fn wayland_material_blurs(&self) -> &[crate::system_material::WaylandMaterialBlur] {
         &self.wayland_material_blurs
     }

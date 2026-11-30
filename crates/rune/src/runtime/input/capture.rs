@@ -614,6 +614,7 @@ impl PointerState {
     }
 
     #[inline]
+    #[cfg(any(test, target_arch = "wasm32"))]
     pub(in crate::runtime) fn touch_scroll(&self) -> Option<crate::runtime::scroll_touch::TouchScroll> {
         self.touch.scroll
     }

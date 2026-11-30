@@ -1,7 +1,6 @@
 //! The focused field's keyboard traits as the page's hidden text field takes them: the HTML
 //! attribute values of `inputmode`, `autocomplete`, `autocapitalize`, `autocorrect`,
 //! `spellcheck` and `enterkeyhint`.
-#![cfg_attr(not(target_arch = "wasm32"), allow(dead_code))]
 
 use crate::input::traits::InputTraits;
 use crate::{Autocapitalize, Autocomplete, EnterKeyHint, InputMode};

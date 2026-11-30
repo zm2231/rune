@@ -1,5 +1,4 @@
 //! Browser-only access to the focused edit, kept beside Runtime so the shell sees no nodes.
-#![cfg_attr(not(target_arch = "wasm32"), allow(dead_code))]
 use super::*;
 
 /// The last context sent to the DOM. Secure text never enters this cache.
@@ -117,6 +116,7 @@ impl RuntimeCore {
     /// focus inside the press and the next key goes to it; the rest of the queue and the frame
     /// wait for the display's. False, with nothing run, when any other such action is queued or
     /// a focus is already asked for.
+    #[cfg(target_arch = "wasm32")]
     pub(crate) fn web_focus_field(&mut self, app: &mut dyn AppDriver) -> bool {
         if self.commit.relayout || self.kbd.focus_request.is_some() || self.frame.pending.focus_to.is_some() { return false; }
         let needs: Vec<usize> = self.frame.queue.iter().enumerate().filter(|(_, a)| Self::web_needs_event(a)).map(|(i, _)| i).collect();

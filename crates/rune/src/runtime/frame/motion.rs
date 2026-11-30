@@ -19,7 +19,7 @@ impl RuntimeCore {
 
     /// Whether a drawn node's loop runs (a spinner or animated SVG icon): what a window shows
     /// would fall behind it while the window draws nothing.
-    #[cfg_attr(not(target_os = "windows"), allow(dead_code))]
+    #[cfg(target_os = "windows")]
     pub(crate) fn loops_shown(&self) -> bool {
         (!self.reduced_motion && self.paint.animated_icons_shown())
             || self.tree.nodes.iter().enumerate().any(|(i, n)| n.looping.is_some() && self.paint.was_seen(i, false) && self.motion.loop_active(n.id, self.scene.store().node_time(n.id)))

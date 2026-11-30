@@ -4,11 +4,13 @@
 //! per-parent child key orders so scroll settle and single-element edits emit compact patches
 //! (`{ "p": 1, "d": [...], "u": [...], "o": {...} }`) instead of rebuilding and re-serializing
 //! the entire scene.
-#![cfg_attr(not(target_arch = "wasm32"), allow(dead_code))]
 
 use serde_json::{Value, json};
 
-use super::{A11yFont, A11yItem, A11yRun, MirrorAria, round1};
+#[cfg(any(test, target_arch = "wasm32"))]
+use super::{A11yItem, round1};
+use super::{A11yFont, A11yRun, MirrorAria};
+#[cfg(any(test, target_arch = "wasm32"))]
 use crate::runtime::HashMap;
 
 #[inline]
@@ -17,6 +19,7 @@ pub(super) fn clean_zero(v: f32) -> f32 {
 }
 
 /// HTML tag `bridge.js` creates for `item`.
+#[cfg(any(test, target_arch = "wasm32"))]
 pub(crate) fn item_tag(item: &A11yItem) -> String {
     match item.kind {
         "group" => item.tag.unwrap_or("div").to_owned(),
@@ -29,10 +32,12 @@ pub(crate) fn item_tag(item: &A11yItem) -> String {
 }
 
 /// Stable DOM-node map key matching `bridge.js` (`"${tag}:${item.p}"`).
+#[cfg(any(test, target_arch = "wasm32"))]
 pub(crate) fn item_key(item: &A11yItem) -> String {
     format!("{}:{}", item_tag(item), item.path)
 }
 
+#[cfg(any(test, target_arch = "wasm32"))]
 #[derive(Clone, Debug, PartialEq)]
 pub(crate) struct SentItem {
     pub kind: &'static str,
@@ -67,6 +72,7 @@ pub(crate) struct SentItem {
     pub dir: Option<&'static str>,
 }
 
+#[cfg(any(test, target_arch = "wasm32"))]
 impl SentItem {
     pub(crate) fn from_item(item: &A11yItem, parent_origin: [f32; 2]) -> Self {
         Self {
@@ -239,6 +245,7 @@ pub(super) fn item_json_fields(
 }
 
 /// Previously sent web accessibility mirror state, used to emit compact incremental patches.
+#[cfg(any(test, target_arch = "wasm32"))]
 #[derive(Default)]
 pub(crate) struct PatchState {
     sent: HashMap<String, SentItem>,
@@ -248,6 +255,7 @@ pub(crate) struct PatchState {
     root_lang: Option<String>,
 }
 
+#[cfg(any(test, target_arch = "wasm32"))]
 impl PatchState {
     /// Diffs `items` against the previously sent state and updates the cache.
     /// Returns `None` when nothing changed, or a patch object `{ "p": 1, "d"?, "u"?, "o"? }`.

@@ -62,6 +62,7 @@ impl window_requests::HostState {
     }
 
     #[inline]
+    #[cfg(any(test, target_os = "windows", all(unix, not(target_os = "macos"), not(target_os = "ios"), not(target_os = "android"))))]
     pub(super) fn set_window_backdrop_supported_mask(&mut self, mask: u8) -> bool {
         if mask == self.window_backdrop_supported { return false; }
         self.window_backdrop_supported = mask;
@@ -76,6 +77,7 @@ impl window_requests::HostState {
     }
 
     #[inline]
+    #[cfg(any(test, target_os = "windows", all(unix, not(target_os = "macos"), not(target_os = "ios"), not(target_os = "android"))))]
     pub(super) fn set_backdrop_opaque_fallback(&mut self, fallback: bool) -> bool {
         if fallback == self.backdrop_opaque_fallback { return false; }
         self.backdrop_opaque_fallback = fallback;
@@ -87,6 +89,7 @@ impl window_requests::HostState {
     /// the user picks another accent; a change re-runs the view. Headless runs keep
     /// [`SystemAccent::DEFAULT`](crate::SystemAccent::DEFAULT) unless a test sets one.
     #[inline]
+    #[cfg(not(any(target_arch = "wasm32", target_os = "ios")))]
     pub(crate) fn system_accent(&self) -> crate::SystemAccent {
         self.system_accent
     }
@@ -159,6 +162,7 @@ impl window_requests::HostState {
     }
 
     #[inline]
+    #[cfg(not(any(target_arch = "wasm32", target_os = "ios")))]
     pub(crate) fn system_scroll_bars_state(&self) -> crate::platform::scroll_bars::SystemScrollBars {
         self.scroll_bars.state
     }
@@ -293,8 +297,8 @@ impl RuntimeCore {
     }
 
     /// What [`Cx::window_backdrop`] currently reports.
-    #[cfg_attr(not(all(target_os = "windows", feature = "windows-system-material")), allow(dead_code))]
     #[inline]
+    #[cfg(all(target_os = "windows", feature = "windows-system-material"))]
     pub(crate) fn window_backdrop(&self) -> crate::WindowBackdrop {
         self.host.window_backdrop
     }
@@ -316,15 +320,8 @@ impl RuntimeCore {
 
     /// Replaces the entire supported-backdrop bitmask atomically; a change re-runs the view and
     /// its memos.
-    #[cfg_attr(
-        not(any(
-            target_os = "windows",
-            all(unix, not(target_os = "macos"), not(target_os = "ios"), not(target_os = "android")),
-            test
-        )),
-        allow(dead_code)
-    )]
     #[inline]
+    #[cfg(any(test, target_os = "windows", all(unix, not(target_os = "macos"), not(target_os = "ios"), not(target_os = "android"))))]
     pub(crate) fn set_window_backdrop_supported_mask(&mut self, mask: u8) {
         if self.host.set_window_backdrop_supported_mask(mask) { self.commit.dirty = true; }
     }
@@ -335,21 +332,14 @@ impl RuntimeCore {
         if self.host.set_renderer_kind(kind) { self.commit.dirty = true; }
     }
 
-    #[cfg_attr(not(any(all(target_os = "windows", feature = "windows-system-material"), all(test, not(target_os = "ios")))), allow(dead_code))]
     #[inline]
+    #[cfg(any(all(target_os = "windows", feature = "windows-system-material"), all(test, not(target_os = "ios"))))]
     pub(crate) fn renderer_kind(&self) -> crate::RendererKind {
         self.host.renderer_kind
     }
 
-    #[cfg_attr(
-        not(any(
-            target_os = "windows",
-            all(unix, not(target_os = "macos"), not(target_os = "ios"), not(target_os = "android")),
-            test
-        )),
-        allow(dead_code)
-    )]
     #[inline]
+    #[cfg(any(test, target_os = "windows", all(unix, not(target_os = "macos"), not(target_os = "ios"), not(target_os = "android"))))]
     pub(crate) fn set_backdrop_opaque_fallback(&mut self, fallback: bool) {
         if self.host.set_backdrop_opaque_fallback(fallback) { self.commit.dirty = true; }
     }
@@ -360,6 +350,7 @@ impl RuntimeCore {
     /// the view. Headless runs keep [`SystemAccent::DEFAULT`](crate::SystemAccent::DEFAULT)
     /// unless a test sets one.
     #[inline]
+    #[cfg(not(any(target_arch = "wasm32", target_os = "ios")))]
     pub(crate) fn system_accent(&self) -> crate::SystemAccent {
         self.host.system_accent()
     }
@@ -383,8 +374,8 @@ impl RuntimeCore {
         self.kbd.tab_visits_controls = on;
     }
     /// What [`Cx::system_contrast`] currently reports.
-    #[cfg_attr(not(all(target_os = "windows", feature = "windows-system-material")), allow(dead_code))]
     #[inline]
+    #[cfg(any(test, all(target_os = "windows", feature = "windows-system-material")))]
     pub(crate) fn system_contrast(&self) -> Option<crate::SystemContrast> {
         self.host.system_contrast
     }
@@ -444,11 +435,13 @@ impl RuntimeCore {
     }
 
     #[inline]
+    #[cfg(not(any(target_arch = "wasm32", target_os = "ios")))]
     pub(crate) fn system_scroll_bars_state(&self) -> crate::platform::scroll_bars::SystemScrollBars {
         self.host.system_scroll_bars_state()
     }
 
     #[inline]
+    #[cfg(not(target_arch = "wasm32"))]
     pub(crate) fn set_system_scroll_bars_state(&mut self, next: crate::platform::scroll_bars::SystemScrollBars) {
         if self.host.set_system_scroll_bars_state(next) { self.commit.dirty = true; }
     }
@@ -478,8 +471,8 @@ impl RuntimeCore {
     }
 
     /// The last stored [`crate::WindowManagerState`].
-    #[cfg_attr(not(all(unix, not(target_os = "macos"), not(target_os = "ios"), not(target_os = "android"))), allow(dead_code))]
     #[inline]
+    #[cfg(all(unix, not(target_os = "macos"), not(target_os = "ios"), not(target_os = "android")))]
     pub(crate) fn window_manager_state(&self) -> crate::WindowManagerState {
         self.host.wm_state
     }

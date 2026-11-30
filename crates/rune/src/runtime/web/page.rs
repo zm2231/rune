@@ -9,6 +9,7 @@
 use super::*;
 
 /// How close the viewport may come to the band's edge before a frame draws a new band around it.
+#[cfg(any(test, target_arch = "wasm32"))]
 const MARGIN: f32 = 64.0;
 
 /// The band of a taller document the window shows rather than the whole root, and where it
@@ -21,6 +22,7 @@ pub(crate) struct Page {
     /// Where the canvas's texture starts in the document, in points on the same grid.
     pub top: f32,
     /// The canvas's height in points: the band of the document it covers.
+    #[cfg(any(test, target_arch = "wasm32"))]
     pub band: f32,
     /// How much of the band the page shows at once (the layout viewport's height, from the
     /// largest viewport so a phone's toolbar doesn't change it).
@@ -37,7 +39,7 @@ impl RuntimeCore {
     }
 
     /// The document's height in points: the root's laid-out height.
-    #[cfg_attr(not(target_arch = "wasm32"), allow(dead_code))]
+    #[cfg(any(test, target_arch = "wasm32"))]
     pub(crate) fn page_height(&self) -> f32 {
         self.tree.nodes.first().map_or(self.viewport.1, |root| root.local.h.max(0.0))
     }
@@ -45,7 +47,7 @@ impl RuntimeCore {
     /// The band's size in points: the canvas covers `band` points of the document, of which
     /// `view` are on screen at once. The host sets it from the canvas's own size. Returns whether
     /// the band moved (the next frame draws it).
-    #[cfg_attr(not(target_arch = "wasm32"), allow(dead_code))]
+    #[cfg(any(test, target_arch = "wasm32"))]
     pub(crate) fn set_band(&mut self, band: f32, view: f32) -> bool {
         let Some(mut page) = self.host.page else { return false };
         let (band, view) = (band.max(0.0), view.max(0.0));
@@ -64,7 +66,7 @@ impl RuntimeCore {
     /// follows it, so the page bounces with the finger rather than stopping at the first pixel.
     /// Returns whether a frame must draw a new band; while the viewport stays inside the skirt the
     /// browser's compositor scrolls the canvas it already has and nothing is drawn.
-    #[cfg_attr(not(target_arch = "wasm32"), allow(dead_code))]
+    #[cfg(any(test, target_arch = "wasm32"))]
     pub(crate) fn set_page_scroll(&mut self, y: f32) -> bool {
         let Some(page) = self.host.page else { return false };
         let y = if y.is_finite() { self.snap_band(y) } else { 0.0 };
@@ -77,6 +79,7 @@ impl RuntimeCore {
     /// Where `page`'s band starts for a scroll position, or `None` while the viewport is
     /// comfortably inside the band already drawn. A band no taller than the viewport has no room
     /// to coast in: the canvas follows the page every frame, as a fixed viewport-sized one did.
+    #[cfg(any(test, target_arch = "wasm32"))]
     fn band_top_for(&self, page: &Page, scroll: f32) -> Option<f32> {
         let (view, band) = (page.view, page.band);
         if band <= view + 2.0 * MARGIN { return Some(self.snap_band(scroll)); }
@@ -86,13 +89,14 @@ impl RuntimeCore {
         Some(self.snap_band(want.clamp(0.0, (self.page_height() - band).max(0.0))))
     }
 
+    #[cfg(any(test, target_arch = "wasm32"))]
     fn snap_band(&self, y: f32) -> f32 {
         let s = self.env.scale.max(1e-3);
         (y * s).round() / s
     }
 
     /// The browser's scroll position, in points.
-    #[cfg_attr(not(target_arch = "wasm32"), allow(dead_code))]
+    #[cfg(any(test, target_arch = "wasm32"))]
     pub(crate) fn page_scroll_y(&self) -> f32 {
         self.host.page.map_or(0.0, |p| p.scroll)
     }
@@ -108,7 +112,7 @@ impl RuntimeCore {
     /// Draw a horizontal viewport at `path` scrolled `x` points from its content's left edge. A
     /// page's horizontal viewports are the browser's: it scrolls its own mirror's container and
     /// tells Rune where it went. Returns whether the content moved (the next frame draws it).
-    #[cfg_attr(not(target_arch = "wasm32"), allow(dead_code))]
+    #[cfg(any(test, target_arch = "wasm32"))]
     pub(crate) fn set_page_scroll_x(&mut self, path: &str, x: f32) -> bool {
         if self.host.page.is_none() || !x.is_finite() { return false; }
         let Some(i) = self.live(path) else { return false };

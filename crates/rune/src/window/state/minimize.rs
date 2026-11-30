@@ -36,6 +36,7 @@ pub(crate) enum MinimizeEvent {
     #[cfg(not(target_arch = "wasm32"))]
     Taken,
     /// The window hid or closed: it takes what waits back out.
+    #[cfg(any(not(target_arch = "wasm32"), feature = "tooling", debug_assertions))]
     Lost,
 }
 
@@ -54,6 +55,7 @@ impl Minimize {
 
     /// What waits for a shell now, dev's `minimize_request`. An ask a hidden poll holds is out
     /// of it until that poll's shell is done.
+    #[cfg(not(target_arch = "wasm32"))]
     pub(crate) fn field(self) -> bool {
         match self {
             Minimize::None => false,
@@ -73,6 +75,7 @@ pub(crate) fn step(state: &mut Minimize, event: MinimizeEvent) -> Effects<Minimi
     use MinimizeEvent as E;
     match (*state, event) {
         (M::None, E::Asked) => { *state = M::Asked; Effects::none() }
+        #[cfg(any(not(target_arch = "wasm32"), feature = "tooling", debug_assertions))]
         (M::None, _) => Effects::none(),
         (M::Asked, E::Asked) => Effects::none(),
         #[cfg(not(target_arch = "wasm32"))]
@@ -94,6 +97,7 @@ pub(crate) fn step(state: &mut Minimize, event: MinimizeEvent) -> Effects<Minimi
         (M::Held { .. }, E::Returned) => { *state = M::Asked; Effects::none() }
         #[cfg(not(target_arch = "wasm32"))]
         (M::Asked, E::Returned) => Effects::none(),
+        #[cfg(any(not(target_arch = "wasm32"), feature = "tooling", debug_assertions))]
         (M::Asked, E::Lost) => { *state = M::None; Effects::none() }
         #[cfg(not(target_arch = "wasm32"))]
         (M::Held { .. }, E::Lost) => { *state = M::Held { field: false }; Effects::none() }

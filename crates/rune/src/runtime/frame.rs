@@ -109,7 +109,7 @@ impl RuntimeCore {
     /// Drops uploaded image atlas pages and every `Pixels` reference kept in the last committed
     /// tree and memo cache, marking the view dirty so the next frame rebuilds and re-uploads any
     /// image the view still shows.
-    #[cfg_attr(not(any(all(test, not(target_os = "ios")), all(unix, not(target_os = "macos"), not(target_os = "ios"), not(target_os = "android")))), allow(dead_code))]
+    #[cfg(any(all(test, not(target_os = "ios")), all(unix, not(target_os = "macos"), not(target_os = "ios"), not(target_os = "android"))))]
     pub(crate) fn drop_images(&mut self) {
         let mut dropped = self.images.clear();
         let has_tree_pixels = self.tree.nodes.iter().any(|n| {
@@ -168,6 +168,7 @@ impl RuntimeCore {
     /// shows it, so the content's height (`window_frame`, a jump) is known before the window
     /// is ordered in and its first drawable taken. Lands every track, as showing does.
     /// Returns whether it built; the first frame then has nothing left to build.
+    #[cfg(not(target_arch = "wasm32"))]
     pub(crate) fn build_for_show(&mut self, app: &mut dyn AppDriver) -> bool {
         if !self.host.content_sizing.fits_any() || self.commit.commits == 0 || !self.stale() { return false; }
         self.settle_all();

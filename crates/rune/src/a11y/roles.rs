@@ -468,6 +468,7 @@ pub(crate) fn popup_modal(role: Role) -> bool {
 }
 
 /// The ARIA role a browser's reader knows for an AccessKit role, for the web focus proxy.
+#[cfg(any(test, target_arch = "wasm32"))]
 pub(crate) fn focus_role(role: Role) -> &'static str {
     ak_meta(role).focus_role
 }

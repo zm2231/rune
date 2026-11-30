@@ -230,6 +230,7 @@ fn prose_width_invalidates_settled_block_memo_and_separates_nested_blocks() {
 
 #[test]
 fn inline_code_text_colours_plain_code_spans_and_preserves_links_and_code_links() {
+    let _fonts = rune::text::with_fonts(&[], ("Inter", "ui-monospace"));
     let ink = Color { r: 0.1, g: 0.6, b: 0.9, a: 1.0 };
     let link_ink = Color { r: 0.9, g: 0.3, b: 0.1, a: 1.0 };
     let default_style = MarkdownStyle::neutral(true);
@@ -568,6 +569,7 @@ fn code_block_radius_defaults_to_6_and_overrides_code_diff_and_deep_tail_cards()
 
 #[test]
 fn diagram_max_items_defaults_to_400_clamps_hashes_and_renders_large_mermaid() {
+    let _fonts = rune::text::with_fonts(&[], ("Inter", "ui-monospace"));
     let base = MarkdownStyle::neutral(false);
     assert_eq!(base.diagram.max_items, 400);
     assert_eq!(base.clone().diagram_max_items(0).diagram.max_items, 1);

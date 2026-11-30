@@ -35,7 +35,6 @@ pub(crate) enum Activation {
 pub(crate) struct WindowRequests {
     last_cancel: Option<NonZeroU64>,
     pub window: Option<WindowRequest>,
-    #[cfg_attr(not(target_os = "macos"), allow(dead_code))]
     pub dock: Option<bool>,
     /// `AppHandle::set_color_scheme`: app-wide light/dark appearance override; last-wins.
     pub color_scheme: Option<crate::ColorScheme>,
@@ -226,7 +225,6 @@ impl SharedCore {
         self.request(|q| q.color_scheme = Some(scheme));
     }
 
-    #[cfg_attr(target_arch = "wasm32", allow(dead_code))]
     pub(crate) fn take_color_scheme(&self) -> Option<crate::ColorScheme> {
         self.requests.lock().unwrap().color_scheme.take()
     }

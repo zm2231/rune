@@ -369,7 +369,7 @@ pub(crate) fn pack_cf_html(fragment: &str) -> String {
 /// Tolerates `-1` offsets (`StartHTML:-1`, `StartFragment:-1`, etc.), `0000000000` offsets,
 /// trailing NUL padding, `<!--StartFragment-->` / `<!--EndFragment-->` comments, and
 /// out-of-bounds offsets from other apps.
-#[cfg_attr(not(target_os = "windows"), allow(dead_code))]
+#[cfg(any(test, target_os = "windows"))]
 pub(crate) fn unpack_cf_html(raw: &[u8]) -> Option<String> {
     let len = raw.iter().position(|&b| b == 0).unwrap_or(raw.len()).min(MAX_RICH_BYTES);
     let raw = &raw[..len];

@@ -97,9 +97,7 @@ pub struct App<S: 'static> {
     #[cfg(not(target_arch = "wasm32"))]
     pub(crate) gpu_loss_latch: Option<Arc<crate::render::loss_latch::GpuLossLatch>>,
     pub(crate) prewarm_effects: crate::PrewarmEffects,
-    #[cfg_attr(not(target_os = "macos"), allow(dead_code))]
     pub(crate) accessory: bool,
-    #[cfg_attr(not(target_os = "macos"), allow(dead_code))]
     pub(crate) standard_menus: bool,
     pub(crate) keep_running: bool,
     pub(crate) on_close_request: Option<fn(&mut S, &mut Tx) -> CloseResponse>,
@@ -148,9 +146,7 @@ pub struct App<S: 'static> {
     #[cfg_attr(not(any(target_os = "macos", test)), allow(dead_code))]
     pub(crate) unfocused_period: Option<std::time::Duration>,
     /// `App::layout_seed`'s seed and keeper; only desktop windows use them.
-    #[cfg_attr(any(target_arch = "wasm32", target_os = "ios", target_os = "android"), allow(dead_code))]
     pub(crate) layout_seed: Option<crate::LayoutSeed>,
-    #[cfg_attr(any(target_arch = "wasm32", target_os = "ios", target_os = "android"), allow(dead_code))]
     pub(crate) keep_layout: Option<Box<dyn FnMut(crate::LayoutSeed)>>,
     #[cfg_attr(not(target_arch = "wasm32"), allow(dead_code))]
     #[allow(clippy::type_complexity)]
@@ -163,7 +159,6 @@ pub struct App<S: 'static> {
     pub(crate) keep_awake: bool,
     pub(crate) color_scheme: crate::ColorScheme,
     pub(crate) window_backdrop: crate::WindowBackdrop,
-    #[cfg_attr(target_arch = "wasm32", allow(dead_code))]
     pub(crate) frame_latency: Option<u32>,
     #[cfg_attr(target_arch = "wasm32", allow(dead_code))]
     pub(crate) wide_color: bool,

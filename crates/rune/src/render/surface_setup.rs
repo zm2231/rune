@@ -8,7 +8,7 @@
 
 use super::Gpu;
 #[cfg(not(target_arch = "wasm32"))]
-use super::{Renderer, gpu_events, prewarm};
+use super::{Renderer, gpu::events, prewarm};
 
 /// Failure from configuring or setting up a surface on a candidate GPU (`Gpu::for_surface_setup`).
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -232,7 +232,7 @@ impl Gpu {
         let instance = Self::instance_for(wanted);
         let surface = make_surface(&instance)
             .map_err(|message| SurfaceSetupError { kind: Failure::SurfaceCreate, message })?;
-        gpu_events::starting();
+        events::starting();
         let (gpu, surface, value) = Self::try_software_setup_on(
             instance,
             surface,
@@ -352,7 +352,7 @@ impl Gpu {
                                 let first_candidate = Self::candidate_info(0, &early.adapter, Some(&surface));
                                 let instance = Self::current_instance_or(early.instance.clone(), wanted);
                                 drop((surface, early));
-                                gpu_events::starting();
+                                events::starting();
                                 return Self::for_surface_setup_excluding(
                                     instance,
                                     first_candidate,
@@ -383,7 +383,7 @@ impl Gpu {
                 (instance, surface)
             }
         };
-        gpu_events::starting();
+        events::starting();
         let fallback = Self::instance_fallback(&instance);
         let policy_override = (!allow_fallback).then_some(crate::gpu::fallback::Policy::Pinned);
         let (gpu, surface, value) = Self::try_setup_on_with_fallback(

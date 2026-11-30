@@ -4,7 +4,7 @@
 //! presented-frame consumer (`RUNE_FRAME_LOG` / `FrameProfile`, `SurfaceMeter`, `FrameReports`,
 //! `FrameClock::presented_core`, `RuntimeCore::interaction_presented`, `Trace`,
 //! `App::on_frame_drawn`, `PaintKeep` / `loop_checked`, `Renderer::damage_drawn` + `Damage`,
-//! `Rest`, `frame_presented`, `gpu_events::presented`, `haptics::flush_live`, and
+//! `Rest`, `frame_presented`, `gpu::events::presented`, `haptics::flush_live`, and
 //! `Renderer::warm_effects`) behind [`DragSeam`] so every consumer can be tested off screen.
 
 use super::DragResizeSync;
@@ -233,7 +233,7 @@ pub(super) fn run_drag_frame<S: DragSeam>(
 
     let submitted = crate::time::now();
     crate::window::frame_presented();
-    crate::render::gpu_events::presented();
+    crate::render::gpu::events::presented();
     renderer.warm_effects(&gpu.device);
     #[cfg(feature = "frame-profile")]
     profile.build_frame_core(consumers.app.rt_mut(), consumers.damage.seen, animating, None, None);

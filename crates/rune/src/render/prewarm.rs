@@ -59,7 +59,7 @@ impl Slot {
             }
             let _guard = ActiveGuard(is_global);
             objc2::rc::autoreleasepool(|_| {
-                super::gpu_events::starting();
+                super::gpu::events::starting();
                 let failed = || if is_global { PREPARED.failed(generation) };
                 let Ok(gpu) = Gpu::try_for_display(Gpu::instance(), wgpu::Features::empty()) else { failed(); return None };
                 #[cfg(test)]

@@ -303,7 +303,7 @@ fn make_owned(features: wgpu::Features, owner: Option<Arc<GpuLossLatch>>) -> Opt
     if SLOT.is_stopped() || owner.as_ref().is_some_and(|l| l.is_failed()) {
         return None;
     }
-    super::gpu_events::starting();
+    super::gpu::events::starting();
     let instance = Gpu::instance_for(features);
     if SLOT.is_stopped() { return None; }
     let gpu = match Gpu::try_for_display(instance, features) {
@@ -369,7 +369,7 @@ fn make_owned(features: wgpu::Features, owner: Option<Arc<GpuLossLatch>>) -> Opt
         return None;
     }
     if !SLOT.is_stopped() {
-        super::gpu_events::presented();
+        super::gpu::events::presented();
     }
     Some(Warmed::new(gpu, renderer, owner))
 }

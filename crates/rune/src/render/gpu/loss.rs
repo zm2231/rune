@@ -6,7 +6,7 @@
 //! The native Metal backend (`gpu/metal/device.rs`) reports both failed command buffers and
 //! `Device::destroy` through `set_device_lost_callback`, setting `is_lost`.
 
-use super::{Gpu, Renderer};
+use crate::render::{Gpu, Renderer};
 use std::sync::{Arc, Mutex, atomic::{AtomicBool, Ordering}};
 
 /// The distinct messages `Gpu::made` has printed, bounded: an error inside the frame would
@@ -21,16 +21,16 @@ const PRINTED: usize = 16;
 /// callbacks against the same state after an embedded engine replaces them, without storing a
 /// `wgpu::Device` or `Arc<Gpu>` inside `Renderer`.
 #[cfg(not(target_arch = "wasm32"))]
-type TerminalLatches = Arc<Mutex<Vec<Arc<super::loss_latch::GpuLossLatch>>>>;
+type TerminalLatches = Arc<Mutex<Vec<Arc<crate::render::loss_latch::GpuLossLatch>>>>;
 
 #[derive(Clone)]
 pub(crate) struct GpuCallbacks {
     lost: Arc<AtomicBool>,
     uncaptured_logged: Arc<AtomicBool>,
     #[cfg(not(target_arch = "wasm32"))]
-    pipelines: super::pipelines::cache::WeakCache,
+    pipelines: crate::render::pipelines::cache::WeakCache,
     #[cfg(target_arch = "wasm32")]
-    pipeline_id: Option<super::pipelines::cache::DeviceId>,
+    pipeline_id: Option<crate::render::pipelines::cache::DeviceId>,
     #[cfg(not(target_arch = "wasm32"))]
     printed: Arc<Mutex<Printed>>,
     #[cfg(not(target_arch = "wasm32"))]
@@ -65,7 +65,7 @@ impl GpuCallbacks {
     pub(crate) fn new(
         device: &wgpu::Device,
         draws_surfaces: bool,
-        pipelines: &super::pipelines::cache::DevicePipelineGuard,
+        pipelines: &crate::render::pipelines::cache::DevicePipelineGuard,
     ) -> Self {
         let lost = Arc::new(AtomicBool::new(false));
         #[cfg(not(target_arch = "wasm32"))]
@@ -111,7 +111,7 @@ impl GpuCallbacks {
     pub(crate) fn attach_terminal_latch(
         &self,
         device: &wgpu::Device,
-        latch: Arc<super::loss_latch::GpuLossLatch>,
+        latch: Arc<crate::render::loss_latch::GpuLossLatch>,
     ) {
         {
             let mut list = self.terminal.lock().unwrap_or_else(|e| e.into_inner());
@@ -130,7 +130,7 @@ impl GpuCallbacks {
     /// or park of one window/overlay never suppresses `DeviceLostReason::Destroyed` on sibling
     /// `Terminal` owners still sharing the same `Gpu`.
     #[cfg(not(target_arch = "wasm32"))]
-    pub(crate) fn detach_terminal_latch(&self, latch: &Arc<super::loss_latch::GpuLossLatch>) {
+    pub(crate) fn detach_terminal_latch(&self, latch: &Arc<crate::render::loss_latch::GpuLossLatch>) {
         let mut list = self.terminal.lock().unwrap_or_else(|e| e.into_inner());
         if let Some(pos) = list.iter().position(|existing| Arc::ptr_eq(existing, latch)) {
             list.swap_remove(pos);
@@ -169,7 +169,7 @@ impl GpuCallbacks {
         let latches = self.terminal.lock().unwrap_or_else(|e| e.into_inner()).clone();
         for latch in latches {
             let _ = latch.record_failure(
-                super::loss_latch::GpuFailureKind::DeviceRemoved,
+                crate::render::loss_latch::GpuFailureKind::DeviceRemoved,
                 "the GPU device was removed (D3D12)",
             );
         }
@@ -242,7 +242,7 @@ impl GpuCallbacks {
 fn install_lost_callback(
     device: &wgpu::Device,
     lost: &Arc<AtomicBool>,
-    pipelines: super::pipelines::cache::WeakCache,
+    pipelines: crate::render::pipelines::cache::WeakCache,
     terminal: TerminalLatches,
     clean_drop: Arc<AtomicBool>,
 ) {
@@ -286,12 +286,12 @@ fn install_lost_callback(
 fn install_lost_callback_web(
     device: &wgpu::Device,
     lost: &Arc<AtomicBool>,
-    pipeline_id: Option<super::pipelines::cache::DeviceId>,
+    pipeline_id: Option<crate::render::pipelines::cache::DeviceId>,
 ) {
     let lost_by_callback = Arc::clone(lost);
     device.set_device_lost_callback(move |_reason, _message| {
         lost_by_callback.store(true, Ordering::Release);
-        super::pipelines::cache::evict_by_id(pipeline_id);
+        crate::render::pipelines::cache::evict_by_id(pipeline_id);
     });
 }
 
@@ -303,10 +303,10 @@ const MIN_BUFFER_BYTES: u64 = 4096;
 const MIN_INTER_STAGE_VARIABLES: u32 = 9;
 
 /// Checks that `limits` satisfies the minimum hardware limits Rune's renderer depends on.
-pub(super) fn validate_wgpu_limits(limits: &wgpu::Limits) -> Result<(), String> {
+pub(in crate::render) fn validate_wgpu_limits(limits: &wgpu::Limits) -> Result<(), String> {
     let min_tex = crate::text::ATLAS_SIZE;
-    let min_attrs = super::metallib::UBER_VERTEX_ATTRS.len() as u32;
-    let min_stride = std::mem::size_of::<super::Instance>() as u32;
+    let min_attrs = crate::render::metallib::UBER_VERTEX_ATTRS.len() as u32;
+    let min_stride = std::mem::size_of::<crate::render::Instance>() as u32;
     let checks_u32: [(&str, u32, u32); 12] = [
         ("max_texture_dimension_2d", limits.max_texture_dimension_2d, min_tex),
         ("max_bind_groups", limits.max_bind_groups, 1),
@@ -346,7 +346,7 @@ pub(super) fn validate_wgpu_limits(limits: &wgpu::Limits) -> Result<(), String> 
 
 /// Validates that an externally supplied `adapter` and `device` match and meet Rune's minimum
 /// renderer limits and feature requirements.
-pub(super) fn validate_wgpu_device(adapter: &wgpu::Adapter, device: &wgpu::Device) -> Result<(), String> {
+pub(in crate::render) fn validate_wgpu_device(adapter: &wgpu::Adapter, device: &wgpu::Device) -> Result<(), String> {
     let adapter_info = adapter.get_info();
     let device_info = device.adapter_info();
     if adapter_info != device_info {
@@ -377,8 +377,8 @@ impl Gpu {
     pub(crate) fn made(instance: wgpu::Instance, adapter: wgpu::Adapter, device: wgpu::Device, queue: wgpu::Queue,
         draws_surfaces: bool) -> Gpu {
         let backend = adapter.get_info().backend;
-        super::gpu_events::record_ready(draws_surfaces, backend);
-        let pipelines = super::pipelines::cache::DevicePipelineGuard::register(&device);
+        crate::render::gpu::events::record_ready(draws_surfaces, backend);
+        let pipelines = crate::render::pipelines::cache::DevicePipelineGuard::register(&device);
         let callbacks = GpuCallbacks::new(&device, draws_surfaces, &pipelines);
         let removal = rune_gpu::health::Removal::watch(&device);
         let lease = crate::compose::Lease::new(&device, &queue);
@@ -436,7 +436,7 @@ impl Gpu {
 
     /// Attaches a `GpuLossPolicy::Terminal` latch onto this GPU's shared `GpuCallbacks`.
     #[cfg(not(target_arch = "wasm32"))]
-    pub(crate) fn attach_terminal_latch(&self, latch: Arc<super::loss_latch::GpuLossLatch>) {
+    pub(crate) fn attach_terminal_latch(&self, latch: Arc<crate::render::loss_latch::GpuLossLatch>) {
         self.callbacks.attach_terminal_latch(&self.device, latch);
     }
 
@@ -459,7 +459,7 @@ impl Gpu {
 
     /// Removes one registration of `latch` from this GPU's shared callbacks.
     #[cfg(not(target_arch = "wasm32"))]
-    pub(crate) fn detach_terminal_latch(&self, latch: &Arc<super::loss_latch::GpuLossLatch>) {
+    pub(crate) fn detach_terminal_latch(&self, latch: &Arc<crate::render::loss_latch::GpuLossLatch>) {
         self.callbacks.detach_terminal_latch(latch);
     }
 
@@ -470,7 +470,7 @@ impl Gpu {
     #[cfg(not(target_arch = "wasm32"))]
     pub(crate) fn prepare_clean_drop_for(
         &self,
-        latch: &Arc<super::loss_latch::GpuLossLatch>,
+        latch: &Arc<crate::render::loss_latch::GpuLossLatch>,
         is_last_arc: bool,
     ) {
         self.callbacks.detach_terminal_latch(latch);
@@ -582,7 +582,7 @@ fn install_uncaptured_terminal(
         };
         for latch in latches {
             let _ = latch.record_failure(
-                super::loss_latch::GpuFailureKind::UncapturedError,
+                crate::render::loss_latch::GpuFailureKind::UncapturedError,
                 format!("uncaptured GPU error: {message}"),
             );
         }
@@ -614,5 +614,5 @@ fn should_log_uncaptured() -> bool {
 }
 
 #[cfg(all(test, not(target_arch = "wasm32")))]
-#[path = "gpu_loss_tests.rs"]
+#[path = "loss_tests.rs"]
 mod tests;

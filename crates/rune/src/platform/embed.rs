@@ -438,7 +438,7 @@ impl LayerHostCore {
     fn submit_and_present(&mut self, prepared: PreparedEmbedFrame) -> Instant {
         self.renderer.submit(&self.gpu.queue, prepared.encoder);
         self.gpu.queue.present(prepared.frame);
-        crate::render::gpu_events::presented();
+        crate::render::gpu::events::presented();
         if !self.gpu.is_lost() {
             self.renderer.warm_effects(&self.gpu.device);
         }

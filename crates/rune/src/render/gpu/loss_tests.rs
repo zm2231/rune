@@ -2,7 +2,7 @@
 
 use std::panic::{AssertUnwindSafe, catch_unwind};
 use std::sync::{Arc, atomic::{AtomicBool, AtomicUsize, Ordering}};
-use super::super::{Gpu, OFFSCREEN_FORMAT, Renderer};
+use crate::render::{Gpu, OFFSCREEN_FORMAT, Renderer};
 
 fn trigger_validation_error(device: &wgpu::Device) -> std::thread::Result<()> {
     trigger_validation_error_labeled(device, "uncaptured-error-policy-probe")
@@ -116,7 +116,7 @@ fn surface_error_policy_matches_across_direct_prewarm_adopted_and_headless_devic
     let output = std::process::Command::new(&exe)
         .args([
             "--exact",
-            "render::gpu_loss::tests::surface_error_policy_child",
+            "render::gpu::loss::tests::surface_error_policy_child",
             "--ignored",
             "--nocapture",
         ])
@@ -218,7 +218,7 @@ fn restore_device_callbacks_restores_loss_and_deduplicated_error_logging() {
     let output = std::process::Command::new(&exe)
         .args([
             "--exact",
-            "render::gpu_loss::tests::restore_device_callbacks_surface_and_headless_child",
+            "render::gpu::loss::tests::restore_device_callbacks_surface_and_headless_child",
             "--ignored",
             "--nocapture",
         ])
@@ -256,7 +256,7 @@ fn restore_device_callbacks_restores_loss_and_deduplicated_error_logging() {
 #[allow(unsafe_code)]
 mod macos {
     use super::*;
-    use super::super::super::Renderer;
+    use crate::render::Renderer;
     use objc2::{msg_send, rc::Retained, runtime::{AnyClass, AnyObject}};
 
     fn layer() -> Retained<AnyObject> {
@@ -355,7 +355,7 @@ mod macos {
         let output = std::process::Command::new(&exe)
             .args([
                 "--exact",
-                "render::gpu_loss::tests::macos::macos_prewarmed_wgpu_surface_device_child",
+                "render::gpu::loss::tests::macos::macos_prewarmed_wgpu_surface_device_child",
                 "--ignored",
                 "--nocapture",
             ])

@@ -678,7 +678,7 @@ pub(super) fn submit_and_present_window(
         #[cfg(target_os = "windows")]
         l.native.video_layers.drawn(l.native.mode.handover(), |key| renderer.surface_drew_isolated(key));
         crate::window::frame_presented();
-        crate::render::gpu_events::presented();
+        crate::render::gpu::events::presented();
         #[cfg(target_os = "macos")]
         if let Some(shadow) = &l.native.shadow { shadow.presented(); }
         renderer.warm_effects(&gpu.device);

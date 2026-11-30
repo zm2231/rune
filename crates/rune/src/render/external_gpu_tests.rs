@@ -2,7 +2,7 @@
 //! external wgpu device plumbing.
 
 use super::Gpu;
-use super::gpu_loss::validate_wgpu_limits;
+use super::gpu::loss::validate_wgpu_limits;
 
 #[test]
 fn validate_wgpu_limits_accepts_default_downlevel_and_webgl2_profiles() {

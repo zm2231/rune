@@ -442,7 +442,7 @@ impl AndroidSurface {
     fn submit_and_present(&self, renderer: &mut Renderer, prepared: PreparedPageFrame) -> Instant {
         renderer.submit(&self.gpu.queue, prepared.encoder);
         self.gpu.queue.present(prepared.frame);
-        crate::render::gpu_events::presented();
+        crate::render::gpu::events::presented();
         if !self.gpu.is_lost() {
             renderer.warm_effects(&self.gpu.device);
         }

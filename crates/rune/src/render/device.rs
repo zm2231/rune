@@ -16,8 +16,8 @@ pub struct Gpu {
     /// Cached adapter backend so per-frame checks avoid `adapter.get_info()` heap allocations.
     #[cfg(not(target_arch = "wasm32"))]
     pub(super) backend: wgpu::Backend,
-    /// Shared device-lost and uncaptured-error callback state (`gpu_loss`).
-    pub(super) callbacks: super::gpu_loss::GpuCallbacks,
+    /// Shared device-lost and uncaptured-error callback state (`gpu::loss`).
+    pub(super) callbacks: super::gpu::loss::GpuCallbacks,
     /// D3D12 removes a device before wgpu hears of it (`Gpu::is_lost`).
     pub(super) removal: rune_gpu::health::Removal,
     /// The device and queue `Frame::gpu_handle` lends; this holds the only strong reference.
@@ -50,7 +50,7 @@ impl Gpu {
         device: wgpu::Device,
         queue: wgpu::Queue,
     ) -> Result<Gpu, String> {
-        super::gpu_loss::validate_wgpu_device(&adapter, &device)?;
+        super::gpu::loss::validate_wgpu_device(&adapter, &device)?;
         Ok(Self::made(instance, adapter, device, queue, true))
     }
 

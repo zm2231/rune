@@ -44,6 +44,15 @@ pub(crate) fn run_starts() { RUN.get_or_init(crate::time::now); }
 /// A window's `on_ready` returned. Only the process's first outcome writes the file.
 pub(crate) fn ready() { settle(Outcome::Ready) }
 
+#[cfg(not(test))]
+pub(crate) fn failed(reason: &str) {
+    let owned = reason.to_owned();
+    let spawned = std::thread::Builder::new().name("rune ready signal".into())
+        .spawn(move || settle(Outcome::Failed(&owned)));
+    if spawned.is_err() { settle(Outcome::Failed(reason)); }
+}
+
+#[cfg(test)]
 pub(crate) fn failed(reason: &str) { settle(Outcome::Failed(reason)) }
 
 #[cfg(not(test))]
@@ -99,9 +108,9 @@ pub(crate) fn clear() {
 
 #[cfg(test)]
 pub(crate) fn clear() {
-    let _ = TEST_PROCESS.try_with(|process| {
+    TEST_PROCESS.try_with(|process| {
         if let Ok(mut process) = process.try_borrow_mut() { clear_in(&mut process.0); }
-    });
+    }).unwrap_or_default();
 }
 
 fn clear_in(written: &mut Written) {

@@ -1273,7 +1273,8 @@ Staying fast afterwards is "Fast apps" (`site/src/FastApps.tsx`) and "Smooth scr
   it opens on `CpuPainter` and builds its renderer on that device off the UI thread before handing
   over, instead of holding every window while its shaders compile.
   On Windows, `RUNE_CLOAK_LOG=1` prints each step of a window's way on screen to stderr, timed from
-  each show: the frames it presents cloaked, when the GPU finishes them, when the compositor takes
+  the process's start (`t=`, as launch marks are) and from each show (`+`): when its GPU is made,
+  the frames it presents cloaked, when the GPU finishes them, when the compositor takes
   one (with DWM's frame count), the uncloak and its reason, and the first presents after it;
   `rune-frame` lines log every window's presents (whole, or how many rectangles), when the GPU
   finishes each, each wait for the compositor to take a window's last frame, and when a new

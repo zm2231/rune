@@ -20,8 +20,12 @@
 //! (`tests/macos_drag_out.rs`, and `tests/macos_overlay_drag_out.rs` for a non-activating
 //! overlay that takes input only on its hit regions).
 
-use crate::color::{Color, srgb_decode, srgb_encode};
-use std::path::{Path, PathBuf};
+use crate::color::Color;
+#[cfg(any(test, not(any(target_arch = "wasm32", target_os = "ios"))))]
+use crate::color::{srgb_decode, srgb_encode};
+#[cfg(any(target_os = "windows", target_os = "macos"))]
+use std::path::Path;
+use std::path::PathBuf;
 use std::sync::Arc;
 
 #[cfg(target_os = "macos")]
@@ -362,7 +366,7 @@ impl DragImage {
     /// Where the drag image starts, x, y, w, h in window points: `bounds` is the element's
     /// unclipped rect, and `natural` the image's size in points when [`DragImage::size`]
     /// wasn't set.
-    #[cfg_attr(not(any(target_os = "macos", target_os = "windows")), allow(dead_code))]
+    #[cfg(any(test, not(any(target_arch = "wasm32", target_os = "ios"))))]
     pub(crate) fn frame(&self, bounds: [f32; 4], press: (f32, f32), natural: (f32, f32)) -> [f32; 4] {
         let (w, h) = self.size.unwrap_or(natural);
         match self.placement {
@@ -380,7 +384,7 @@ impl DragImage {
     /// The image composited over an opaque `backing`, blended as the window blends: in sRGB
     /// encoding when `srgb_blend` (the default), else in linear light. `None` if the PNG doesn't
     /// decode.
-    #[cfg_attr(not(any(target_os = "macos", target_os = "windows", all(unix, not(target_os = "ios"), not(target_os = "android")))), allow(dead_code))]
+    #[cfg(any(test, not(any(target_arch = "wasm32", target_os = "ios"))))]
     pub(crate) fn over(&self, backing: Color, srgb_blend: bool) -> Option<Self> {
         let mut rgba = crate::image::png_rgba8(&self.png).ok()?;
         let bg = [backing.r, backing.g, backing.b];
@@ -416,19 +420,17 @@ pub enum DragOutcome {
 
 /// A drag the runtime asked the host to start, inside the pointer event that crossed the
 /// threshold.
+#[cfg_attr(target_arch = "wasm32", allow(dead_code))]
 pub(crate) struct DragOutStart {
     pub path: String,
     // Read by desktop drag_out::begin on macOS/Windows; constructed by shared runtime pointer handling.
-    #[cfg_attr(target_arch = "wasm32", allow(dead_code))]
     pub item: DragItem,
     /// The element's visible drawn rect in window points: x, y, w, h.
     #[cfg(not(target_arch = "wasm32"))]
     pub rect: [f32; 4],
     /// The element's whole drawn rect, before scroll clipping.
-    #[cfg_attr(not(any(target_os = "macos", target_os = "windows", all(unix, not(target_os = "ios"), not(target_os = "android")))), allow(dead_code))]
     pub bounds: [f32; 4],
     /// Where the pointer went down, in window points.
-    #[cfg_attr(not(any(target_os = "macos", target_os = "windows", all(unix, not(target_os = "ios"), not(target_os = "android")))), allow(dead_code))]
     pub press: (f32, f32),
 }
 
@@ -560,7 +562,7 @@ pub(crate) fn begin(window: &winit::window::Window, start: DragOutStart, snapsho
 
 /// The item's own image, else the snapshot, over the item's backing colour if it has one, blended
 /// in the window's mode.
-#[cfg_attr(not(any(target_os = "macos", target_os = "windows", all(unix, not(target_os = "ios"), not(target_os = "android")))), allow(dead_code))]
+#[cfg(any(test, not(any(target_arch = "wasm32", target_os = "ios"))))]
 fn picture(item: &DragItem, snapshot: Option<DragImage>, srgb_blend: bool) -> Option<DragImage> {
     let picture = item.drag_image().cloned().or(snapshot)?;
     match item.backing() {
@@ -570,7 +572,7 @@ fn picture(item: &DragItem, snapshot: Option<DragImage>, srgb_blend: bool) -> Op
 }
 
 /// The path offered as text when a file drag has no text of its own.
-#[cfg_attr(not(any(target_os = "macos", target_os = "windows")), allow(dead_code))]
+#[cfg(any(target_os = "windows", target_os = "macos"))]
 fn path_text(path: &Path) -> String { path.to_string_lossy().into_owned() }
 
 #[cfg(test)]

@@ -93,7 +93,7 @@ impl Uploads {
     }
 
     /// Whether any recyclable oversized staging chunks are in flight on the GPU.
-    #[cfg(not(target_arch = "wasm32"))]
+    #[cfg(not(any(target_arch = "wasm32", target_os = "ios")))]
     pub(super) fn has_oversized_in_flight(&self) -> bool {
         self.staging.as_ref().is_some_and(Staging::has_oversized_in_flight)
             || self.frame_writes.as_ref().is_some_and(Staging::has_oversized_in_flight)
@@ -438,7 +438,7 @@ impl Renderer {
 
     /// Whether the native-surface pipeline is still compiling (`build_surfaces`), so the frame
     /// skipped drawing surfaces and must not be recorded as a presented resting frame.
-    #[cfg(not(target_arch = "wasm32"))]
+    #[cfg(not(any(target_arch = "wasm32", target_os = "ios")))]
     pub(crate) fn surfaces_pending(&self) -> bool {
         self.surfaces.is_none() && self.surfaces_building.is_some()
     }

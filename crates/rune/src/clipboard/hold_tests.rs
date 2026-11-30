@@ -240,6 +240,7 @@ fn a_timer_from_an_earlier_hold_changes_nothing() {
 }
 
 #[test]
+#[cfg(not(target_os = "ios"))]
 fn no_clipboard_reports_a_failed_write_and_wakes() {
     let worker = native::Worker::spawn(|| None::<Board>);
     let (woke, wakes) = mpsc::channel();
@@ -335,7 +336,9 @@ fn a_failed_clear_schedules_nothing_past_the_delay() {
 // r210: the worker's exit settles the hold.
 
 /// A clipboard that can be made unreadable, or that refuses wipes.
+#[cfg(not(target_os = "ios"))]
 struct Stuck { text: String, revision: u64, unreadable: Arc<AtomicBool>, refuse: bool }
+#[cfg(not(target_os = "ios"))]
 impl Backend for Stuck {
     fn write(&mut self, copy: &ClipboardWrite) -> Result<(), String> {
         self.text = copy.content.text().to_string();
@@ -355,6 +358,7 @@ impl Backend for Stuck {
 }
 
 #[test]
+#[cfg(not(target_os = "ios"))]
 fn the_worker_s_exit_leaves_no_handle_holding() {
     for (unreadable, refuse, clear_first, expected) in [
         (true, false, false, SecretState::Replaced),

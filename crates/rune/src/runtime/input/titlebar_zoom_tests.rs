@@ -1,6 +1,7 @@
 //! Regression tests for #2355: rapid custom titlebar double-clicks while macOS `NSWindow::zoom:`
 //! blocks the main thread must not replay queued drags or zooms, while deliberate double-clicks
 //! after the toggle completes still toggle normally.
+#![cfg(not(target_os = "ios"))]
 
 use std::time::Duration;
 

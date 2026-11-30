@@ -129,7 +129,7 @@ impl GpuCallbacks {
             .any(|l| l.is_failed())
     }
 
-    #[cfg(not(target_arch = "wasm32"))]
+    #[cfg(not(any(target_arch = "wasm32", target_os = "ios")))]
     pub(crate) fn mark_lost(&self) {
         self.lost.store(true, Ordering::Release);
     }
@@ -278,7 +278,7 @@ impl Gpu {
     /// under `cfg(test)` nothing logs so Rune's own tests see wgpu's panic.
     pub(crate) fn made(instance: wgpu::Instance, adapter: wgpu::Adapter, device: wgpu::Device, queue: wgpu::Queue,
         draws_surfaces: bool) -> Gpu {
-        #[cfg(not(target_arch = "wasm32"))]
+        #[cfg(not(any(target_arch = "wasm32", target_os = "ios")))]
         let backend = adapter.get_info().backend;
         let callbacks = GpuCallbacks::new(&device, draws_surfaces);
         let removal = rune_gpu::health::Removal::watch(&device);
@@ -287,7 +287,7 @@ impl Gpu {
             adapter,
             device,
             queue,
-            #[cfg(not(target_arch = "wasm32"))]
+            #[cfg(not(any(target_arch = "wasm32", target_os = "ios")))]
             backend,
             callbacks,
             removal,
@@ -295,7 +295,7 @@ impl Gpu {
     }
 
     /// Cached wgpu backend for this device (avoids per-frame `adapter.get_info()` allocations).
-    #[cfg(not(target_arch = "wasm32"))]
+    #[cfg(not(any(target_arch = "wasm32", target_os = "ios")))]
     #[inline]
     pub(crate) fn backend(&self) -> wgpu::Backend {
         self.backend
@@ -307,7 +307,7 @@ impl Gpu {
     /// never call this so offscreen renders and tests keep wgpu's validation panic. Surface
     /// devices call it at creation (`Gpu::made(..., true)`) and on surface adoption
     /// (`Gpu::for_surface_setup`); repeat calls are no-ops so the handler is never installed twice.
-    #[cfg(not(target_arch = "wasm32"))]
+    #[cfg(not(any(target_arch = "wasm32", target_os = "ios")))]
     pub(crate) fn install_surface_error_policy(&self) {
         self.callbacks.install_surface_error_policy(&self.device);
     }
@@ -341,7 +341,7 @@ impl Gpu {
     }
 
     /// Marks this GPU lost so shared overlays and sibling windows stop using it.
-    #[cfg(not(target_arch = "wasm32"))]
+    #[cfg(not(any(target_arch = "wasm32", target_os = "ios")))]
     pub(crate) fn mark_lost(&self) {
         self.callbacks.mark_lost();
     }

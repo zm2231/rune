@@ -1,7 +1,7 @@
 use super::*;
 
 impl RuntimeCore {
-    #[cfg(any(test, not(target_arch = "wasm32")))]
+    #[cfg(any(test, not(any(target_arch = "wasm32", target_os = "ios"))))]
     pub(crate) fn cancel_shares(&mut self, app: &mut dyn AppDriver) {
         #[cfg(target_os = "macos")]
         self.forget_native_shares();

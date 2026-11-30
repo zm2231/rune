@@ -33,6 +33,7 @@ pub(super) fn worker_started() -> bool { WORKER.get().is_some() }
 pub(super) struct Worker {
     pub(super) sender: mpsc::Sender<Request>,
     latest_write: Arc<AtomicU64>,
+    #[cfg_attr(target_os = "ios", allow(dead_code))]
     join: Mutex<Option<(std::thread::JoinHandle<()>, mpsc::Receiver<()>)>>,
 }
 impl Worker {
@@ -51,6 +52,7 @@ impl Worker {
         copy.stamp(generation, self.latest_write.clone(), revision_before);
         self.sender.send(Request::Write(copy, notify)).ok();
     }
+    #[cfg(not(target_os = "ios"))]
     pub(super) fn stop(&self) {
         let Some((handle, completed)) = self.join.lock().unwrap().take() else { return };
         self.sender.send(Request::Shutdown).ok();
@@ -87,6 +89,7 @@ pub(super) fn clear_secret_now() {
     if let Some(w) = WORKER.get() { w.sender.send(Request::Clear(None)).ok(); }
 }
 
+#[cfg(not(target_os = "ios"))]
 pub(super) fn shutdown() {
     if let Some(worker) = WORKER.get() { worker.stop(); }
 }
@@ -135,7 +138,9 @@ fn run_worker<B: Backend>(recv: mpsc::Receiver<Request>, mut open: impl FnMut() 
         };
         if let Some(cb) = &mut clipboard { core.tick(cb); }
         let request = match request {
-            Ok(Request::Shutdown) | Err(mpsc::RecvTimeoutError::Disconnected) => break,
+            #[cfg(not(any(target_arch = "wasm32", target_os = "ios")))]
+            Ok(Request::Shutdown) => break,
+            Err(mpsc::RecvTimeoutError::Disconnected) => break,
             Ok(request) => request,
             Err(mpsc::RecvTimeoutError::Timeout) => continue,
         };

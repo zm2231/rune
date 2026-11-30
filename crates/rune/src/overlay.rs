@@ -100,7 +100,7 @@ mod placement;
 #[cfg(not(any(target_arch = "wasm32", target_os = "ios")))]
 #[path = "overlay/pointer_inject.rs"]
 mod pointer_inject;
-#[cfg(not(any(target_os = "macos", target_arch = "wasm32")))]
+#[cfg(not(any(target_os = "macos", target_arch = "wasm32", target_os = "ios")))]
 pub(crate) use placement::monitor_at;
 #[cfg(not(any(target_arch = "wasm32", target_os = "ios")))]
 use placement::{monitor, position};

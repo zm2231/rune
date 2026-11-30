@@ -371,7 +371,7 @@ impl Renderer {
     }
 
     /// Whether any recyclable oversized (> 4 MiB) upload chunks are in flight on the GPU.
-    #[cfg(not(target_arch = "wasm32"))]
+    #[cfg(not(any(target_arch = "wasm32", target_os = "ios")))]
     pub(crate) fn has_oversized_uploads_in_flight(&self) -> bool {
         self.uploads.has_oversized_in_flight()
     }

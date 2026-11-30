@@ -18,11 +18,13 @@ thread_local! {
 pub fn last_input() -> Option<Instant> { LAST.with(Cell::get) }
 
 /// Records `at` as the latest live input dispatch time for [`last_input`].
+#[cfg(not(target_os = "ios"))]
 pub(crate) fn record_last(at: Instant) { LAST.with(|c| c.set(Some(at))); }
 
 /// A scope for live host input delivered outside a winit [`WindowEvent`](winit::event::WindowEvent)
 /// (native file drag-and-drop steps, Wayland layer-shell input, browser DOM input), stamped now
 /// and recorded for [`last_input`].
+#[cfg(not(target_os = "ios"))]
 pub(crate) fn arrived_now() -> Scope {
     let now = crate::time::now();
     record_last(now);
@@ -56,6 +58,7 @@ impl Drop for Scope {
 
 /// The input events whose handlers see an arrival time.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[cfg(not(target_os = "ios"))]
 enum Kind {
     Key,
     Mouse,
@@ -67,7 +70,9 @@ enum Kind {
     Files,
 }
 
+#[cfg(not(target_os = "ios"))]
 impl Kind {
+    #[cfg(not(target_os = "ios"))]
     fn of(event: &winit::event::WindowEvent) -> Option<Self> {
         use winit::event::WindowEvent as E;
         Some(match event {
@@ -86,6 +91,7 @@ impl Kind {
 
 /// A scope for dispatching `event` when it is input, holding when it arrived: on macOS the
 /// timestamp of the `NSEvent` AppKit is dispatching, when it is that kind of event; else now.
+#[cfg(not(target_os = "ios"))]
 pub(crate) fn arrived(event: &winit::event::WindowEvent) -> Option<Scope> {
     let kind = Kind::of(event)?;
     LAST.with(|c| c.set(Some(crate::time::now())));
@@ -115,7 +121,7 @@ fn native(kind: Kind) -> Option<Instant> {
     matches.then(|| since_boot(crate::time::now(), NSProcessInfo::processInfo().systemUptime(), timestamp))
 }
 
-#[cfg(not(target_os = "macos"))]
+#[cfg(not(any(target_os = "macos", target_os = "ios")))]
 fn native(_: Kind) -> Option<Instant> { None }
 
 /// The `Instant` of an `NSEvent` timestamp, in seconds since boot like `uptime`, the system

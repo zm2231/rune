@@ -26,7 +26,7 @@ pub(super) enum Route {
     /// No host yet, or a headless run, which takes them each turn (`take_headless`).
     Unbound { queued: Vec<Request> },
     /// The host's event loop and slot.
-    #[cfg(not(target_arch = "wasm32"))]
+    #[cfg(not(any(target_arch = "wasm32", target_os = "ios")))]
     Bound { proxy: EventLoopProxy<WakeEvent>, slot: usize },
 }
 
@@ -44,7 +44,7 @@ impl WindowHandle {
     pub(crate) fn new(key: &str) -> Self { Self { native: Arc::default(), key: key.into() } }
 
     /// Routes requests to the window's host, starting with those queued before it existed.
-    #[cfg(not(target_arch = "wasm32"))]
+    #[cfg(not(any(target_arch = "wasm32", target_os = "ios")))]
     pub(super) fn bind(&self, proxy: EventLoopProxy<WakeEvent>, slot: usize) {
         let mut route = self.native.route.lock().unwrap();
         if let Route::Unbound { queued } = &mut *route {
@@ -58,7 +58,7 @@ impl WindowHandle {
     pub(crate) fn take_headless(&self) -> Vec<WakeEvent> {
         let queued = match &mut *self.native.route.lock().unwrap() {
             Route::Unbound { queued } => std::mem::take(queued),
-            #[cfg(not(target_arch = "wasm32"))]
+            #[cfg(not(any(target_arch = "wasm32", target_os = "ios")))]
             Route::Bound { .. } => Vec::new(),
         };
         queued.into_iter().map(|request| request(0)).collect()
@@ -71,7 +71,7 @@ impl WindowHandle {
 
     pub(super) fn send(&self, request: impl FnOnce(usize) -> WakeEvent + Send + 'static) {
         match &mut *self.native.route.lock().unwrap() {
-            #[cfg(not(target_arch = "wasm32"))]
+            #[cfg(not(any(target_arch = "wasm32", target_os = "ios")))]
             Route::Bound { proxy, slot } => { proxy.send_event(request(*slot)).ok(); }
             Route::Unbound { queued } => queued.push(Box::new(request)),
         }
@@ -371,7 +371,7 @@ impl WindowHandle {
 pub(super) fn native_window_number(window: &Window) -> Option<u32> {
     u32::try_from(crate::platform::macos::ns_window(window)?.windowNumber()).ok().filter(|n| *n != 0)
 }
-#[cfg(not(any(target_os = "macos", target_arch = "wasm32")))]
+#[cfg(not(any(target_os = "macos", target_arch = "wasm32", target_os = "ios")))]
 pub(super) fn native_window_number(_: &Window) -> Option<u32> { None }
 
 #[cfg(test)]

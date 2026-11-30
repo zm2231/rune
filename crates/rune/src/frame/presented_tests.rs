@@ -1,6 +1,7 @@
 //! `App::on_frame_presented`: drawable-to-frame correlation, ordering, skipped drawables,
 //! bounded queue eviction, idle watch clearing, display-link integration, and macOS Metal
 //! off-screen `LayerHook` plumbing.
+#![cfg(not(target_os = "ios"))]
 
 use std::cell::RefCell;
 use std::rc::Rc;

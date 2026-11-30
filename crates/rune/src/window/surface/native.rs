@@ -142,6 +142,6 @@ pub(in crate::window) enum A11yStart {
     AfterFirstFrame,
 }
 
-#[cfg(not(any(target_os = "macos", target_os = "windows", all(unix, not(target_os = "ios"), not(target_os = "android")))))]
+#[cfg(not(any(target_os = "macos", target_os = "windows", all(unix, not(target_os = "android")))))]
 #[derive(Default)]
 pub(in crate::window) struct Native;

@@ -1,6 +1,7 @@
 //! The pointer's shape over an element.
 
 pub(crate) mod image;
+#[cfg(not(target_os = "ios"))]
 pub(crate) mod os;
 
 /// The pointer's shape over an element (CSS `cursor`). Elements without one inherit their
@@ -236,7 +237,7 @@ pub struct CursorImage {
 
 /// [`Cursor::Cell`] where the OS has none: Chromium's Windows `cell` cursor, each pixel of its
 /// 32 px bitmap doubled.
-#[cfg(any(test, windows))]
+#[cfg(any(all(test, not(target_os = "ios")), windows))]
 pub(crate) const CELL: CursorImage = CursorImage { bytes: include_bytes!("cursor/cell.png"), hot: [7.0, 7.0], crisp: true };
 
 /// The picture Windows shows for `c` where it has no system cursor of its own: Chromium's Windows
@@ -245,7 +246,7 @@ pub(crate) const CELL: CursorImage = CursorImage { bytes: include_bytes!("cursor
 /// arrow for `Cell`, `Alias`, `Copy`, and both magnifiers. (Chromium's `col-resize` and
 /// `row-resize` invert the screen under them, which a colour cursor can't, and one-way resizes
 /// stay Windows's two-way arrows as Chrome shows them.)
-#[cfg(any(test, windows))]
+#[cfg(any(all(test, not(target_os = "ios")), windows))]
 pub(crate) fn windows_image(c: Cursor) -> Option<CursorImage> {
     let picture = |bytes: &'static [u8], hot: [f32; 2]| CursorImage { bytes, hot, crisp: true };
     match c {
@@ -290,15 +291,17 @@ impl CursorImage {
         CursorImage { bytes, hot, crisp: false }
     }
 
+    #[cfg(not(target_os = "ios"))]
     pub(crate) fn bytes(&self) -> &'static [u8] {
         self.bytes
     }
 
+    #[cfg(not(target_os = "ios"))]
     pub(crate) fn hot(&self) -> [f32; 2] {
         self.hot
     }
 
-    #[cfg(not(target_arch = "wasm32"))]
+    #[cfg(not(any(target_arch = "wasm32", target_os = "ios")))]
     pub(crate) fn crisp(&self) -> bool {
         self.crisp
     }
@@ -329,7 +332,7 @@ impl std::fmt::Debug for CursorImage {
 
 /// Which AppKit cursor backs each [`Cursor`] variant, kept cross-platform so adding a new
 /// [`Cursor`] variant fails to compile until its macOS mapping is explicit.
-#[cfg(any(test, target_os = "macos"))]
+#[cfg(any(all(test, not(target_os = "ios")), target_os = "macos"))]
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum MacCursor {
     Arrow,
@@ -361,7 +364,7 @@ pub(crate) enum MacCursor {
     Custom(CursorImage),
 }
 
-#[cfg(any(test, target_os = "macos"))]
+#[cfg(any(all(test, not(target_os = "ios")), target_os = "macos"))]
 pub(crate) fn mac_cursor(cursor: Cursor) -> MacCursor {
     match cursor {
         Cursor::Default => MacCursor::Arrow,

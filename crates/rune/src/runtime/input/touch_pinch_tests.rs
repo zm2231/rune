@@ -611,6 +611,7 @@ fn declining_unmounting_owner_live_only_and_cancel_pointer() {
 }
 
 #[test]
+#[cfg(not(target_os = "ios"))]
 fn trackpad_phased_pinch_locks_owner_while_ctrl_wheel_and_unphased_magnify_stay_unchanged() {
     let mut rt = chart_rig(ChartState::new());
     // 1. Phased trackpad PinchGesture (wheel: false) locks Began owner across bounds.

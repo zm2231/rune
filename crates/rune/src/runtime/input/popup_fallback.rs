@@ -309,7 +309,7 @@ impl RuntimeCore {
     /// Called by `popup_menu::Presenter::open_core` when `on_popup_menu` handles pop-ups on this
     /// platform (e.g. a pop-up queued via `AppHandle::update` between frames). Returns `true`
     /// when the host should request a redraw.
-    #[cfg(not(target_arch = "wasm32"))]
+    #[cfg(not(any(target_arch = "wasm32", target_os = "ios")))]
     pub(crate) fn deliver_popup_menu_fallback_from_host(&mut self, app: &mut dyn AppDriver) -> bool {
         let mut redraw = false;
         for _ in 0..MAX_FALLBACK_DELIVERIES {

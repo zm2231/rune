@@ -7,9 +7,9 @@
 //! software/WARP last; a named adapter is never replaced).
 
 use super::Gpu;
-#[cfg(not(target_arch = "wasm32"))]
+#[cfg(not(any(target_arch = "wasm32", target_os = "ios")))]
 use super::Renderer;
-#[cfg(not(target_arch = "wasm32"))]
+#[cfg(not(any(target_arch = "wasm32", target_os = "ios")))]
 use super::{gpu_events, prewarm};
 
 /// Failure from configuring or setting up a surface on a candidate GPU (`Gpu::for_surface_setup`).
@@ -20,17 +20,17 @@ pub(crate) struct SurfaceSetupError {
 }
 
 impl SurfaceSetupError {
-    #[cfg(not(target_arch = "wasm32"))]
+    #[cfg(not(any(target_arch = "wasm32", target_os = "ios")))]
     pub(crate) fn unsupported(message: impl Into<String>) -> Self {
         Self { kind: rune_gpu::fallback::Failure::SurfaceUnsupported, message: message.into() }
     }
 
-    #[cfg(not(target_arch = "wasm32"))]
+    #[cfg(not(any(target_arch = "wasm32", target_os = "ios")))]
     pub(crate) fn device_lost(message: impl Into<String>) -> Self {
         Self { kind: rune_gpu::fallback::Failure::DeviceLost, message: message.into() }
     }
 
-    #[cfg(not(target_arch = "wasm32"))]
+    #[cfg(not(any(target_arch = "wasm32", target_os = "ios")))]
     pub(crate) fn from_configure(prefix: &str, error: crate::window::ConfigureError) -> Self {
         let message = if prefix.is_empty() {
             error.message
@@ -76,7 +76,7 @@ pub(crate) fn with_wine_hwnd_hint(message: String) -> String {
 
 /// Formats a `SurfaceSetupError` for a window error path, appending the Wine HWND hint only when
 /// `Surface::configure` was refused on `DxgiFromVisual` under Wine/Proton.
-#[cfg(not(target_arch = "wasm32"))]
+#[cfg(not(any(target_arch = "wasm32", target_os = "ios")))]
 pub(crate) fn format_window_setup_error(err: SurfaceSetupError) -> String {
     #[cfg(target_os = "windows")]
     if err.kind == crate::gpu::fallback::Failure::SurfaceRefused {
@@ -104,7 +104,7 @@ impl Gpu {
     ///
     /// Launch speed: when the prewarmed GPU or first picked adapter succeeds, no other adapters
     /// are enumerated, `make_surface` is called once, and no fallback instance is created.
-    #[cfg(not(target_arch = "wasm32"))]
+    #[cfg(not(any(target_arch = "wasm32", target_os = "ios")))]
     pub(crate) fn for_surface_setup<'w, T>(
         wanted: wgpu::Features,
         translucent: bool,
@@ -118,7 +118,7 @@ impl Gpu {
     /// immediately if already failed, checks the latch again right after `prewarm::take()` (so a
     /// parked warm device that died while waiting trips the owner's latch and never falls back to
     /// creating a replacement device), and disables adapter fallback under `Terminal`.
-    #[cfg(not(target_arch = "wasm32"))]
+    #[cfg(not(any(target_arch = "wasm32", target_os = "ios")))]
     pub(crate) fn for_surface_setup_with_latch<'w, T>(
         latch: Option<&std::sync::Arc<super::loss_latch::GpuLossLatch>>,
         wanted: wgpu::Features,
@@ -168,7 +168,7 @@ impl Gpu {
     /// Picks a software adapter (`DeviceType::Cpu`, e.g. DX12 WARP on Windows) for repeated
     /// hardware device-loss fallback, creates a surface via `make_surface`, and runs `setup`.
     /// Never uses a prewarmed hardware GPU and never falls back to a hardware adapter.
-    #[cfg(not(target_arch = "wasm32"))]
+    #[cfg(not(any(target_arch = "wasm32", target_os = "ios")))]
     pub(crate) fn for_surface_setup_software<'w, T>(
         wanted: wgpu::Features,
         mut make_surface: impl FnMut(&wgpu::Instance) -> Result<wgpu::Surface<'w>, String>,
@@ -192,7 +192,7 @@ impl Gpu {
 
     /// Parameterized software-adapter setup helper so offscreen GPU tests can verify software
     /// fallback without opening a native window.
-    #[cfg(not(target_arch = "wasm32"))]
+    #[cfg(not(any(target_arch = "wasm32", target_os = "ios")))]
     pub(super) fn try_software_setup_on<S, T>(
         instance: wgpu::Instance,
         surface: S,
@@ -219,7 +219,7 @@ impl Gpu {
 
     /// Enters the fallback chain directly after an already-open or pooled GPU failed `setup` with
     /// `Decision::MoveOn`, excluding `excluded` so the failed adapter is not tried again.
-    #[cfg(not(target_arch = "wasm32"))]
+    #[cfg(not(any(target_arch = "wasm32", target_os = "ios")))]
     #[allow(clippy::too_many_arguments)]
     pub(crate) fn for_surface_setup_excluding<'w, T>(
         instance: wgpu::Instance,
@@ -266,7 +266,7 @@ impl Gpu {
         Self::for_surface_setup_from_policy(early, true, wanted, translucent, make_surface, setup)
     }
 
-    #[cfg(not(target_arch = "wasm32"))]
+    #[cfg(not(any(target_arch = "wasm32", target_os = "ios")))]
     pub(super) fn for_surface_setup_from_policy<'w, T>(
         early: Option<(Gpu, Renderer)>,
         allow_fallback: bool,
@@ -638,7 +638,7 @@ impl Gpu {
         }
     }
 
-    #[cfg(not(target_arch = "wasm32"))]
+    #[cfg(not(any(target_arch = "wasm32", target_os = "ios")))]
     fn log_surface_gpu(gpu: &Gpu) {
         if std::env::var_os("RUNE_GPU_LOG").is_some_and(|v| v != "0") {
             eprintln!("rune: a surface draws with {}", crate::gpu::backend::describe(&gpu.device));

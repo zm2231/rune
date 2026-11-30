@@ -51,7 +51,7 @@ pub(crate) struct WindowRequests {
 impl WindowRequests {
     /// Asks something of the window itself: show, hide or close it, focus or minimize it, or
     /// move it. A request added here reaches both `only_updates` and `Shared::window_pending`.
-    #[cfg(any(not(target_arch = "wasm32"), feature = "tooling", debug_assertions))]
+    #[cfg(any(not(any(target_arch = "wasm32", target_os = "ios")), feature = "tooling", debug_assertions))]
     fn asks_window(&self) -> bool {
         self.window.is_some() || self.activation.is_some() || self.position.is_some() || self.place.is_some()
     }
@@ -64,7 +64,7 @@ impl WindowRequests {
     }
 
     /// Nothing but updates: no wake for `poll`, no window, focus or geometry request.
-    #[cfg(not(target_arch = "wasm32"))]
+    #[cfg(not(any(target_arch = "wasm32", target_os = "ios")))]
     pub(crate) fn only_updates(&self) -> bool {
         !self.woken && !self.asks_window()
     }
@@ -186,7 +186,7 @@ impl SharedCore {
         self.request(|q| q.color_scheme = Some(scheme));
     }
 
-    #[cfg(not(target_arch = "wasm32"))]
+    #[cfg(not(any(target_arch = "wasm32", target_os = "ios")))]
     pub(crate) fn take_color_scheme(&self) -> Option<crate::ColorScheme> {
         self.requests.lock().unwrap().color_scheme.take()
     }
@@ -195,6 +195,7 @@ impl SharedCore {
         self.visible.load(Ordering::Acquire)
     }
 
+    #[cfg(any(not(target_os = "ios"), feature = "tooling", debug_assertions))]
     pub(crate) fn set_visible(&self, visible: bool) {
         self.visible.store(visible, Ordering::Release);
     }
@@ -224,7 +225,7 @@ impl SharedCore {
         std::mem::take(&mut self.requests.lock().unwrap())
     }
 
-    #[cfg(not(target_arch = "wasm32"))]
+    #[cfg(not(any(target_arch = "wasm32", target_os = "ios")))]
     pub(crate) fn finish_drain_window(&self, rt: &mut crate::runtime::RuntimeCore, minimize: Option<NonZeroU64>) -> WindowRequests {
         let batch = self.take_window();
         if minimize > batch.last_cancel {
@@ -241,7 +242,7 @@ impl SharedCore {
         (requests.window.take(), focus)
     }
 
-    #[cfg(any(not(target_arch = "wasm32"), feature = "tooling", debug_assertions))]
+    #[cfg(any(not(any(target_arch = "wasm32", target_os = "ios")), feature = "tooling", debug_assertions))]
     pub(crate) fn asks_window(&self) -> bool {
         self.requests.lock().unwrap().asks_window()
     }
@@ -297,7 +298,7 @@ impl<S> Shared<S> {
     }
 
     /// Drain a native window's updates, running `after` (menu callbacks) after each update.
-    #[cfg(not(target_arch = "wasm32"))]
+    #[cfg(not(any(target_arch = "wasm32", target_os = "ios")))]
     pub(crate) fn drain_window(&self, rt: &mut crate::runtime::Runtime<S>, mut after: impl FnMut(bool)) -> WindowRequests
     where S: 'static {
         // Only these updates’ minimizes, and only those that survive their pick callbacks, are
@@ -323,7 +324,7 @@ impl<S> Shared<S> {
     }
 
     /// Whether any typed updates wait for `take_updates`.
-    #[cfg(any(not(target_arch = "wasm32"), feature = "tooling", debug_assertions))]
+    #[cfg(any(not(any(target_arch = "wasm32", target_os = "ios")), feature = "tooling", debug_assertions))]
     pub(crate) fn has_updates(&self) -> bool {
         !self.updates.lock().unwrap().is_empty()
     }

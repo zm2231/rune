@@ -19,7 +19,7 @@ pub(super) fn default_srgb_blend(format: wgpu::TextureFormat) -> bool {
 }
 
 impl Renderer {
-    #[cfg(all(test, not(target_arch = "wasm32")))]
+    #[cfg(all(test, not(any(target_arch = "wasm32", target_os = "ios"))))]
     pub(super) fn new_warm(device: &wgpu::Device, format: wgpu::TextureFormat) -> WarmRenderer {
         Self::try_new_warm(device, format).unwrap_or_else(|error| panic!("{error}"))
     }

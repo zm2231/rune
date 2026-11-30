@@ -175,12 +175,13 @@ struct Always;
 
 #[cfg(not(target_arch = "wasm32"))]
 impl Glue for Always {
+    #[cfg(not(target_os = "ios"))]
     fn handled_elsewhere(&self) -> bool { false }
     fn install(&self) -> bool { cfg!(target_vendor = "apple") }
     fn remove(&self) {}
 }
 
-#[cfg(not(target_arch = "wasm32"))]
+#[cfg(not(any(target_arch = "wasm32", target_os = "ios")))]
 pub(crate) fn prepare() {
     OPENED.prepare(&Always);
     ERRORS.prepare(&Always);

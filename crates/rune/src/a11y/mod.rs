@@ -195,7 +195,7 @@ impl AccessibilityLink {
         self.shared.inbox.lock().map(|mut i| std::mem::take(&mut *i)).unwrap_or_default()
     }
 
-    #[cfg(test)]
+    #[cfg(all(test, not(target_os = "ios")))]
     pub(crate) fn receive_core(&mut self, rt: &mut crate::runtime::RuntimeCore, name: &str) -> bool {
         self.receive(rt, name)
     }
@@ -245,7 +245,7 @@ impl AccessibilityLink {
 }
 
 /// One surface's platform adapter.
-#[cfg(not(target_arch = "wasm32"))]
+#[cfg(not(any(target_arch = "wasm32", target_os = "ios")))]
 pub(crate) struct Adapter {
     link: AccessibilityLink,
     #[cfg(all(feature = "accessibility", target_os = "windows"))]
@@ -256,11 +256,12 @@ pub(crate) struct Adapter {
     inner: unix::Adapter,
 }
 
-#[cfg(not(target_arch = "wasm32"))]
+#[cfg(not(any(target_arch = "wasm32", target_os = "ios")))]
 impl Adapter {
     /// An adapter for `window`, waking its host with `wake`. `None` where Rune has no adapter
     /// (the `accessibility` feature off, the web, iOS).
     #[allow(unused_variables)]
+    #[cfg(not(target_os = "ios"))]
     pub(crate) fn new(window: &winit::window::Window, wake: crate::Waker) -> Option<Self> {
         let link = AccessibilityLink::with_wake(wake);
         #[cfg(all(feature = "accessibility", target_os = "windows"))]
@@ -292,6 +293,7 @@ impl Adapter {
     }
 
     #[allow(unused_variables)]
+    #[cfg(not(target_os = "ios"))]
     fn send(&mut self, update: TreeUpdate) {
         #[cfg(feature = "accessibility")]
         #[cfg(any(target_os = "windows", target_os = "macos", target_os = "linux"))]
@@ -300,6 +302,7 @@ impl Adapter {
 
     /// The window gained or lost key focus. Windows tracks it from the window's own messages.
     #[allow(unused_variables)]
+    #[cfg(not(target_os = "ios"))]
     pub(crate) fn focus(&mut self, focused: bool) {
         #[cfg(all(feature = "accessibility", any(target_os = "macos", target_os = "linux")))]
         self.inner.focus(focused);
@@ -308,6 +311,7 @@ impl Adapter {
     /// Where the surface is on screen, outer frame and content, in physical pixels: AT-SPI
     /// places the tree from it.
     #[allow(unused_variables)]
+    #[cfg(not(target_os = "ios"))]
     pub(crate) fn bounds(&mut self, outer: [f64; 4], inner: [f64; 4]) {
         #[cfg(all(feature = "accessibility", target_os = "linux"))]
         self.inner.bounds(outer, inner);
@@ -326,6 +330,7 @@ impl Adapter {
     /// Runs what the adapter heard on `rt`: activation, deactivation and actions. True when
     /// an action was queued for the next frame. Windows hosts call it from the wake, not from
     /// `about_to_wait`, where a redraw request would wait for the loop's next wake.
+    #[cfg(not(target_os = "ios"))]
     pub(crate) fn receive_core(&mut self, rt: &mut crate::runtime::RuntimeCore, name: &str) -> bool {
         self.link.receive(rt, name)
     }
@@ -339,6 +344,7 @@ impl Adapter {
     }
 
     /// Sends the tree's changes since the last update, when a client listens.
+    #[cfg(not(target_os = "ios"))]
     pub(crate) fn sync_core(&mut self, rt: &mut crate::runtime::RuntimeCore) {
         if let Some(update) = self.link.update(rt) {
             self.send(update);

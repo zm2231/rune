@@ -221,7 +221,7 @@ impl RuntimeCore {
     /// A loop's wake on a window that otherwise rests: samples the cycles into their slots of
     /// the last paint, and nothing else runs. False, for an ordinary frame, when anything else
     /// is due: another deadline, the app's timer, input, a commit, a changed scene.
-    #[cfg(any(test, target_arch = "wasm32"))]
+    #[cfg(any(all(test, not(target_os = "ios")), target_arch = "wasm32"))]
     pub(crate) fn paint_cycle_tick(&mut self) -> bool {
         let Some((due, _)) = self.motion.loop_wake() else { return false };
         let wall = self.now_clock();

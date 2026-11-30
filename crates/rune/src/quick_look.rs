@@ -2,7 +2,7 @@ use std::cell::Cell;
 use std::path::PathBuf;
 use std::rc::Rc;
 
-#[cfg(not(target_arch = "wasm32"))]
+#[cfg(not(any(target_arch = "wasm32", target_os = "ios")))]
 use crate::runtime::Waker;
 use crate::Tx;
 use crate::machine::Effects;
@@ -110,7 +110,7 @@ impl crate::runtime::RuntimeCore {
     pub(crate) fn quick_look(&self) -> Option<&QuickLook> { self.host.quick_look.state.look() }
 
     #[cfg(not(target_arch = "wasm32"))]
-    #[cfg(any(test, target_os = "macos"))]
+    #[cfg(any(all(test, not(target_os = "ios")), target_os = "macos"))]
     pub(crate) fn quick_look_closer(&self, wake: Waker) -> Box<dyn Fn()> {
         let closed = self.host.quick_look.closed.clone();
         Box::new(move || { closed.set(true); wake(); })
@@ -143,7 +143,7 @@ impl crate::runtime::RuntimeCore {
     }
 }
 
-#[cfg(not(target_arch = "wasm32"))]
+#[cfg(not(any(target_arch = "wasm32", target_os = "ios")))]
 pub(crate) fn show_in_window(rt: &mut crate::runtime::RuntimeCore, window: Option<&winit::window::Window>, wake: impl FnOnce() -> Waker) {
     #[cfg(target_os = "macos")]
     if let Some(window) = window && let Some(look) = rt.take_quick_look() {

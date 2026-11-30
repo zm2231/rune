@@ -69,7 +69,7 @@ pub fn system_accent() -> SystemAccent {
 /// Starts following accent changes (`NSSystemColorsDidChangeNotification`), once per process:
 /// each change rereads the colours and asks every window to redraw, which hands them to its
 /// runtime. Main thread.
-#[cfg(not(target_arch = "wasm32"))]
+#[cfg(not(any(target_arch = "wasm32", target_os = "ios")))]
 pub(crate) fn watch() {
     #[cfg(target_os = "macos")]
     mac::watch();

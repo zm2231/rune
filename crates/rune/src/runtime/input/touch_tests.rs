@@ -199,6 +199,7 @@ fn a_cancelled_touch_on_a_window_drag_region_clears_state_and_double_tap_pair() 
 }
 
 #[test]
+#[cfg(not(target_os = "ios"))]
 fn a_long_press_on_a_window_drag_region_opens_the_window_menu_and_never_drags() {
     let mut rt = Runtime::new(BarState::default(), bar_view, (440.0, 200.0), Env::default());
     rt.frame.set_test_clock(crate::ManualClock::new(60.0));
@@ -480,6 +481,7 @@ fn pan_velocity_and_fling_hold_use_event_timestamps_when_release_arrives_late() 
 }
 
 #[test]
+#[cfg(not(target_os = "ios"))]
 fn web_touch_event_time_maps_timestamps_and_falls_back_on_malformed_values() {
     use crate::platform::web_math::web_touch_event_time;
     // Prompt press at perf=1000 ms (rt_now=0.50 s) -> 0.50 s.
@@ -501,6 +503,7 @@ fn web_touch_event_time_maps_timestamps_and_falls_back_on_malformed_values() {
 
 /// Pure simulation of the touch hold state machine across a sequence of clock ticks, an optional
 /// browser `contextmenu` (`HostHold`) arrival, and a finger lift, returning `(fires, fire_time,
+#[cfg(not(target_os = "ios"))]
 /// final_deadline)` so every platform-guess and timing combination is proven in a table test.
 fn simulate_hold(
     live_contextmenu_guess: bool,
@@ -569,6 +572,7 @@ fn simulate_hold(
 }
 
 #[test]
+#[cfg(not(target_os = "ios"))]
 fn host_contextmenu_and_fallback_table_never_double_fires_and_survives_wrong_platform_guess() {
     // (live_guess, host_contextmenu_at, lift_at, expected_fires, expected_fire_time)
     let cases: &[(bool, Option<f64>, f64, usize, Option<f64>)] = &[

@@ -438,6 +438,7 @@ impl RuntimeCore {
     }
 
     /// The text node and link index currently hovered by the pointer, if any.
+    #[cfg(not(target_os = "ios"))]
     pub(in crate::runtime) fn hovered_link(&self) -> Option<(NodeId, usize)> {
         let (x, y) = self.pointer.pos?;
         let path = self.pointer.hovered.as_deref()?;

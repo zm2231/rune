@@ -140,6 +140,7 @@ impl Drop for DisplayQueueWatch {
 }
 
 #[cfg(not(target_arch = "wasm32"))]
+#[cfg_attr(target_os = "ios", allow(dead_code))]
 struct Callbacks {
     pending: Box<dyn FnMut() -> bool>,
     dispatch: Box<dyn FnMut()>,
@@ -198,7 +199,7 @@ fn unregister(id: u64) {
     drop(removed);
 }
 
-#[cfg(not(target_arch = "wasm32"))]
+#[cfg(not(any(target_arch = "wasm32", target_os = "ios")))]
 fn take_callbacks(id: u64) -> Option<Callbacks> {
     REGISTRY.with(|cell| {
         let mut reg = cell.borrow_mut();
@@ -209,7 +210,7 @@ fn take_callbacks(id: u64) -> Option<Callbacks> {
     })
 }
 
-#[cfg(not(target_arch = "wasm32"))]
+#[cfg(not(any(target_arch = "wasm32", target_os = "ios")))]
 fn is_live(id: u64) -> bool {
     REGISTRY.with(|cell| {
         let reg = cell.borrow();
@@ -217,7 +218,7 @@ fn is_live(id: u64) -> bool {
     })
 }
 
-#[cfg(not(target_arch = "wasm32"))]
+#[cfg(not(any(target_arch = "wasm32", target_os = "ios")))]
 fn restore_or_drop(id: u64, callbacks: Callbacks) {
     let leftover = REGISTRY.with(|cell| {
         let mut reg = cell.borrow_mut();
@@ -235,24 +236,26 @@ fn restore_or_drop(id: u64, callbacks: Callbacks) {
 }
 
 /// Removes an in-flight entry if its closure unwinds so no zombie `callbacks: None` slot remains.
-#[cfg(not(target_arch = "wasm32"))]
+#[cfg(not(any(target_arch = "wasm32", target_os = "ios")))]
 struct InFlightGuard {
     id: u64,
     armed: bool,
 }
 
-#[cfg(not(target_arch = "wasm32"))]
+#[cfg(not(any(target_arch = "wasm32", target_os = "ios")))]
 impl InFlightGuard {
+    #[cfg(not(target_os = "ios"))]
     fn new(id: u64) -> Self {
         Self { id, armed: true }
     }
 
+    #[cfg(not(target_os = "ios"))]
     fn disarm(mut self) {
         self.armed = false;
     }
 }
 
-#[cfg(not(target_arch = "wasm32"))]
+#[cfg(not(any(target_arch = "wasm32", target_os = "ios")))]
 impl Drop for InFlightGuard {
     fn drop(&mut self) {
         if self.armed {
@@ -265,7 +268,7 @@ impl Drop for InFlightGuard {
 ///
 /// Watches registered during a callback take effect on the next turn; watches dropped during a
 /// callback (including their own) are not reinserted.
-#[cfg(not(target_arch = "wasm32"))]
+#[cfg(not(any(target_arch = "wasm32", target_os = "ios")))]
 pub(crate) fn dispatch_pending() {
     let ids: Vec<u64> = REGISTRY.with(|cell| {
         let reg = cell.borrow();
@@ -289,7 +292,7 @@ pub(crate) fn dispatch_pending() {
 }
 
 /// Whether at least one display-queue watch is currently registered on the UI thread.
-#[cfg(not(target_arch = "wasm32"))]
+#[cfg(not(any(target_arch = "wasm32", target_os = "ios")))]
 pub(crate) fn has_watches() -> bool {
     REGISTRY.with(|cell| {
         let reg = cell.borrow();
@@ -298,7 +301,7 @@ pub(crate) fn has_watches() -> bool {
 }
 
 /// Whether any registered display-queue watch currently reports pending events.
-#[cfg(not(target_arch = "wasm32"))]
+#[cfg(not(any(target_arch = "wasm32", target_os = "ios")))]
 pub(crate) fn has_pending() -> bool {
     let ids: Vec<u64> = REGISTRY.with(|cell| {
         let reg = cell.borrow();
@@ -325,7 +328,7 @@ pub(crate) fn has_pending() -> bool {
 /// Marks the UI-thread registry closed and immediately drains and drops all registered watch
 /// closures. Invoked strictly before `App::on_display_close` on every exit path so no callback
 /// can touch foreign display proxies during or after teardown.
-#[cfg(not(target_arch = "wasm32"))]
+#[cfg(not(any(target_arch = "wasm32", target_os = "ios")))]
 pub(crate) fn stop_all() {
     let drained = REGISTRY.with(|cell| {
         let mut reg = cell.borrow_mut();
@@ -337,13 +340,13 @@ pub(crate) fn stop_all() {
 
 /// Re-opens the UI-thread registry at the start of `run_configured` without clearing watches
 /// registered before `App::run`.
-#[cfg(not(target_arch = "wasm32"))]
+#[cfg(not(any(target_arch = "wasm32", target_os = "ios")))]
 pub(crate) fn reset_closed() {
     REGISTRY.with(|cell| {
         cell.borrow_mut().closed = false;
     });
 }
 
-#[cfg(all(test, not(target_arch = "wasm32")))]
+#[cfg(all(test, not(any(target_arch = "wasm32", target_os = "ios"))))]
 #[path = "display_queue_tests.rs"]
 mod tests;

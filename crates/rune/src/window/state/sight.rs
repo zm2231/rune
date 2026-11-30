@@ -6,11 +6,11 @@
 //! runs no motion: `poll`, due timers and queued input still run (`covered_step`), and
 //! `App::on_visibility` hears it go and come back, as a page's `visibilitychange` does.
 
-#[cfg(not(target_arch = "wasm32"))]
+#[cfg(not(any(target_arch = "wasm32", target_os = "ios")))]
 use std::num::NonZeroU8;
 
 /// What says a shown window can't be seen.
-#[cfg(not(target_arch = "wasm32"))]
+#[cfg(not(any(target_arch = "wasm32", target_os = "ios")))]
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum Cover {
     /// The system's occlusion notification.
@@ -27,12 +27,13 @@ pub(crate) enum Cover {
 pub(crate) enum Sight {
     Seen,
     /// What covers it: a set of `Cover`s, never empty.
-    #[cfg(not(target_arch = "wasm32"))]
+    #[cfg(not(any(target_arch = "wasm32", target_os = "ios")))]
     Covered(NonZeroU8),
 }
 
 #[cfg(not(target_arch = "wasm32"))]
 impl Sight {
+    #[cfg(not(target_os = "ios"))]
     pub(crate) fn covered(self) -> bool { matches!(self, Sight::Covered(_)) }
 
     /// Whether `cover` is among what covers it.
@@ -41,6 +42,7 @@ impl Sight {
 
     /// `cover` starts (`on`) or stops covering the window. A notification, either way,
     /// supersedes a refused drawable's guess, which only stood in for one.
+    #[cfg(not(target_os = "ios"))]
     pub(crate) fn step(self, cover: Cover, on: bool) -> Sight {
         let mut bits = match self {
             Sight::Seen => 0,

@@ -85,7 +85,7 @@ pub(crate) enum WindowMenuTrigger {
     None,
     /// Open on secondary press (Wayland: `xdg_toplevel.show_window_menu` needs the press
     /// serial while winit's `latest_button_serial()` still holds it).
-    #[cfg(not(target_arch = "wasm32"))]
+    #[cfg(not(any(target_arch = "wasm32", target_os = "ios")))]
     OnPress,
     /// Open on secondary release (Windows custom frame: `WM_NCRBUTTONUP`; X11: after the X
     /// server releases winit's implicit button-press pointer grab).
@@ -148,10 +148,12 @@ pub(in crate::runtime) enum TitlebarPress {
     SecondaryOnRegion(Option<Pair>),
     /// A synchronous titlebar double-click toggle (macOS `NSWindow::zoom:`) is in flight;
     /// titlebar presses arriving before `ToggleEnd` are dropped.
+    #[cfg_attr(target_os = "ios", allow(dead_code))]
     Toggling,
     /// The last titlebar double-click toggle ended at runtime clock time `until`. Any press whose
     /// native event timestamp is strictly earlier than `until` was queued while the toggle blocked
     /// the main thread and is dropped; presses at or after `until` resume normal pairing.
+    #[cfg_attr(target_os = "ios", allow(dead_code))]
     Settled { until: f64 },
 }
 
@@ -187,9 +189,11 @@ pub(in crate::runtime) enum Event {
     Clear,
     /// The host is starting a synchronous titlebar double-click toggle.
     #[cfg_attr(target_arch = "wasm32", allow(dead_code))]
+    #[cfg(not(target_os = "ios"))]
     ToggleStart,
     /// The host's titlebar double-click toggle finished at runtime clock time `until`.
     #[cfg_attr(target_arch = "wasm32", allow(dead_code))]
+    #[cfg(not(target_os = "ios"))]
     ToggleEnd { until: f64 },
 }
 
@@ -305,7 +309,7 @@ pub(in crate::runtime) fn step(state: &mut TitlebarPress, event: Event) -> Effec
                     *state = armed(kept);
                     Effects::none()
                 }
-                #[cfg(not(target_arch = "wasm32"))]
+                #[cfg(not(any(target_arch = "wasm32", target_os = "ios")))]
                 WindowMenuTrigger::OnPress => {
                     *state = armed(kept);
                     Effects::one(Request::Menu)
@@ -329,10 +333,12 @@ pub(in crate::runtime) fn step(state: &mut TitlebarPress, event: Event) -> Effec
             }
             Effects::none()
         }
+        #[cfg(not(target_os = "ios"))]
         Event::ToggleStart => {
             *state = TitlebarPress::Toggling;
             Effects::none()
         }
+        #[cfg(not(target_os = "ios"))]
         Event::ToggleEnd { until } => {
             let until = match *state {
                 TitlebarPress::Settled { until: prev } => until.max(prev),
@@ -426,7 +432,7 @@ impl RuntimeCore {
     }
 
     /// Test-only override for deferred mouse window dragging on bare `.window_drag()` regions.
-    #[cfg(test)]
+    #[cfg(all(test, not(target_os = "ios")))]
     pub(crate) fn set_defer_titlebar_drag(&mut self, defer: bool) {
         self.host.titlebar.defer_drag_override = Some(defer);
     }
@@ -438,14 +444,14 @@ impl RuntimeCore {
     }
 
     /// Marks a synchronous titlebar double-click toggle as in flight.
-    #[cfg(not(target_arch = "wasm32"))]
+    #[cfg(not(any(target_arch = "wasm32", target_os = "ios")))]
     pub(crate) fn begin_titlebar_toggle(&mut self) {
         self.host.titlebar.act(Event::ToggleStart);
     }
 
     /// Marks the titlebar double-click toggle as completed at runtime clock time `until`; presses
     /// whose native event timestamp is strictly earlier than `until` are dropped.
-    #[cfg(not(target_arch = "wasm32"))]
+    #[cfg(not(any(target_arch = "wasm32", target_os = "ios")))]
     pub(crate) fn end_titlebar_toggle(&mut self, until: f64) {
         self.host.titlebar.act(Event::ToggleEnd { until });
     }
@@ -453,7 +459,7 @@ impl RuntimeCore {
     /// Runs `perform` for a titlebar `action`, bracketing `TitlebarAction::DoubleClick` with
     /// `begin_titlebar_toggle` / `end_titlebar_toggle` so clicks whose native timestamps precede
     /// the end of a blocking toggle (macOS `NSWindow::zoom:`) are dropped.
-    #[cfg(not(target_arch = "wasm32"))]
+    #[cfg(not(any(target_arch = "wasm32", target_os = "ios")))]
     pub(crate) fn run_titlebar_action_with(
         &mut self,
         action: TitlebarAction,
@@ -500,7 +506,7 @@ impl RuntimeCore {
 
     /// Sets whether and when a secondary click on a bare `.window_drag()` region opens the
     /// window menu.
-    #[cfg(not(target_arch = "wasm32"))]
+    #[cfg(not(any(target_arch = "wasm32", target_os = "ios")))]
     pub(crate) fn set_window_menu_trigger(&mut self, trigger: WindowMenuTrigger) {
         self.host.titlebar.window_menu_trigger = trigger;
     }
@@ -551,20 +557,20 @@ impl RuntimeCore {
     }
 
     /// Takes a `Tx::toggle_maximized`, for the shell to carry out.
-    #[cfg(not(target_arch = "wasm32"))]
+    #[cfg(not(any(target_arch = "wasm32", target_os = "ios")))]
     pub(crate) fn take_toggle_maximized(&mut self) -> bool {
         std::mem::take(&mut self.host.titlebar.toggle_maximized)
     }
 
     /// Takes a `Tx::toggle_full_screen` or `Tx::set_full_screen`, for the shell to carry out.
-    #[cfg(not(target_arch = "wasm32"))]
+    #[cfg(not(any(target_arch = "wasm32", target_os = "ios")))]
     pub(crate) fn take_full_screen_request(&mut self) -> Option<crate::el::FullScreenRequest> {
         self.host.titlebar.full_screen.take()
     }
 
     /// The window menu a secondary click on a drag region or an unclaimed Alt+Space asked for,
     /// for the shell to open.
-    #[cfg(not(target_arch = "wasm32"))]
+    #[cfg(not(any(target_arch = "wasm32", target_os = "ios")))]
     pub(crate) fn take_window_menu(&mut self) -> Option<WindowMenu> {
         self.host.titlebar.window_menu.take()
     }
@@ -598,7 +604,7 @@ impl RuntimeCore {
     }
 
     /// Whether the titlebar the view set changed since the shell last asked.
-    #[cfg(not(target_arch = "wasm32"))]
+    #[cfg(not(any(target_arch = "wasm32", target_os = "ios")))]
     pub(crate) fn take_titlebar_changed(&mut self) -> bool {
         std::mem::take(&mut self.host.titlebar.set_changed)
     }

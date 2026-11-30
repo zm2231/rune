@@ -8,7 +8,7 @@
 //! event to the loop; `App::on_reopen` hooks and the default (`target`) run from it, like any
 //! other wake, never inside the AppKit callback.
 
-#[cfg(any(not(target_arch = "wasm32"), feature = "tooling", debug_assertions))]
+#[cfg(any(not(any(target_arch = "wasm32", target_os = "ios")), feature = "tooling", debug_assertions))]
 use std::sync::atomic::{AtomicU64, Ordering};
 
 /// One window as reopening sees it.
@@ -42,11 +42,11 @@ pub(crate) fn target(windows: &[Candidate]) -> Option<usize> {
         .or_else(|| indexed().find(|(_, w)| w.main).map(|(i, _)| i))
 }
 
-#[cfg(any(not(target_arch = "wasm32"), feature = "tooling", debug_assertions))]
+#[cfg(any(not(any(target_arch = "wasm32", target_os = "ios")), feature = "tooling", debug_assertions))]
 static HIDES: AtomicU64 = AtomicU64::new(0);
 
 /// A number larger than every earlier one, for the order windows hid in.
-#[cfg(any(not(target_arch = "wasm32"), feature = "tooling", debug_assertions))]
+#[cfg(any(not(any(target_arch = "wasm32", target_os = "ios")), feature = "tooling", debug_assertions))]
 pub(crate) fn stamp() -> u64 { HIDES.fetch_add(1, Ordering::Relaxed) + 1 }
 
 /// What the reopen method answers AppKit: whether AppKit should run its own reopen handling.

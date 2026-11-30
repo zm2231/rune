@@ -8,7 +8,7 @@ use crate::runtime::RuntimeCore;
 #[cfg(not(target_arch = "wasm32"))]
 pub(in crate::window) mod backoff;
 pub(in crate::window) mod configure;
-#[cfg(not(target_arch = "wasm32"))]
+#[cfg(not(any(target_arch = "wasm32", target_os = "ios")))]
 pub(in crate::window) mod corners;
 #[cfg(target_os = "macos")]
 pub(in crate::window) mod launch_drawables;
@@ -16,43 +16,52 @@ pub(in crate::window) mod launch_drawables;
 pub(in crate::window) mod native;
 pub(in crate::window) mod pacing;
 pub(in crate::window) mod presented;
-#[cfg(not(target_arch = "wasm32"))]
+#[cfg(not(any(target_arch = "wasm32", target_os = "ios")))]
 pub(in crate::window) mod redraw;
-#[cfg(not(target_arch = "wasm32"))]
+#[cfg(not(any(target_arch = "wasm32", target_os = "ios")))]
 pub(in crate::window) mod win;
 
 #[cfg(not(target_arch = "wasm32"))]
-pub(crate) use backoff::{Backoff, BackoffEffect, BackoffEvent};
+pub(crate) use backoff::{Backoff, BackoffEvent};
+#[cfg(not(any(target_arch = "wasm32", target_os = "ios")))]
+pub(crate) use backoff::BackoffEffect;
 #[cfg(not(target_arch = "wasm32"))]
-pub(crate) use configure::{ConfigureError, configure, configure_checked};
-#[cfg(test)]
+pub(crate) use configure::configure;
+#[cfg(not(any(target_arch = "wasm32", target_os = "ios")))]
+pub(crate) use configure::ConfigureError;
+#[cfg(not(any(target_arch = "wasm32", target_os = "ios")))]
+pub(crate) use configure::configure_checked;
+#[cfg(all(test, not(target_os = "ios")))]
 pub(crate) use configure::{ConfigureErrorKind, classify_scope_error};
 #[cfg(target_arch = "wasm32")]
 pub(crate) use configure::configure_then;
 #[cfg(target_os = "macos")]
 pub(crate) use launch_drawables::LaunchDrawables;
-#[cfg(not(target_arch = "wasm32"))]
+#[cfg(not(any(target_arch = "wasm32", target_os = "ios")))]
 pub(in crate::window) use crate::frame::loop_frame::LoopFrame;
-#[cfg(not(target_arch = "wasm32"))]
+#[cfg(not(any(target_arch = "wasm32", target_os = "ios")))]
 pub(in crate::window) use native::Native;
 #[cfg(not(target_arch = "wasm32"))]
-pub(crate) use pacing::{HiddenPace, TimerFrame, acquire, acquire_checked, timer_deadline_core};
+pub(crate) use pacing::acquire_checked;
+#[cfg(not(any(target_arch = "wasm32", target_os = "ios")))]
+pub(crate) use pacing::{HiddenPace, TimerFrame, acquire, timer_deadline_core};
 #[cfg(not(any(target_arch = "wasm32", target_os = "ios")))]
 pub(crate) use pacing::{poll_timer_deadline_core, timer_wants_frame_core};
 pub(crate) use pacing::{Missed, TIMER_FRAME};
 #[cfg(target_os = "windows")]
 pub(crate) use pacing::{motion_wake_wall_core, poll_wake_wall_core};
-#[cfg(test)]
+#[cfg(all(test, not(target_os = "ios")))]
 pub(crate) use pacing::{
     HIDDEN_REFRESH, OCCLUDED_MAX, OCCLUDED_RETRY, TIMEOUT_RETRY, TIMER_FRAME_STALL, timer_deadline,
     timer_wants_frame, wall_wake_deadline,
 };
+#[cfg(not(target_os = "ios"))]
 pub(crate) use presented::Presented;
-#[cfg(test)]
+#[cfg(all(test, not(target_os = "ios")))]
 pub(in crate::window) use presented::composing;
-#[cfg(not(target_arch = "wasm32"))]
+#[cfg(not(any(target_arch = "wasm32", target_os = "ios")))]
 pub(in crate::window) use redraw::{Redraw, RedrawEffect, RedrawEvent};
-#[cfg(not(target_arch = "wasm32"))]
+#[cfg(not(any(target_arch = "wasm32", target_os = "ios")))]
 pub(in crate::window) use win::{SurfaceRetries, SurfaceStep, SURFACE_TRIES, Win};
 
 #[cfg(test)]
@@ -72,7 +81,7 @@ pub(crate) const FRAME_LATENCY: u32 = if cfg!(target_os = "windows") { 1 } else 
 /// `default_latency`: only macOS honours `requested` (clamped to `1..=2`, where `1` = 2
 /// drawables and `2` = 3 drawables); Windows, Linux, and the web ignore it and keep
 /// `default_latency`.
-#[cfg(not(target_arch = "wasm32"))]
+#[cfg(not(any(target_arch = "wasm32", target_os = "ios")))]
 pub(crate) const fn effective_frame_latency(
     requested: Option<u32>,
     is_macos: bool,
@@ -91,7 +100,7 @@ pub(crate) const fn effective_frame_latency(
 /// The frame latency a surface asked for `requested` gets on the current platform:
 /// macOS clamps `requested` to `1..=2` (default `2`); Windows and Linux ignore it and keep
 /// `FRAME_LATENCY`.
-#[cfg(not(target_arch = "wasm32"))]
+#[cfg(not(any(target_arch = "wasm32", target_os = "ios")))]
 pub(crate) const fn frame_latency(requested: Option<u32>) -> u32 {
     effective_frame_latency(requested, cfg!(target_os = "macos"), FRAME_LATENCY)
 }
@@ -99,12 +108,12 @@ pub(crate) const fn frame_latency(requested: Option<u32>) -> u32 {
 /// The largest 2D surface side accepted while no GPU device is attached yet (Windows CPU boot, or
 /// between surfaces): matches D3D12 and Metal's 2D texture limit, large enough for multi-monitor
 /// desktops while rejecting wrapped negative Windows client sizes (such as `65527` for `-9`).
-#[cfg(not(target_arch = "wasm32"))]
+#[cfg(not(any(target_arch = "wasm32", target_os = "ios")))]
 pub(in crate::window) const CPU_MAX_SURFACE_DIM: u32 = 16_384;
 
 /// The largest 2D surface side the active GPU accepts, or `CPU_MAX_SURFACE_DIM` while no GPU is
 /// attached yet.
-#[cfg(not(target_arch = "wasm32"))]
+#[cfg(not(any(target_arch = "wasm32", target_os = "ios")))]
 pub(in crate::window) fn max_surface_dim(gpu: Option<&Gpu>) -> u32 {
     gpu.map_or(CPU_MAX_SURFACE_DIM, |gpu| gpu.device.limits().max_texture_dimension_2d.max(1))
 }

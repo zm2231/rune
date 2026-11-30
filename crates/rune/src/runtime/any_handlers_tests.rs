@@ -849,6 +849,7 @@ fn on_wheel_any_declines_to_native_scroll_and_momentum_or_consumes_and_bubbles()
 }
 
 #[test]
+#[cfg(not(target_os = "ios"))]
 fn on_magnify_any_consumes_pinch_ctrl_wheel_and_touch_pinch_or_bubbles() {
     struct App {
         consume: bool,

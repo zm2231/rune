@@ -356,7 +356,7 @@ impl HostState {
     }
 
     #[inline]
-    #[cfg(not(target_arch = "wasm32"))]
+    #[cfg(not(any(target_arch = "wasm32", target_os = "ios")))]
     pub(crate) const fn fit_height(&self) -> bool {
         matches!(self.content_sizing, crate::ContentSizing::FitHeight)
     }
@@ -396,6 +396,7 @@ pub(super) enum TitleEvent {
     /// A handler set `title`.
     Set(String),
     /// The window showed the title it was given.
+    #[cfg(not(target_os = "ios"))]
     Shown,
 }
 
@@ -417,6 +418,7 @@ impl Title {
     }
 
     /// A title set since the window last took one, for the window to show.
+    #[cfg(not(target_os = "ios"))]
     pub(crate) fn take_change(&mut self) -> Option<&str> {
         let (title, showed) = std::mem::take(self).step(TitleEvent::Shown);
         *self = title;
@@ -430,7 +432,9 @@ impl Title {
             (title, TitleEvent::Start(_)) => (title, false),
             (title, TitleEvent::Set(next)) if title.current() == Some(next.as_str()) => (title, false),
             (_, TitleEvent::Set(title)) => (Title::Pending(title), false),
+            #[cfg(not(target_os = "ios"))]
             (Title::Pending(title), TitleEvent::Shown) => (Title::Shown(title), true),
+            #[cfg(not(target_os = "ios"))]
             (title, TitleEvent::Shown) => (title, false),
         }
     }
@@ -451,17 +455,17 @@ pub(crate) enum Latched<T> {
 }
 
 enum LatchedEvent<T> {
-    #[cfg(not(target_arch = "wasm32"))]
+    #[cfg(not(any(target_arch = "wasm32", target_os = "ios")))]
     Seed(T),
     Set(T),
     TakeChange,
-    #[cfg(any(test, target_os = "macos"))]
+    #[cfg(any(all(test, not(target_os = "ios")), target_os = "macos"))]
     MarkApplied,
 }
 
 impl<T: PartialEq> Latched<T> {
     /// Seeds the initial creation-time value before any `Tx` update runs.
-    #[cfg(not(target_arch = "wasm32"))]
+    #[cfg(not(any(target_arch = "wasm32", target_os = "ios")))]
     pub(crate) fn seed(&mut self, value: T) {
         *self = std::mem::take(self).step(LatchedEvent::Seed(value)).0;
     }
@@ -472,7 +476,7 @@ impl<T: PartialEq> Latched<T> {
     }
 
     /// Returns the latest value (applied or pending) for native creation/recreation.
-    #[cfg(any(test, target_os = "macos"))]
+    #[cfg(any(all(test, not(target_os = "ios")), target_os = "macos"))]
     pub(crate) fn current(&self) -> Option<&T> {
         match self {
             Latched::Unset => None,
@@ -481,7 +485,7 @@ impl<T: PartialEq> Latched<T> {
     }
 
     /// Marks the current value as already applied to a freshly created native window.
-    #[cfg(any(test, target_os = "macos"))]
+    #[cfg(any(all(test, not(target_os = "ios")), target_os = "macos"))]
     pub(crate) fn mark_applied(&mut self) {
         *self = std::mem::take(self).step(LatchedEvent::MarkApplied).0;
     }
@@ -499,9 +503,9 @@ impl<T: PartialEq> Latched<T> {
 
     fn step(self, event: LatchedEvent<T>) -> (Self, bool) {
         match (self, event) {
-            #[cfg(not(target_arch = "wasm32"))]
+            #[cfg(not(any(target_arch = "wasm32", target_os = "ios")))]
             (Latched::Unset, LatchedEvent::Seed(v)) => (Latched::Applied(v), false),
-            #[cfg(not(target_arch = "wasm32"))]
+            #[cfg(not(any(target_arch = "wasm32", target_os = "ios")))]
             (state, LatchedEvent::Seed(_)) => (state, false),
             (Latched::Unset, LatchedEvent::Set(v)) => (Latched::Pending { applied: None, next: v }, false),
             (Latched::Applied(a), LatchedEvent::Set(v)) if a == v => (Latched::Applied(a), false),
@@ -510,9 +514,9 @@ impl<T: PartialEq> Latched<T> {
             (Latched::Pending { applied, .. }, LatchedEvent::Set(v)) => (Latched::Pending { applied, next: v }, false),
             (Latched::Pending { next, .. }, LatchedEvent::TakeChange) => (Latched::Applied(next), true),
             (state, LatchedEvent::TakeChange) => (state, false),
-            #[cfg(any(test, target_os = "macos"))]
+            #[cfg(any(all(test, not(target_os = "ios")), target_os = "macos"))]
             (Latched::Pending { next, .. }, LatchedEvent::MarkApplied) => (Latched::Applied(next), false),
-            #[cfg(any(test, target_os = "macos"))]
+            #[cfg(any(all(test, not(target_os = "ios")), target_os = "macos"))]
             (state, LatchedEvent::MarkApplied) => (state, false),
         }
     }
@@ -634,7 +638,7 @@ impl RuntimeCore {
 
     /// Whether a user-initiated close request is pending for the host.
     #[inline]
-    #[cfg(any(not(target_arch = "wasm32"), feature = "tooling", debug_assertions))]
+    #[cfg(any(not(any(target_arch = "wasm32", target_os = "ios")), feature = "tooling", debug_assertions))]
     pub(crate) fn has_user_close_request(&self) -> bool {
         self.host.user_close_request
     }

@@ -59,6 +59,7 @@ fn a_scene_that_loses_the_focus_and_gets_it_back_keeps_the_composition_open() {
 }
 
 #[test]
+#[cfg(not(target_os = "ios"))]
 fn a_scene_that_loses_the_focus_still_tells_the_app_and_releases_held_keys_once() {
     let mut rt = composing();
     rt.scene_focus(false);

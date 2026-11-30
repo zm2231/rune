@@ -366,6 +366,7 @@ fn hover_tracks_bounds_follows_drag_outside_reenter_and_press_scale_geometry() {
 }
 
 #[test]
+#[cfg(not(target_os = "ios"))]
 fn hover_tracks_bounds_handles_coordinateless_pointer_leave_during_capture_without_breaking_drag_or_cursor() {
     #[derive(Default)]
     struct State {

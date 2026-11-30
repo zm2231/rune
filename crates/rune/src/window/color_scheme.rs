@@ -1,6 +1,6 @@
 //! Native window and application light/dark appearance overrides ([`ColorScheme`]).
 
-#[cfg(not(target_arch = "wasm32"))]
+#[cfg(not(any(target_arch = "wasm32", target_os = "ios")))]
 use std::sync::atomic::{AtomicU8, Ordering};
 
 /// Preferred native light or dark appearance for a window or the whole application.
@@ -38,6 +38,7 @@ pub enum ColorScheme {
 #[cfg(not(target_arch = "wasm32"))]
 impl ColorScheme {
     /// Maps this scheme to winit's `Option<Theme>` (`None` follows the system).
+    #[cfg(not(target_os = "ios"))]
     pub(crate) const fn winit_theme(self) -> Option<winit::window::Theme> {
         match self {
             ColorScheme::System => None,
@@ -69,7 +70,7 @@ impl ColorScheme {
 
     /// AppKit `NSAppearanceName` corresponding to this scheme, or `None` for `System`
     /// (passing `nil` to `setAppearance:` so AppKit inherits the enclosing or OS appearance).
-    #[cfg(any(test, target_os = "macos"))]
+    #[cfg(any(all(test, not(target_os = "ios")), target_os = "macos"))]
     pub(crate) const fn macos_appearance_name(self) -> Option<&'static str> {
         match self {
             ColorScheme::System => None,
@@ -78,6 +79,7 @@ impl ColorScheme {
         }
     }
 
+    #[cfg(not(target_os = "ios"))]
     pub(crate) const fn to_u8(self) -> u8 {
         match self {
             ColorScheme::System => 0,
@@ -86,6 +88,7 @@ impl ColorScheme {
         }
     }
 
+    #[cfg(not(target_os = "ios"))]
     pub(crate) const fn from_u8(value: u8) -> Self {
         match value {
             1 => ColorScheme::Light,
@@ -98,17 +101,17 @@ impl ColorScheme {
 /// Process-wide app-level color scheme set via `AppHandle::set_color_scheme`, retained so
 /// windows created or recreated later on Windows and Linux inherit it when their own
 /// per-window override is `ColorScheme::System`.
-#[cfg(not(target_arch = "wasm32"))]
+#[cfg(not(any(target_arch = "wasm32", target_os = "ios")))]
 static APP_COLOR_SCHEME: AtomicU8 = AtomicU8::new(0);
 
 /// Returns the current process-wide app-level color scheme.
-#[cfg(not(target_arch = "wasm32"))]
+#[cfg(not(any(target_arch = "wasm32", target_os = "ios")))]
 pub(crate) fn app_color_scheme() -> ColorScheme {
     ColorScheme::from_u8(APP_COLOR_SCHEME.load(Ordering::Acquire))
 }
 
 /// Stores the process-wide app-level color scheme.
-#[cfg(not(target_arch = "wasm32"))]
+#[cfg(not(any(target_arch = "wasm32", target_os = "ios")))]
 pub(crate) fn set_app_color_scheme_state(scheme: ColorScheme) {
     APP_COLOR_SCHEME.store(scheme.to_u8(), Ordering::Release);
 }
@@ -120,7 +123,7 @@ pub(crate) fn set_app_color_scheme_state(scheme: ColorScheme) {
 /// `NSWindow.appearance` is `nil`, so `ColorScheme::System` maps to `None` regardless of
 /// `app`. On Windows and Linux there is no process-wide appearance property, so a window
 /// set to `ColorScheme::System` falls back to `app`.
-#[cfg(not(target_arch = "wasm32"))]
+#[cfg(not(any(target_arch = "wasm32", target_os = "ios")))]
 pub(crate) const fn window_theme_for_platform(
     window: ColorScheme,
     app: ColorScheme,
@@ -135,7 +138,7 @@ pub(crate) const fn window_theme_for_platform(
 
 /// Deduplicating tracker for applying a window's effective winit theme only when it changes.
 /// Used by native hosts and unit-tested behind a fake sink.
-#[cfg(not(target_arch = "wasm32"))]
+#[cfg(not(any(target_arch = "wasm32", target_os = "ios")))]
 pub(crate) fn sync_window_theme(
     applied: &mut Option<winit::window::Theme>,
     target: Option<winit::window::Theme>,

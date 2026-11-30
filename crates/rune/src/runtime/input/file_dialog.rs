@@ -103,7 +103,7 @@ impl RuntimeCore {
     /// Answers the open or waiting dialog with `Ok(None)`, and runs any queued file dialog
     /// callbacks now while the window's state is still alive. A callback that asks for another
     /// dialog is answered too, up to a bound against one that always asks again.
-    #[cfg(any(not(target_arch = "wasm32"), feature = "tooling", debug_assertions))]
+    #[cfg(any(not(any(target_arch = "wasm32", target_os = "ios")), feature = "tooling", debug_assertions))]
     pub(crate) fn cancel_file_dialogs(&mut self, app: &mut dyn AppDriver) {
         for _ in 0..64 {
             if let Some(d) = self.host.file_dialog.take() {

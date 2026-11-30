@@ -2,12 +2,14 @@
 
 #[cfg(not(target_os = "ios"))]
 use winit::dpi::PhysicalPosition;
+#[cfg(not(target_os = "ios"))]
 use winit::event_loop::ActiveEventLoop;
 
 #[cfg(not(target_os = "ios"))]
 use super::{Placement, ScreenEdge};
 #[cfg(not(target_os = "ios"))]
 use crate::el::Align;
+#[cfg(not(target_os = "ios"))]
 use crate::DisplayTarget;
 #[cfg(not(target_os = "ios"))]
 use crate::{OverlayOptions, OverlayPlacement};
@@ -87,6 +89,7 @@ pub(super) fn monitor(event_loop: &ActiveEventLoop, target: &DisplayTarget) -> O
     monitor_at(event_loop, target, None)
 }
 
+#[cfg(not(target_os = "ios"))]
 pub(crate) fn monitor_at(event_loop: &ActiveEventLoop, target: &DisplayTarget, sampled: Option<(i32, i32)>) -> Option<winit::monitor::MonitorHandle> {
     let monitors: Vec<_> = event_loop.available_monitors().collect();
     let primary = event_loop.primary_monitor().and_then(|p| monitors.iter().position(|m| *m == p));
@@ -115,6 +118,6 @@ pub(crate) fn monitor_at(event_loop: &ActiveEventLoop, target: &DisplayTarget, s
     Some(monitors[i].clone())
 }
 
-#[cfg(all(test, not(target_os = "ios")))]
+#[cfg(test)]
 #[path = "placement_tests.rs"]
 mod tests;

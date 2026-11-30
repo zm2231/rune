@@ -249,6 +249,7 @@ fn instant_and_reduced_motion_land_in_the_same_frame() {
 /// the window: a launcher's cached reveal must refresh. A poll that only schedules a wake
 /// leaves it fresh.
 #[test]
+#[cfg(not(target_os = "ios"))]
 fn a_hidden_poll_that_scrolls_leaves_the_last_frame_out_of_date() {
     let mut rt = chat(Chat { rows: 40, ..Default::default() });
     rt.wheel(100.0, 100.0, 800.0);

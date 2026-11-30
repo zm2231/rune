@@ -1,6 +1,7 @@
 use super::*;
 
 #[test]
+#[cfg(not(target_os = "ios"))]
 fn trace_annotations_from_hidden_poll_survive_idle_catch_up_once() {
     let mut rt = Runtime::new(false, |_, _: &mut Cx<bool>| crate::el(), (100.0, 100.0), Env::default());
     let (trace, buffer) = rune_motion::MotionTrace::in_memory(&rune_motion::TraceHeader {
@@ -945,6 +946,7 @@ fn trace_all_names_unkeyed_elements_and_reports_what_animated() {
 }
 
 #[test]
+#[cfg(not(target_os = "ios"))]
 fn the_window_title_starts_from_the_spec_and_follows_set_title() {
     fn view(_: &u32, _: &mut Cx<u32>) -> El {
         crate::el().size(100.0, 100.0).on_press_tx(|n: &mut u32, tx| { *n += 1; tx.set_title(format!("Notes {}", *n % 2)); })

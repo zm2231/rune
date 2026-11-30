@@ -24,38 +24,38 @@
 //! - opt-outs: [`App::trim_heap_at_rest(false)`](crate::App::trim_heap_at_rest) and
 //!   `RUNE_MALLOC_TRIM=0`.
 
-#[cfg(any(test, all(target_os = "linux", target_env = "gnu")))]
+#[cfg(any(all(test, not(target_os = "ios")), all(target_os = "linux", target_env = "gnu")))]
 use std::alloc::Layout;
 #[cfg(any(test, all(target_os = "linux", target_env = "gnu")))]
 use std::sync::atomic::{AtomicBool, Ordering};
-#[cfg(any(test, all(target_os = "linux", target_env = "gnu")))]
+#[cfg(any(all(test, not(target_os = "ios")), all(target_os = "linux", target_env = "gnu")))]
 use std::time::Duration;
 
-#[cfg(any(test, all(target_os = "linux", target_env = "gnu")))]
+#[cfg(any(all(test, not(target_os = "ios")), all(target_os = "linux", target_env = "gnu")))]
 use crate::machine::Effects;
-#[cfg(any(test, all(target_os = "linux", target_env = "gnu")))]
+#[cfg(any(all(test, not(target_os = "ios")), all(target_os = "linux", target_env = "gnu")))]
 use crate::time::Instant;
 
 /// Minimum cooldown between completed `malloc_trim(0)` runs across all windows and overlays.
-#[cfg(any(test, all(target_os = "linux", target_env = "gnu")))]
+#[cfg(any(all(test, not(target_os = "ios")), all(target_os = "linux", target_env = "gnu")))]
 pub(crate) const TRIM_MIN_GAP: Duration = Duration::from_secs(30);
 
 /// Probe block size (32 KiB): above glibc's 1,032 B tcache limit and below its 128 KiB
 /// `MMAP_THRESHOLD`, so a glibc-backed Rust global allocator always reflects it in
 /// `uordblks + hblkhd`.
-#[cfg(any(test, all(target_os = "linux", target_env = "gnu")))]
+#[cfg(any(all(test, not(target_os = "ios")), all(target_os = "linux", target_env = "gnu")))]
 pub(super) const PROBE_SIZE: usize = 32 * 1024;
-#[cfg(any(test, all(target_os = "linux", target_env = "gnu")))]
+#[cfg(any(all(test, not(target_os = "ios")), all(target_os = "linux", target_env = "gnu")))]
 const PROBE_MAX_DELTA: usize = 1 << 30;
 /// Probe attempts per rest.
-#[cfg(any(test, all(target_os = "linux", target_env = "gnu")))]
+#[cfg(any(all(test, not(target_os = "ios")), all(target_os = "linux", target_env = "gnu")))]
 pub(super) const PROBE_ATTEMPTS: usize = 32;
 /// Rests in a row whose every attempt missed before the allocator counts as foreign.
-#[cfg(any(test, all(target_os = "linux", target_env = "gnu")))]
+#[cfg(any(all(test, not(target_os = "ios")), all(target_os = "linux", target_env = "gnu")))]
 pub(crate) const PROBE_MISSES: u8 = 4;
 
 /// What the probe has settled about Rust's global allocator.
-#[cfg(any(test, all(target_os = "linux", target_env = "gnu")))]
+#[cfg(any(all(test, not(target_os = "ios")), all(target_os = "linux", target_env = "gnu")))]
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum Allocator {
     /// Not settled yet; `misses` rests in a row probed without a hit.
@@ -68,7 +68,7 @@ pub(crate) enum Allocator {
 
 /// Folds one rest's probe outcome into `state`. A hit settles [`Allocator::Glibc`]; a miss
 /// counts toward [`PROBE_MISSES`]; a settled state never changes.
-#[cfg(any(test, all(target_os = "linux", target_env = "gnu")))]
+#[cfg(any(all(test, not(target_os = "ios")), all(target_os = "linux", target_env = "gnu")))]
 pub(crate) fn record_probe(state: &mut Allocator, hit: bool) {
     if let Allocator::Unknown { misses } = *state {
         *state = match (hit, misses + 1) {
@@ -84,7 +84,7 @@ pub(crate) fn record_probe(state: &mut Allocator, hit: bool) {
 static TRIM_ENABLED: AtomicBool = AtomicBool::new(true);
 
 /// Explicit state machine for the process-wide background heap trim.
-#[cfg(any(test, all(target_os = "linux", target_env = "gnu")))]
+#[cfg(any(all(test, not(target_os = "ios")), all(target_os = "linux", target_env = "gnu")))]
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum TrimState {
     /// No trim in flight; `last_done` records when the most recent trim completed.
@@ -93,7 +93,7 @@ pub(crate) enum TrimState {
     Running,
 }
 
-#[cfg(any(test, all(target_os = "linux", target_env = "gnu")))]
+#[cfg(any(all(test, not(target_os = "ios")), all(target_os = "linux", target_env = "gnu")))]
 impl Default for TrimState {
     fn default() -> Self {
         Self::Idle { last_done: None }
@@ -101,7 +101,7 @@ impl Default for TrimState {
 }
 
 /// Inputs to [`step`].
-#[cfg(any(test, all(target_os = "linux", target_env = "gnu")))]
+#[cfg(any(all(test, not(target_os = "ios")), all(target_os = "linux", target_env = "gnu")))]
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum TrimEvent {
     /// A window or overlay finished its rest releases at `now`.
@@ -111,7 +111,7 @@ pub(crate) enum TrimEvent {
 }
 
 /// Side effect requested by [`step`].
-#[cfg(any(test, all(target_os = "linux", target_env = "gnu")))]
+#[cfg(any(all(test, not(target_os = "ios")), all(target_os = "linux", target_env = "gnu")))]
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum TrimEffect {
     /// Spawn one background `malloc_trim(0)` task on the shared task pool.
@@ -123,7 +123,7 @@ pub(crate) enum TrimEffect {
 /// - concurrent rests while `Running` coalesce into the in-flight trim;
 /// - subsequent rests within [`TRIM_MIN_GAP`] (30 s) of `last_done` skip;
 /// - once `TRIM_MIN_GAP` has elapsed, the next rest trims once.
-#[cfg(any(test, all(target_os = "linux", target_env = "gnu")))]
+#[cfg(any(all(test, not(target_os = "ios")), all(target_os = "linux", target_env = "gnu")))]
 pub(crate) fn step(state: &mut TrimState, event: TrimEvent) -> Effects<TrimEffect> {
     match (*state, event) {
         (TrimState::Idle { last_done: None }, TrimEvent::Rested { .. }) => {
@@ -159,7 +159,7 @@ pub(crate) fn set_trim_enabled(_enabled: bool) {}
 
 /// Parses `RUNE_MALLOC_TRIM`: `"0"`, `"false"`, `"off"`, or `"no"` (case-insensitive)
 /// disables trimming; unset, empty, or other values leave it allowed.
-#[cfg(any(test, all(target_os = "linux", target_env = "gnu")))]
+#[cfg(any(all(test, not(target_os = "ios")), all(target_os = "linux", target_env = "gnu")))]
 pub(super) fn env_allows_trim(value: Option<&str>) -> bool {
     let Some(raw) = value else { return true };
     let trimmed = raw.trim();
@@ -170,7 +170,7 @@ pub(super) fn env_allows_trim(value: Option<&str>) -> bool {
 }
 
 /// Whether trimming is currently allowed by both the builder flag and `RUNE_MALLOC_TRIM`.
-#[cfg(any(test, all(target_os = "linux", target_env = "gnu")))]
+#[cfg(any(all(test, not(target_os = "ios")), all(target_os = "linux", target_env = "gnu")))]
 pub(crate) fn trim_enabled() -> bool {
     TRIM_ENABLED.load(Ordering::Relaxed)
         && env_allows_trim(crate::env::var("RUNE_MALLOC_TRIM").as_deref())
@@ -182,7 +182,7 @@ pub(crate) fn trim_enabled() -> bool {
 /// and checks that `sample_used` (masked with `mask`) grows by at least 32 KiB and drops back
 /// by at least 32 KiB after `dealloc`. Runs up to [`PROBE_ATTEMPTS`] attempts, since another
 /// thread's malloc or free between samples spoils one.
-#[cfg(any(test, all(target_os = "linux", target_env = "gnu")))]
+#[cfg(any(all(test, not(target_os = "ios")), all(target_os = "linux", target_env = "gnu")))]
 #[allow(unsafe_code)]
 pub(super) fn probe_glibc_used(
     mask: usize,

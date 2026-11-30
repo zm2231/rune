@@ -280,7 +280,7 @@ fn transient_and_pinned_failures_do_not_switch_real_adapters() {
 /// switch), the chain walks every adapter, preserves `Failure::SurfaceRefused` and the first
 /// error, and `Host::create` hands it (with the Wine hint when under Wine) to `Life::fail_create`
 /// / `run()` (PR #1762) with no blank window and no panic.
-#[cfg(not(target_arch = "wasm32"))]
+#[cfg(not(any(target_arch = "wasm32", target_os = "ios")))]
 #[test]
 fn exhausting_every_real_adapter_returns_first_error() {
     use crate::gpu::fallback::{Failure, Policy};
@@ -370,6 +370,7 @@ fn software_fallback_picks_cpu_adapter_offscreen() {
 }
 
 #[test]
+#[cfg(not(target_os = "ios"))]
 fn configure_error_classification_separates_oom_from_refusal() {
     use crate::window::{ConfigureErrorKind, classify_scope_error};
 
@@ -531,7 +532,7 @@ fn pinned_adapter_rejected_shader_is_not_replaced() {
 
 /// When every adapter rejects the last-resort shader, the chain returns the first error so
 /// `Host::create` records `AppHandle::window_error` and ends `App::try_run` with the error.
-#[cfg(not(target_arch = "wasm32"))]
+#[cfg(not(any(target_arch = "wasm32", target_os = "ios")))]
 #[test]
 fn exhausting_every_adapter_on_rejected_shader_reaches_window_error_and_try_run() {
     use crate::gpu::fallback::{Failure, Policy};

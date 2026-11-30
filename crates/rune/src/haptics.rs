@@ -211,16 +211,18 @@ impl Haptics {
     }
 
     #[inline]
+    #[cfg(not(target_os = "ios"))]
     pub(crate) fn is_empty(&self) -> bool { self.len == 0 }
 
     #[inline]
+    #[cfg(not(target_os = "ios"))]
     pub(crate) fn clear(&mut self) {
         self.head = 0;
         self.len = 0;
     }
 
     /// Drains all pending haptics in FIFO order into `f` with zero heap allocation.
-    #[cfg(any(test, target_os = "macos"))]
+    #[cfg(any(all(test, not(target_os = "ios")), target_os = "macos"))]
     pub(crate) fn drain_into(&mut self, mut f: impl FnMut(Haptic)) {
         let len = self.len;
         let head = self.head;
@@ -254,6 +256,7 @@ impl Haptics {
 /// `NSHapticFeedbackManager`; otherwise (hidden/covered/prewarm/scripted frames, Windows, Linux,
 /// Web) discards them with zero heap allocation.
 #[inline]
+#[cfg(not(target_os = "ios"))]
 pub(crate) fn flush_live(rt: &mut crate::runtime::RuntimeCore, play: bool) {
     if rt.host.haptics.is_empty() {
         return;
@@ -270,7 +273,7 @@ pub(crate) fn flush_live(rt: &mut crate::runtime::RuntimeCore, play: bool) {
 
 /// Test seam mirroring [`flush_live`] so headless and macOS unit tests verify visible dispatch
 /// vs hidden/covered/scripted discard without touching hardware.
-#[cfg(test)]
+#[cfg(all(test, not(target_os = "ios")))]
 pub(crate) fn flush_with(
     rt: &mut crate::runtime::RuntimeCore,
     play: bool,

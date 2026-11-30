@@ -2,6 +2,7 @@
 //! The real meter and its spin [`step`] run beside `Old`, a transcription of the fields and
 //! branches they replaced (`hot`, `warned`), which calls none of them; both must publish the
 //! same stats and warn at the same roll with the same words.
+#![cfg(not(target_os = "ios"))]
 
 use super::*;
 

@@ -59,6 +59,7 @@ impl HitState {
     pub(in crate::runtime) fn help_hits(&self) -> &[(NodeId, [f32; 4], usize, Option<usize>)] { &self.help_hits }
 
     #[inline]
+    #[cfg(not(target_os = "ios"))]
     pub(in crate::runtime) fn has_help_hits(&self) -> bool { !self.help_hits.is_empty() }
 
     #[inline]

@@ -1,6 +1,7 @@
 //! `App::layout_seed`: a first commit whose view is given the rects an earlier runtime's view
 //! read runs the view once when the layout agrees with them, and ends at the layout no seed
 //! ends at whatever the seed says.
+#![cfg(not(target_os = "ios"))]
 use std::cell::Cell;
 
 use super::*;

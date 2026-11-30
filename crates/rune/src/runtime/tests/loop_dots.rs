@@ -127,6 +127,7 @@ fn a_dots_loop_wakes_at_its_cycles_rate_and_rests_under_reduced_motion() {
 }
 
 #[test]
+#[cfg(not(target_os = "ios"))]
 fn an_ambient_period_paces_a_loop_until_input_steers_it() {
     let mut host = Host::new(Spin::default());
     host.rt.core_mut().set_ambient_period(Some(std::time::Duration::from_secs_f64(1.0 / 30.0)));
@@ -145,6 +146,7 @@ fn an_ambient_period_paces_a_loop_until_input_steers_it() {
 }
 
 #[test]
+#[cfg(not(target_os = "ios"))]
 fn a_one_hertz_ambient_period_still_steps_the_loop_without_a_paint() {
     let (mut framed, mut stepped) = (Host::new(Spin::default()), Host::new(Spin::default()));
     for host in [&mut framed, &mut stepped] {

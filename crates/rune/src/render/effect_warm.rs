@@ -664,7 +664,7 @@ impl Renderer {
     ///
     /// Called only after the first frame finishes so startup latency is untouched; subsequent
     /// calls are an O(1) no-op until a `Classic -> Windfoil` shader swap resets the state machine.
-    #[cfg(all(test, not(target_arch = "wasm32")))]
+    #[cfg(all(test, not(any(target_arch = "wasm32", target_os = "ios"))))]
     pub(crate) fn has_active_effect_warm_worker(&self) -> bool {
         matches!(self.effect_warm.state, State::Warming { .. })
     }

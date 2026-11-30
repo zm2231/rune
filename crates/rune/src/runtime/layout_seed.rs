@@ -47,6 +47,7 @@ pub(crate) enum Seeded {
     No,
     /// Offered, for the first commit to take.
     #[cfg(not(target_arch = "wasm32"))]
+    #[cfg_attr(target_os = "ios", allow(dead_code))]
     Offered(LayoutSeed),
     /// The first view is given its rects; layout hasn't checked them yet.
     #[cfg(not(target_arch = "wasm32"))]
@@ -71,14 +72,14 @@ impl RuntimeCore {
     /// What the FIRST commit's view read, as its layout settled them: what a launch's first view
     /// reads again at the next launch, before a server or a plugin has answered. `None` before
     /// the first commit, and when that view read no rect.
-    #[cfg(not(target_arch = "wasm32"))]
+    #[cfg(not(any(target_arch = "wasm32", target_os = "ios")))]
     pub fn first_layout_seed(&self) -> Option<&LayoutSeed> {
         self.commit.layout_first.as_ref()
     }
 
     /// Before the first commit: `seed` is what its view's layout reads are given, when the
     /// viewport and scale are the seed's by then. After it, nothing.
-    #[cfg(not(target_arch = "wasm32"))]
+    #[cfg(not(any(target_arch = "wasm32", target_os = "ios")))]
     pub fn offer_layout_seed(&mut self, seed: LayoutSeed) {
         if self.commit.commits == 0 && matches!(self.commit.layout_seen.seeded, Seeded::No | Seeded::Offered(_)) {
             self.commit.layout_seen.seeded = Seeded::Offered(seed);

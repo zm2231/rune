@@ -83,6 +83,7 @@ fn handlers_no_input_caused_see_no_input_time() {
 }
 
 #[test]
+#[cfg(not(target_os = "ios"))]
 fn window_events_classify_every_live_user_input_kind() {
     use std::path::PathBuf;
     use winit::dpi::{PhysicalPosition, PhysicalSize};
@@ -147,6 +148,7 @@ fn window_events_classify_every_live_user_input_kind() {
 }
 
 #[test]
+#[cfg(not(target_os = "ios"))]
 fn touch_tap_via_arrived_stamps_input_time_while_headless_stays_none() {
     use std::path::PathBuf;
     use winit::dpi::PhysicalPosition;

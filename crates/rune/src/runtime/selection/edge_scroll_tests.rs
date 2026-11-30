@@ -1,5 +1,7 @@
 use super::*;
-use crate::{Cx, El, Env, GrowthSpec, Key, KeyEvent, Mods, PhysicalInput, Runtime, ScrollSpec, TextStyle, col, text};
+use crate::{Cx, El, Env, GrowthSpec, Runtime, ScrollSpec, TextStyle, col, text};
+#[cfg(not(target_os = "ios"))]
+use crate::{Key, KeyEvent, Mods, PhysicalInput};
 
 const ROWS: usize = 40;
 const ROW_H: f32 = 40.0;
@@ -7,6 +9,7 @@ const LIST: &str = "root/scroll/list";
 /// The viewport's bottom edge, in window points.
 const BOTTOM: f32 = 120.0;
 /// What each row reads.
+#[cfg(not(target_os = "ios"))]
 const LEN: usize = 6;
 
 /// The list each test builds: virtual rows or plain ones, how many, whether it sticks to its
@@ -20,6 +23,7 @@ struct List {
 }
 
 const VIRTUAL: List = List { rows: ROWS, virtual_rows: true, stick: false, short: false };
+#[cfg(not(target_os = "ios"))]
 const PLAIN: List = List { rows: ROWS, virtual_rows: false, stick: false, short: false };
 
 fn row(s: &List, i: usize) -> El {
@@ -51,6 +55,7 @@ fn settle(rt: &mut Runtime<List>) {
 
 fn offset(rt: &Runtime<List>) -> f64 { rt.scroll.scrolls.values().next().expect("one scroll").offset }
 
+#[cfg(not(target_os = "ios"))]
 fn max(rt: &Runtime<List>) -> f64 { rt.scroll.scrolls.values().next().expect("one scroll").max }
 
 fn row_of(path: &str) -> usize { path.rsplit_once("/r").and_then(|(_, r)| r.parse().ok()).expect("a row path") }
@@ -62,6 +67,7 @@ fn ends(rt: &Runtime<List>) -> (usize, usize) {
 }
 
 /// The selection's anchor and focus, as (row, byte).
+#[cfg(not(target_os = "ios"))]
 fn range(rt: &Runtime<List>) -> ((usize, usize), (usize, usize)) {
     let sel = rt.edit.selectable.phase.selection().expect("a selection");
     let (a, f) = ends(rt);
@@ -138,6 +144,7 @@ fn held_still_above_the_top_it_scrolls_back_up() {
 }
 
 #[test]
+#[cfg(not(target_os = "ios"))]
 fn release_stops_it_and_leaves_no_wake() {
     let mut rt = hold_below(100.0);
     for _ in 0..3 { rt.frame(1.0 / 60.0); }
@@ -155,6 +162,7 @@ fn release_stops_it_and_leaves_no_wake() {
 /// Escape lets go of a selection drag in plain rows, which no drag handler holds, and in virtual
 /// rows whose anchor has scrolled out: the list and the selection stay where they are.
 #[test]
+#[cfg(not(target_os = "ios"))]
 fn escape_stops_it_and_keeps_the_selection() {
     let escapes: [fn(&mut Runtime<List>); 2] = [
         |rt| rt.key(KeyEvent { key: Key::Escape, mods: Mods::default() }),
@@ -181,6 +189,7 @@ fn escape_stops_it_and_keeps_the_selection() {
 }
 
 #[test]
+#[cfg(not(target_os = "ios"))]
 fn moving_back_inside_or_losing_focus_stops_it() {
     let mut rt = hold_below(100.0);
     rt.frame(1.0 / 60.0);
@@ -204,6 +213,7 @@ fn moving_back_inside_or_losing_focus_stops_it() {
 /// selects it, before any release. 371 points past at 60 Hz, the last step goes from 1426 to
 /// 1480, which shows row 39 only after it.
 #[test]
+#[cfg(not(target_os = "ios"))]
 fn the_last_row_a_scroll_brings_in_is_selected() {
     for list in [VIRTUAL, PLAIN] {
         for hz in [40.0, 60.0, 120.0] {
@@ -225,6 +235,7 @@ fn the_last_row_a_scroll_brings_in_is_selected() {
 /// The frame whose step brings row 39 in selects it: blurring right after that frame, with no
 /// step left to take, leaves the selection at what shows.
 #[test]
+#[cfg(not(target_os = "ios"))]
 fn losing_focus_right_after_the_last_row_scrolls_in_keeps_it_selected() {
     for (list, past) in [(VIRTUAL, 371.0), (PLAIN, 371.0), (VIRTUAL, 100.0)] {
         let mut rt = hold_below_in(list, past);
@@ -249,6 +260,7 @@ fn losing_focus_right_after_the_last_row_scrolls_in_keeps_it_selected() {
 }
 
 #[test]
+#[cfg(not(target_os = "ios"))]
 fn at_the_end_of_the_list_it_stops_asking_for_frames() {
     let mut rt = hold_below(400.0);
     let mut ticks = 0;
@@ -269,6 +281,7 @@ fn at_the_end_of_the_list_it_stops_asking_for_frames() {
 /// is: at 240 Hz a step at the edge is a third of a point, inside the half point that re-pins it.
 /// It travels to the top, then stops waking; no step at 120 Hz is longer than its speed asks.
 #[test]
+#[cfg(not(target_os = "ios"))]
 fn a_list_stuck_to_its_bottom_scrolls_up_and_then_rests() {
     for hz in [240.0, 120.0] {
         let mut rt = window(List { rows: 10, virtual_rows: true, stick: true, short: false });
@@ -300,6 +313,7 @@ fn a_list_stuck_to_its_bottom_scrolls_up_and_then_rests() {
 }
 
 #[test]
+#[cfg(not(target_os = "ios"))]
 fn an_idle_window_with_no_drag_draws_nothing() {
     let mut rt = window(VIRTUAL);
     // A placed selection, and a pointer past the edge with no press.
@@ -381,6 +395,7 @@ fn a_step_that_moved_nothing_ends_it() {
 }
 
 /// Frames until the edge scroll stops stepping.
+#[cfg(not(target_os = "ios"))]
 fn run_out(rt: &mut Runtime<List>) {
     let mut ticks = 0;
     while rt.edit.selectable.edge.running() {
@@ -391,6 +406,7 @@ fn run_out(rt: &mut Runtime<List>) {
 }
 
 /// Holds below the list until it has scrolled to its end and rests there with no wake.
+#[cfg(not(target_os = "ios"))]
 fn rest_at_end(list: List) -> Runtime<List> {
     let mut rt = hold_below_in(list, 400.0);
     run_out(&mut rt);
@@ -404,6 +420,7 @@ fn rest_at_end(list: List) -> Runtime<List> {
 /// Held still past the end of a list it scrolled to the end of, rows arriving at that end set it
 /// going again: it scrolls to the new end, selecting them, and rests there with no wake again.
 #[test]
+#[cfg(not(target_os = "ios"))]
 fn rows_arriving_at_the_end_a_held_drag_rests_at_set_it_going_again() {
     for list in [VIRTUAL, PLAIN] {
         let mut rt = rest_at_end(list);
@@ -427,6 +444,7 @@ fn rows_arriving_at_the_end_a_held_drag_rests_at_set_it_going_again() {
 /// Rows that arrive after the drag let go of the edge (released, Escape, back inside, focus
 /// lost) move neither the list nor the selection.
 #[test]
+#[cfg(not(target_os = "ios"))]
 fn rows_arriving_after_it_let_go_of_the_end_change_nothing() {
     let stops: [(&str, fn(&mut Runtime<List>)); 4] = [
         ("release", |rt| rt.pointer_up(150.0, BOTTOM + 400.0)),
@@ -453,6 +471,7 @@ fn rows_arriving_after_it_let_go_of_the_end_change_nothing() {
 /// it: the selection follows the pointer over them, to the new last row, and it rests there
 /// with no wake.
 #[test]
+#[cfg(not(target_os = "ios"))]
 fn a_list_stuck_to_its_bottom_brings_new_rows_into_a_held_selection() {
     let mut rt = rest_at_end(List { stick: true, ..VIRTUAL });
     assert!(rt.scroll.scrolls.values().next().unwrap().pinned(), "stuck to its bottom");
@@ -475,6 +494,7 @@ fn a_list_stuck_to_its_bottom_brings_new_rows_into_a_held_selection() {
 /// A list that shrinks while a held drag waits at its end ends the wait: rows appended after it
 /// move neither the list nor the selection, whose ends both stay.
 #[test]
+#[cfg(not(target_os = "ios"))]
 fn a_list_that_shrinks_under_a_resting_drag_ends_the_wait() {
     let mut rt = rest_at_end(PLAIN);
     let (before, selected) = (max(&rt), range(&rt));
@@ -735,6 +755,7 @@ fn hold_field_below(lines: usize, past: f32) -> Runtime<FieldDoc> {
 }
 
 #[test]
+#[cfg(not(target_os = "ios"))]
 fn text_field_held_past_bottom_scrolls_and_extends_selection() {
     let mut rt = hold_field_below(80, 100.0);
     let anchor = rt.state.edit.anchor;
@@ -799,6 +820,7 @@ fn text_field_step_grows_with_overshoot_and_scrolls_up_above_top() {
 }
 
 #[test]
+#[cfg(not(target_os = "ios"))]
 fn text_field_edge_scroll_reaches_end_selects_last_line_and_rests_idle() {
     let mut rt = field_window(80, false);
     rt.pointer_down(2.0, 10.0);
@@ -840,6 +862,7 @@ fn text_field_edge_scroll_reaches_end_selects_last_line_and_rests_idle() {
 }
 
 #[test]
+#[cfg(not(target_os = "ios"))]
 fn text_field_edge_scroll_stops_inside_on_blur_unmount_and_cancel() {
     // 1. Moving back inside stops scrolling while keeping the field drag active.
     let mut rt = hold_field_below(80, 100.0);
@@ -888,6 +911,7 @@ fn text_field_edge_scroll_stops_inside_on_blur_unmount_and_cancel() {
 }
 
 #[test]
+#[cfg(not(target_os = "ios"))]
 fn single_line_text_field_does_not_vertically_edge_scroll_enclosing_viewport() {
     let mut rt = field_window(1, true);
     assert!(field_max(&rt) > 100.0, "enclosing viewport is scrollable");

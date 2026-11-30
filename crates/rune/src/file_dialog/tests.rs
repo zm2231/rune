@@ -115,6 +115,7 @@ fn a_host_shows_the_dialog_once_and_answers_it_by_id() {
 }
 
 #[test]
+#[cfg(not(target_os = "ios"))]
 fn an_overlay_refuses_file_dialogs() {
     let mut rt = Runtime::new(Import::default(), import, (200.0, 100.0), Env::new(true, 1.0));
     rt.host.native_overlay = true;

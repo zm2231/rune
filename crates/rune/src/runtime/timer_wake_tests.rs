@@ -1,5 +1,6 @@
 //! A shown window's due timer while it rests: `poll` runs alone, and a frame follows only
 //! when that poll changed something or anything else wants frames.
+#![cfg(not(target_os = "ios"))]
 use super::*;
 use crate::{Cx, El, Env};
 use std::time::Duration;

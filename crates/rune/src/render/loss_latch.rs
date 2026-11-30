@@ -82,7 +82,7 @@ pub(crate) enum GpuFailureKind {
     #[cfg(not(target_arch = "wasm32"))]
     InitFailed,
     /// Same-device surface recreation or `configure_checked` failed unrecoverably.
-    #[cfg(not(target_arch = "wasm32"))]
+    #[cfg(not(any(target_arch = "wasm32", target_os = "ios")))]
     SurfaceFailed,
 }
 
@@ -140,7 +140,7 @@ pub(crate) enum LatchEffect {
 /// Dropping `wgpu::Surface` before its acquired `wgpu::SurfaceTexture` panics in `wgpu-core`
 /// (`Cannot get non-existent resource SurfaceId`) and in the Vulkan swapchain HAL
 /// (`Trying to destroy a SwapchainAcquireSemaphore that is still in use by a SurfaceTexture`).
-#[cfg(not(target_arch = "wasm32"))]
+#[cfg(not(any(target_arch = "wasm32", target_os = "ios")))]
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub(crate) enum FrameTeardownState {
     /// No `SurfaceTexture` acquired from this surface is currently alive.
@@ -155,7 +155,7 @@ pub(crate) enum FrameTeardownState {
 }
 
 /// Events driving [`step_frame_teardown`].
-#[cfg(not(target_arch = "wasm32"))]
+#[cfg(not(any(target_arch = "wasm32", target_os = "ios")))]
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum FrameTeardownEvent {
     /// `acquire` returned a live `wgpu::SurfaceTexture`.
@@ -167,7 +167,7 @@ pub(crate) enum FrameTeardownEvent {
 }
 
 /// Effect emitted by [`step_frame_teardown`].
-#[cfg(not(target_arch = "wasm32"))]
+#[cfg(not(any(target_arch = "wasm32", target_os = "ios")))]
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum FrameTeardownEffect {
     /// Safe to drop `wgpu::Surface`, `Gpu`, and compositor GPU resources now.
@@ -176,7 +176,7 @@ pub(crate) enum FrameTeardownEffect {
 
 /// Pure transition function enforcing that GPU/surface teardown never runs while a frame's
 /// `wgpu::SurfaceTexture` is still alive.
-#[cfg(not(target_arch = "wasm32"))]
+#[cfg(not(any(target_arch = "wasm32", target_os = "ios")))]
 pub(crate) fn step_frame_teardown(
     state: &mut FrameTeardownState,
     event: FrameTeardownEvent,
@@ -213,14 +213,16 @@ pub(crate) fn step_frame_teardown(
     }
 }
 
-#[cfg(not(target_arch = "wasm32"))]
+#[cfg(not(any(target_arch = "wasm32", target_os = "ios")))]
 impl FrameTeardownState {
     #[inline]
+    #[cfg(not(target_os = "ios"))]
     pub(crate) const fn has_live_texture(self) -> bool {
         !matches!(self, Self::Idle)
     }
 
     #[inline]
+    #[cfg(not(target_os = "ios"))]
     pub(crate) fn step(&mut self, event: FrameTeardownEvent) -> Effects<FrameTeardownEffect> {
         step_frame_teardown(self, event)
     }
@@ -232,7 +234,7 @@ impl FrameTeardownState {
 /// device is lost or a terminal latch has tripped: a texture from a lost device must be dropped
 /// without calling `pre_present_notify()` (which arms an unfulfillable Wayland frame callback)
 /// or `queue.present()`.
-#[cfg(not(target_arch = "wasm32"))]
+#[cfg(not(any(target_arch = "wasm32", target_os = "ios")))]
 #[inline]
 pub(crate) const fn should_present_after_submit(gpu_lost: bool, terminal_failed: bool) -> bool {
     !gpu_lost && !terminal_failed
@@ -299,7 +301,7 @@ pub(crate) fn truncate_reason(message: &str, kind: GpuFailureKind) -> String {
             GpuFailureKind::UncapturedError => "an uncaptured GPU error occurred".into(),
             #[cfg(not(target_arch = "wasm32"))]
             GpuFailureKind::InitFailed => "GPU initialization failed".into(),
-            #[cfg(not(target_arch = "wasm32"))]
+            #[cfg(not(any(target_arch = "wasm32", target_os = "ios")))]
             GpuFailureKind::SurfaceFailed => "GPU surface configuration failed".into(),
         };
     }
@@ -374,7 +376,7 @@ impl GpuLossLatch {
     }
 
     /// Returns the latched first failure kind, or `None` while healthy.
-    #[cfg(test)]
+    #[cfg(all(test, not(target_os = "ios")))]
     pub(crate) fn kind(&self) -> Option<GpuFailureKind> {
         if !self.is_failed() {
             return None;

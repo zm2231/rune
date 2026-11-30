@@ -1,6 +1,8 @@
 //! Tests for opt-in `reveal_fps` wake-rate capping on `El::reveal` word fades.
 use super::*;
-use crate::{Cycle, OverlayOptions, OverlaySpec, ScrollSpec, Spring, TextStyle, col, el, text};
+use crate::{OverlayOptions, OverlaySpec, ScrollSpec, Spring, TextStyle, col, el, text};
+#[cfg(not(target_os = "ios"))]
+use crate::Cycle;
 
 #[derive(Clone, Default)]
 struct StreamState {
@@ -19,8 +21,10 @@ enum SpinnerMode {
     #[default]
     None,
     /// Continuous display-rate opacity cycle (`Cycle::DISPLAY_RATE`).
+    #[cfg(not(target_os = "ios"))]
     Continuous,
     /// Stepped 15 Hz opacity cycle (`fps: 15.0`).
+    #[cfg(not(target_os = "ios"))]
     Stepped,
 }
 
@@ -39,6 +43,7 @@ impl StreamState {
     }
 }
 
+#[cfg(not(target_os = "ios"))]
 const SPINNER_STOPS: &[(f32, f32)] = &[(0.0, 0.2), (0.5, 1.0), (1.0, 0.2)];
 
 fn stream_view(s: &StreamState, cx: &mut Cx<StreamState>) -> El {
@@ -56,6 +61,7 @@ fn stream_view(s: &StreamState, cx: &mut Cx<StreamState>) -> El {
     let mut root = col().key("root").w(300.0).h(240.0).child(t);
     match s.spinner {
         SpinnerMode::None => {}
+        #[cfg(not(target_os = "ios"))]
         SpinnerMode::Continuous => {
             root = root.child(
                 el().key("spin")
@@ -65,6 +71,7 @@ fn stream_view(s: &StreamState, cx: &mut Cx<StreamState>) -> El {
                     .cycle(Cycle { period: 1.0, phase: 0.0, stops: SPINNER_STOPS, still: 0.5, fps: Cycle::DISPLAY_RATE }),
             );
         }
+        #[cfg(not(target_os = "ios"))]
         SpinnerMode::Stepped => {
             root = root.child(
                 el().key("spin")
@@ -280,6 +287,7 @@ fn capped_reveal_fps_supports_custom_40hz_huge_rate_and_time_scale() {
 }
 
 #[test]
+#[cfg(not(target_os = "ios"))]
 fn concurrent_tracks_scroll_or_loop_ride_at_full_rate_and_block_cycle_fast_paths() {
     // 1. Concurrent TRACKS (spring move).
     let mut rt = Runtime::new(StreamState::new("a", 0.2), stream_view, (300.0, 240.0), Env::new(true, 1.0));

@@ -21,7 +21,7 @@
 //! overlay that takes input only on its hit regions).
 
 use crate::color::Color;
-#[cfg(any(test, not(any(target_arch = "wasm32", target_os = "ios"))))]
+#[cfg(all(any(test, not(target_arch = "wasm32")), not(target_os = "ios")))]
 use crate::color::{srgb_decode, srgb_encode};
 #[cfg(any(target_os = "windows", target_os = "macos"))]
 use std::path::Path;
@@ -35,7 +35,7 @@ mod windows;
 
 /// Whether a host window on this platform starts OS drag sessions (`wayland` enables Linux
 /// Wayland `wl_data_source`; X11 remains unsupported).
-#[cfg(not(target_arch = "wasm32"))]
+#[cfg(not(any(target_arch = "wasm32", target_os = "ios")))]
 pub(crate) const fn supported(wayland: bool) -> bool {
     cfg!(any(target_os = "macos", target_os = "windows"))
         || (cfg!(all(unix, not(target_os = "macos"), not(target_os = "ios"), not(target_os = "android")))
@@ -308,7 +308,7 @@ enum Placement {
     /// Positioned so `(x, y)` in image-local points sits under the press.
     Hotspot(f32, f32),
     /// Top-left at this point, at the image's own size (the snapshot's pixel-aligned crop).
-    #[cfg(not(target_arch = "wasm32"))]
+    #[cfg(all(any(test, not(target_arch = "wasm32")), not(target_os = "ios")))]
     At(f32, f32),
 }
 
@@ -366,7 +366,7 @@ impl DragImage {
     /// Where the drag image starts, x, y, w, h in window points: `bounds` is the element's
     /// unclipped rect, and `natural` the image's size in points when [`DragImage::size`]
     /// wasn't set.
-    #[cfg(any(test, not(any(target_arch = "wasm32", target_os = "ios"))))]
+    #[cfg(all(any(test, not(target_arch = "wasm32")), not(target_os = "ios")))]
     pub(crate) fn frame(&self, bounds: [f32; 4], press: (f32, f32), natural: (f32, f32)) -> [f32; 4] {
         let (w, h) = self.size.unwrap_or(natural);
         match self.placement {
@@ -376,7 +376,7 @@ impl DragImage {
                 [bounds[0], bounds[1], w.max(1.0), h.max(1.0)]
             }
             Placement::Hotspot(hx, hy) => [press.0 - hx, press.1 - hy, w, h],
-            #[cfg(not(target_arch = "wasm32"))]
+            #[cfg(all(any(test, not(target_arch = "wasm32")), not(target_os = "ios")))]
             Placement::At(x, y) => [x, y, w, h],
         }
     }
@@ -384,7 +384,7 @@ impl DragImage {
     /// The image composited over an opaque `backing`, blended as the window blends: in sRGB
     /// encoding when `srgb_blend` (the default), else in linear light. `None` if the PNG doesn't
     /// decode.
-    #[cfg(any(test, not(any(target_arch = "wasm32", target_os = "ios"))))]
+    #[cfg(all(any(test, not(target_arch = "wasm32")), not(target_os = "ios")))]
     pub(crate) fn over(&self, backing: Color, srgb_blend: bool) -> Option<Self> {
         let mut rgba = crate::image::png_rgba8(&self.png).ok()?;
         let bg = [backing.r, backing.g, backing.b];
@@ -420,7 +420,7 @@ pub enum DragOutcome {
 
 /// A drag the runtime asked the host to start, inside the pointer event that crossed the
 /// threshold.
-#[cfg_attr(target_arch = "wasm32", allow(dead_code))]
+#[cfg_attr(any(target_arch = "wasm32", target_os = "ios"), allow(dead_code))]
 pub(crate) struct DragOutStart {
     pub path: String,
     // Read by desktop drag_out::begin on macOS/Windows; constructed by shared runtime pointer handling.
@@ -454,7 +454,7 @@ pub(crate) fn encode_png(width: u32, height: u32, rgba: &[u8]) -> Option<Vec<u8>
 
 /// Draws the last frame's instances again offscreen and reads back `rect` (window points), so
 /// the drag shows what the user grabbed. `None` for formats it can't read back.
-#[cfg(not(target_arch = "wasm32"))]
+#[cfg(not(any(target_arch = "wasm32", target_os = "ios")))]
 pub(crate) fn snapshot(gpu: &crate::render::Gpu, renderer: &crate::render::Renderer, size: (u32, u32), scale: f32, clear: [f32; 4], rect: [f32; 4]) -> Option<DragImage> {
     let format = renderer.format();
     let bgra = match format {
@@ -491,7 +491,7 @@ pub(crate) fn snapshot(gpu: &crate::render::Gpu, renderer: &crate::render::Rende
 }
 
 /// `rect` (points) in device pixels, clamped to the frame: x, y, w, h. `None` when empty.
-#[cfg(not(target_arch = "wasm32"))]
+#[cfg(not(any(target_arch = "wasm32", target_os = "ios")))]
 fn crop(rect: [f32; 4], scale: f32, size: (u32, u32)) -> Option<[u32; 4]> {
     let x0 = (rect[0] * scale).floor().clamp(0.0, size.0 as f32) as u32;
     let y0 = (rect[1] * scale).floor().clamp(0.0, size.1 as f32) as u32;
@@ -503,7 +503,7 @@ fn crop(rect: [f32; 4], scale: f32, size: (u32, u32)) -> Option<[u32; 4]> {
 /// Frame pixels are premultiplied, in the surface's channel order. On `*Srgb` targets the bytes
 /// hold `srgb_encode(linear_rgb * a)` and must be un-premultiplied in linear light; on non-sRGB
 /// targets (`srgb_blend`) they hold `srgb_encode(linear_rgb) * a` and divide directly.
-#[cfg(not(target_arch = "wasm32"))]
+#[cfg(not(any(target_arch = "wasm32", target_os = "ios")))]
 fn to_straight_rgba(pixels: &mut [u8], bgra: bool, srgb_target: bool) {
     if bgra {
         for p in pixels.chunks_exact_mut(4) {
@@ -528,7 +528,7 @@ fn to_straight_rgba(pixels: &mut [u8], bgra: bool, srgb_target: bool) {
 
 /// Starts the OS drag session for `start` from inside the pointer event that crossed the
 /// threshold. `done` runs once with how it ended (also when it couldn't start: `Cancelled`).
-#[cfg(not(target_arch = "wasm32"))]
+#[cfg(not(any(target_arch = "wasm32", target_os = "ios")))]
 #[cfg_attr(not(any(target_os = "macos", target_os = "windows", all(unix, not(target_os = "ios"), not(target_os = "android")))), allow(unused_variables))]
 pub(crate) fn begin(window: &winit::window::Window, start: DragOutStart, snapshot: Option<DragImage>, srgb_blend: bool, done: Box<dyn FnOnce(DragOutcome)>) {
     #[cfg(target_os = "macos")]
@@ -562,7 +562,7 @@ pub(crate) fn begin(window: &winit::window::Window, start: DragOutStart, snapsho
 
 /// The item's own image, else the snapshot, over the item's backing colour if it has one, blended
 /// in the window's mode.
-#[cfg(any(test, not(any(target_arch = "wasm32", target_os = "ios"))))]
+#[cfg(all(any(test, not(target_arch = "wasm32")), not(target_os = "ios")))]
 fn picture(item: &DragItem, snapshot: Option<DragImage>, srgb_blend: bool) -> Option<DragImage> {
     let picture = item.drag_image().cloned().or(snapshot)?;
     match item.backing() {

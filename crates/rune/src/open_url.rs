@@ -507,6 +507,7 @@ mod tests {
     }
 
     #[test]
+    #[cfg(not(target_os = "ios"))]
     fn open_url_then_hands_the_app_each_open_result_on_a_later_frame() {
         type Seen = Vec<(&'static str, Result<(), OpenUrlError>)>;
         let mut rt = Runtime::new(Seen::new(), |_, _| el().size(10.0, 10.0), (50.0, 50.0), Env::new(true, 1.0));

@@ -10,7 +10,9 @@
 
 use std::time::Duration;
 
-use super::pacing::{Missed, OCCLUDED_MAX, OCCLUDED_RETRY, TIMEOUT_RETRY};
+use super::pacing::{Missed, OCCLUDED_RETRY, TIMEOUT_RETRY};
+#[cfg(not(target_os = "ios"))]
+use super::pacing::OCCLUDED_MAX;
 use crate::machine::Effects;
 use crate::time::Instant;
 
@@ -38,14 +40,17 @@ pub(crate) enum BackoffEvent {
     Missed { missed: Missed, paced: bool, now: Instant },
     /// A hidden launcher's refresh got no drawable at `now`. `preparing` is a first frame whose
     /// own deadline retries it, which the window waits on once rather than twice.
+    #[cfg(not(target_os = "ios"))]
     HiddenMissed { preparing: bool, now: Instant },
     /// The window is tried again at `at` for a reason with no backoff of its own: a surface being
     /// replaced, or a timer pacing motion no display link drives (macOS).
+    #[cfg(not(target_os = "ios"))]
     At(Instant),
     /// The wait ran out, or the window takes the frame anyway: nothing waits now. Both waits keep
     /// their backoff: nothing has shown that the surface can draw.
     Lapsed,
     /// The window's occlusion changed: nothing waits, and the occluded wait starts over.
+    #[cfg(not(target_os = "ios"))]
     Uncovered,
     /// An overlay is shown or uncovered with a wait still set. It stands, so a covered frame's
     /// re-check runs on time, and the occluded wait starts over.
@@ -72,12 +77,14 @@ impl Backoff {
                     None => Effects::none(),
                 }
             }
+            #[cfg(not(target_os = "ios"))]
             BackoffEvent::HiddenMissed { preparing, now } => {
                 // A first frame's deadline owns its retries; the window waits for none of its own.
                 self.at = (!preparing).then(|| now + self.hidden);
                 if !preparing { self.hidden = (self.hidden * 2).min(OCCLUDED_MAX); }
                 Effects::none()
             }
+            #[cfg(not(target_os = "ios"))]
             BackoffEvent::At(at) => {
                 self.at = Some(at);
                 Effects::none()
@@ -86,6 +93,7 @@ impl Backoff {
                 self.at = None;
                 Effects::none()
             }
+            #[cfg(not(target_os = "ios"))]
             BackoffEvent::Uncovered => {
                 self.at = None;
                 self.occluded = OCCLUDED_RETRY;
@@ -113,6 +121,6 @@ impl Backoff {
 
     /// A window whose occluded and hidden waits start at `occluded` and `hidden`, as a long
     /// occluded spell or a test leaves them.
-    #[cfg(test)]
+    #[cfg(all(test, not(target_os = "ios")))]
     pub(crate) fn seeded(occluded: Duration, hidden: Duration) -> Self { Backoff { at: None, occluded, hidden } }
 }

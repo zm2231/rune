@@ -15,14 +15,14 @@
 
 use std::cell::RefCell;
 use std::rc::Rc;
-#[cfg(not(target_arch = "wasm32"))]
+#[cfg(not(any(target_arch = "wasm32", target_os = "ios")))]
 use std::sync::Arc;
 
 use serde_json::{Value, json};
-#[cfg(not(target_arch = "wasm32"))]
+#[cfg(not(any(target_arch = "wasm32", target_os = "ios")))]
 use winit::window::Window;
 
-#[cfg(not(target_arch = "wasm32"))]
+#[cfg(not(any(target_arch = "wasm32", target_os = "ios")))]
 use crate::runtime::Waker;
 #[cfg(test)]
 use crate::Runtime;
@@ -48,18 +48,18 @@ pub(crate) use win32::{enter_menu_loop, layout, turns};
 /// once. iOS has no such window: a `RuneView` shows the menu itself, as the system's edit menu.
 #[cfg(not(any(target_os = "macos", target_os = "windows")))]
 mod host {
-    #[cfg(not(target_arch = "wasm32"))]
+    #[cfg(not(any(target_arch = "wasm32", target_os = "ios")))]
     use super::{Arc, Rc, Session, Show, Waker, Window};
     pub(super) const SUPPORTED: bool = cfg!(target_os = "ios");
-    #[cfg(not(target_arch = "wasm32"))]
+    #[cfg(not(any(target_arch = "wasm32", target_os = "ios")))]
     pub(super) type Tracking = ();
-    #[cfg(not(target_arch = "wasm32"))]
+    #[cfg(not(any(target_arch = "wasm32", target_os = "ios")))]
     pub(super) fn show(_: &Arc<Window>, _: Show, _: Rc<Session>, _: Option<Waker>) -> bool { false }
-    #[cfg(not(target_arch = "wasm32"))]
+    #[cfg(not(any(target_arch = "wasm32", target_os = "ios")))]
     pub(super) fn stop(_: Tracking) {}
-    #[cfg(not(target_arch = "wasm32"))]
+    #[cfg(not(any(target_arch = "wasm32", target_os = "ios")))]
     pub(super) fn scheme(_: bool) {}
-    #[cfg(not(target_arch = "wasm32"))]
+    #[cfg(not(any(target_arch = "wasm32", target_os = "ios")))]
     pub(super) fn start(_: Waker) {}
 }
 
@@ -70,7 +70,7 @@ pub fn popup_menu_supported() -> bool { host::SUPPORTED }
 
 /// The event loop starts. `turn` runs its idle turn (due timers, overlays), for a platform whose
 /// menus hold the event loop in a modal loop of their own while they track.
-#[cfg(not(target_arch = "wasm32"))]
+#[cfg(not(any(target_arch = "wasm32", target_os = "ios")))]
 pub(crate) fn start(turn: Waker) { host::start(turn); }
 
 /// One choice in a [`PopupMenu`]: enabled and unchecked unless set.
@@ -478,7 +478,7 @@ impl Show {
 /// menu is `Opening` until the platform puts it up, `Open` while it tracks, and ends
 /// `Resolved` with its answer, or `Cancelled` when its window goes away first. A cancelled
 /// menu never opens (or stops tracking), and its answer is dropped.
-#[cfg(not(target_arch = "wasm32"))]
+#[cfg(not(any(target_arch = "wasm32", target_os = "ios")))]
 #[derive(Default)]
 pub(crate) enum Phase {
     #[default]
@@ -494,14 +494,14 @@ pub(crate) enum Phase {
 }
 
 /// One native menu, from the host handing it over until its answer is read.
-#[cfg(not(target_arch = "wasm32"))]
+#[cfg(not(any(target_arch = "wasm32", target_os = "ios")))]
 #[derive(Default)]
 pub(crate) struct Session {
     phase: RefCell<Phase>,
 }
 
 // Only macOS and Windows open menus; elsewhere every request answers `None` before a session.
-#[cfg(not(target_arch = "wasm32"))]
+#[cfg(not(any(target_arch = "wasm32", target_os = "ios")))]
 impl Session {
     /// `Opening` → `Open`, as the menu comes up. False when it was cancelled first.
     #[cfg(any(test, target_os = "macos", target_os = "windows"))]
@@ -529,6 +529,7 @@ impl Session {
     }
 
     /// Any phase → `Cancelled`. The menu to stop, when its loop was tracking.
+    #[cfg(not(target_os = "ios"))]
     pub(crate) fn cancel(&self) -> Option<host::Tracking> {
         match self.phase.replace(Phase::Cancelled) {
             #[cfg(any(test, target_os = "macos", target_os = "windows"))]
@@ -542,6 +543,7 @@ impl Session {
 
     /// The answer of a `Resolved` menu, and where the pointer was, once: the session is
     /// `Cancelled` after.
+    #[cfg(not(target_os = "ios"))]
     fn take_answer(&self) -> Option<(Option<String>, Option<(f32, f32)>)> {
         let mut phase = self.phase.borrow_mut();
         match std::mem::replace(&mut *phase, Phase::Cancelled) {
@@ -557,15 +559,16 @@ impl Session {
 
 /// One window's native menu: opens what its runtime asks for, and hands the answer back after
 /// `wake` brings the host to its inbox.
-#[cfg(not(target_arch = "wasm32"))]
+#[cfg(not(any(target_arch = "wasm32", target_os = "ios")))]
 #[derive(Default)]
 pub(crate) struct Presenter {
     session: Option<Rc<Session>>,
     wake: Option<Waker>,
 }
 
-#[cfg(not(target_arch = "wasm32"))]
+#[cfg(not(any(target_arch = "wasm32", target_os = "ios")))]
 impl Presenter {
+    #[cfg(not(target_os = "ios"))]
     pub(crate) fn new(wake: Waker) -> Self { Self { session: None, wake: Some(wake) } }
 
     #[cfg(not(target_os = "ios"))]
@@ -581,6 +584,7 @@ impl Presenter {
         self.answer_core(core, &mut app)
     }
 
+    #[cfg(not(target_os = "ios"))]
     pub(crate) fn answer_core(&mut self, rt: &mut crate::runtime::RuntimeCore, app: &mut dyn crate::runtime::AppDriver) -> bool {
         let Some((picked, pointer)) = self.session.as_ref().and_then(|s| s.take_answer()) else { return false };
         self.session = None;
@@ -605,6 +609,7 @@ impl Presenter {
         self.open_core(core, &mut app, window, paints)
     }
 
+    #[cfg(not(target_os = "ios"))]
     pub(crate) fn open_core(&mut self, rt: &mut crate::runtime::RuntimeCore, app: &mut dyn crate::runtime::AppDriver, window: Option<&Arc<Window>>, paints: bool) -> bool {
         if rt.popup_menu_fallback_active(app) {
             if window.is_none() {
@@ -645,18 +650,20 @@ impl Presenter {
         self.cancel_core(core, &mut app);
     }
 
+    #[cfg(not(target_os = "ios"))]
     pub(crate) fn cancel_core(&mut self, rt: &mut crate::runtime::RuntimeCore, app: &mut dyn crate::runtime::AppDriver) {
         self.stop();
         rt.cancel_popups(app);
     }
 
+    #[cfg(not(target_os = "ios"))]
     fn stop(&mut self) {
         let Some(session) = self.session.take() else { return };
         if let Some(menu) = session.cancel() { host::stop(menu); }
     }
 }
 
-#[cfg(not(target_arch = "wasm32"))]
+#[cfg(not(any(target_arch = "wasm32", target_os = "ios")))]
 impl Drop for Presenter {
     fn drop(&mut self) { self.stop(); }
 }

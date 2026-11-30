@@ -395,6 +395,7 @@ impl RuntimeCore {
     ///
     /// A resting wake's poll still stands for a frame it asked for that runs covered or misses
     /// its drawable: its timers count from it, and nothing polls again unless another came due.
+    #[cfg(not(target_os = "ios"))]
     pub(crate) fn poll_hidden(&mut self, app: &mut dyn AppDriver) -> bool {
         let now = self.now_clock();
         if self.frame.timer_wake.asked() && !self.frame.deadlines.any_due(now) {
@@ -473,7 +474,7 @@ impl RuntimeCore {
     /// then draws as any other: motion, scrolls or a window frame in flight, queued input, a
     /// hover or tooltip delay, a loop, a live value, `SurfaceDraw` content, or a poll stepping
     /// every frame.
-    #[cfg(not(target_arch = "wasm32"))]
+    #[cfg(not(any(target_arch = "wasm32", target_os = "ios")))]
     pub(crate) fn resting_wake(&mut self, app: &mut dyn AppDriver) -> Option<bool> {
         if !self.rests() { return None; }
         Some(self.poll_alone_wants_frame(app))
@@ -521,18 +522,20 @@ impl RuntimeCore {
     }
 
     /// Nothing but a timer asks this runtime for a frame.
-    #[cfg(not(target_arch = "wasm32"))]
+    #[cfg(not(any(target_arch = "wasm32", target_os = "ios")))]
     pub(crate) fn rests(&self) -> bool {
         self.motion.loop_wake().is_none() && self.rests_except_loop()
     }
 
     /// `rests`, apart from a loop's own wake (`paint_cycle_tick`).
+    #[cfg(not(target_os = "ios"))]
     pub(in crate::runtime) fn rests_except_loop(&self) -> bool {
         !self.animating && self.rests_but_motion()
     }
 
     /// Nothing waits for a frame but motion: no commit, input, held work, live value or timer
     /// due now (`loop_step` asks the motion apart).
+    #[cfg(not(target_os = "ios"))]
     pub(in crate::runtime) fn rests_but_motion(&self) -> bool {
         self.waiting_work().is_none()
     }

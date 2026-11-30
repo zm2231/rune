@@ -27,7 +27,7 @@ impl<S: 'static> Runtime<S> {
 
     /// `update_if` for an update a window drain runs, returning `(stale, minimize_order)`.
     #[inline(always)]
-    #[cfg(not(target_arch = "wasm32"))]
+    #[cfg(not(any(target_arch = "wasm32", target_os = "ios")))]
     pub(crate) fn update_if_ordered(&mut self, f: impl FnOnce(&mut S, &mut Tx) -> bool) -> (bool, Option<std::num::NonZeroU64>) {
         self.update_inner(f, true)
     }
@@ -60,7 +60,7 @@ impl<S: 'static> Runtime<S> {
 
 
     #[inline(always)]
-    #[cfg(test)]
+    #[cfg(all(test, not(target_os = "ios")))]
     pub(crate) fn build_for_show(&mut self) -> bool {
         let (core, mut app) = self.split_mut();
         core.build_for_show(&mut app)
@@ -97,10 +97,10 @@ impl<S: 'static> Runtime<S> {
     }
 
     #[inline(always)]
-    #[cfg(test)]
+    #[cfg(all(test, not(target_os = "ios")))]
     pub(crate) fn keys_lost(&mut self) { self.core_mut().keys_lost(); }
     #[inline(always)]
-    #[cfg(test)]
+    #[cfg(all(test, not(target_os = "ios")))]
     pub(crate) fn keys_queued(&self) -> bool { self.core().keys_queued() }
     #[inline(always)]
     #[cfg(test)]
@@ -109,7 +109,7 @@ impl<S: 'static> Runtime<S> {
     #[cfg(any(test, target_vendor = "apple"))]
     pub(crate) fn stale(&self) -> bool { self.core().stale() }
     #[inline(always)]
-    #[cfg(test)]
+    #[cfg(all(test, not(target_os = "ios")))]
     pub(crate) fn patch_pending(&self) -> bool { self.core().patch_pending() }
 
     /// Marks app state changed outside a handler (the next frame re-runs the view).
@@ -124,13 +124,13 @@ impl<S: 'static> Runtime<S> {
     #[cfg(test)]
     pub(crate) fn ignore_minimize(&mut self, what: &str) { self.core_mut().ignore_minimize(what); }
     #[inline(always)]
-    #[cfg(test)]
+    #[cfg(all(test, not(target_os = "ios")))]
     pub(crate) fn take_user_close_request(&mut self) -> bool { self.core_mut().take_user_close_request() }
     #[inline(always)]
     #[cfg(any(test, target_os = "ios"))]
     pub(crate) fn minimize_step(&mut self, event: crate::window::MinimizeEvent) -> bool { self.core_mut().minimize_step(event) }
     #[inline(always)]
-    #[cfg(test)]
+    #[cfg(all(test, not(target_os = "ios")))]
     pub(crate) fn schedule_pending_wakes(&mut self) { self.core_mut().schedule_pending_wakes(); }
 
     /// Next requested wake on the unscaled app clock. None lets the shell sleep indefinitely.
@@ -160,7 +160,7 @@ impl<S: 'static> Runtime<S> {
     pub fn surface_stats(&self) -> Option<crate::SurfaceStats> { self.core().surface_stats() }
 
     #[inline(always)]
-    #[cfg(test)]
+    #[cfg(all(test, not(target_os = "ios")))]
     pub(crate) fn polled_at(&self) -> f64 { self.core().polled_at() }
 
     #[inline(always)]
@@ -715,25 +715,25 @@ impl<S: 'static> Runtime<S> {
     pub fn rewind(&self) -> Option<&crate::rewind::Rewind> { self.core().motion.rewind() }
 
     #[inline(always)]
-    #[cfg(test)]
+    #[cfg(all(test, not(target_os = "ios")))]
     pub(crate) fn poll_hidden(&mut self) -> bool {
         let (core, mut app) = self.split_mut();
         core.poll_hidden(&mut app)
     }
     #[inline(always)]
-    #[cfg(test)]
+    #[cfg(all(test, not(target_os = "ios")))]
     pub(crate) fn resting_wake(&mut self) -> Option<bool> {
         let (core, mut app) = self.split_mut();
         core.resting_wake(&mut app)
     }
     #[inline(always)]
-    #[cfg(test)]
+    #[cfg(all(test, not(target_os = "ios")))]
     pub(crate) fn resting_wake_frame(&mut self, frame: bool) { self.core_mut().resting_wake_frame(frame); }
     #[inline(always)]
-    #[cfg(test)]
+    #[cfg(all(test, not(target_os = "ios")))]
     pub(crate) fn cancel_timer_frame(&mut self) { self.core_mut().cancel_timer_frame(); }
     #[inline(always)]
-    #[cfg(test)]
+    #[cfg(all(test, not(target_os = "ios")))]
     pub(crate) fn rests(&self) -> bool { self.core().rests() }
     /// Releases state not needed to redraw the current view, as `window::rest` does after
     /// `REST_AFTER`.
@@ -1025,7 +1025,7 @@ impl<S: 'static> Runtime<S> {
         core.route_key_up(&mut app, ev, tx)
     }
 
-    #[cfg(test)]
+    #[cfg(all(test, not(target_os = "ios")))]
     #[inline(always)]
     pub(super) fn schedule_wakes_from(&mut self, now: f64, wakes: impl IntoIterator<Item = std::time::Duration>) {
         self.core_mut().schedule_wakes_from(now, wakes);

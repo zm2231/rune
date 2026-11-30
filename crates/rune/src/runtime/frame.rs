@@ -168,7 +168,7 @@ impl RuntimeCore {
     /// shows it, so the content's height (`window_frame`, a jump) is known before the window
     /// is ordered in and its first drawable taken. Lands every track, as showing does.
     /// Returns whether it built; the first frame then has nothing left to build.
-    #[cfg(not(target_arch = "wasm32"))]
+    #[cfg(not(any(target_arch = "wasm32", target_os = "ios")))]
     pub(crate) fn build_for_show(&mut self, app: &mut dyn AppDriver) -> bool {
         if !self.host.content_sizing.fits_any() || self.commit.commits == 0 || !self.stale() { return false; }
         self.settle_all();

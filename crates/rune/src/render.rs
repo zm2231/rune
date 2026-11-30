@@ -84,19 +84,19 @@ use pass::{ActivePass, Backdrop};
 pub(crate) use damaged::{KeptDraw, MAX_RECTS, clears_in_place};
 pub(crate) use shader_check::ShaderError;
 pub(crate) use surface_setup::SurfaceSetupError;
-#[cfg(not(target_arch = "wasm32"))]
+#[cfg(not(any(target_arch = "wasm32", target_os = "ios")))]
 pub(crate) use surface_setup::format_window_setup_error;
 #[cfg(target_os = "windows")]
 pub(crate) use surface_setup::with_wine_hwnd_hint;
-#[cfg(not(target_arch = "wasm32"))]
+#[cfg(not(any(target_arch = "wasm32", target_os = "ios")))]
 pub(crate) use device::cancel_prewarm;
 pub(crate) use device::choose_gpu_backend;
 pub(crate) use device::discard_prewarm;
-#[cfg(not(target_arch = "wasm32"))]
+#[cfg(not(any(target_arch = "wasm32", target_os = "ios")))]
 pub(crate) use device::reopen_prewarm;
-#[cfg(not(target_arch = "wasm32"))]
+#[cfg(not(any(target_arch = "wasm32", target_os = "ios")))]
 pub(crate) use device::shutdown_prewarm;
-#[cfg(not(target_arch = "wasm32"))]
+#[cfg(not(any(target_arch = "wasm32", target_os = "ios")))]
 pub(crate) use warm_machine::ShutdownOutcome;
 pub(crate) use instance::Globals;
 pub(crate) use instance::INSTANCE_WORDS;
@@ -109,7 +109,7 @@ pub(crate) use instance::unpack_u64_f32;
 pub(crate) use instance::word;
 #[cfg(not(any(target_arch = "wasm32", target_os = "ios")))]
 pub(crate) use warmup::park_gpu;
-#[cfg(not(target_arch = "wasm32"))]
+#[cfg(not(any(target_arch = "wasm32", target_os = "ios")))]
 pub(crate) use warmup::surface_gpu;
 #[cfg(target_os = "linux")]
 pub(crate) use warmup::{warm_gpu_made, warm_gpu_then};

@@ -55,6 +55,7 @@ mod scroll_retarget;
 mod scroll_spring;
 mod secondary_drag;
 mod secure_text;
+#[cfg(not(target_os = "ios"))]
 mod selection_edge_walk;
 mod selection_phase;
 mod selection_phase_virtual;
@@ -70,6 +71,7 @@ mod text_indent;
 mod text_keys;
 mod text_quads;
 mod text_rebreak;
+#[cfg(not(target_os = "ios"))]
 mod titlebar_press;
 mod unseen_entrances;
 mod window_wake;

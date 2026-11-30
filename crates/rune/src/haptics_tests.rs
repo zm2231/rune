@@ -183,6 +183,7 @@ fn disabled_inert_and_unused_elements_emit_nothing_and_stay_idle() {
 }
 
 #[test]
+#[cfg(not(target_os = "ios"))]
 fn inline_ring_buffer_stays_bounded_dropping_oldest_and_flush_with_respects_visibility() {
     let mut rt = Runtime::new((), |_, _| el().size(10.0, 10.0), (50.0, 50.0), Env::new(true, 1.0));
     rt.frame(0.0);

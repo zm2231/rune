@@ -257,6 +257,7 @@ impl crate::runtime::RuntimeCore {
         if self.host.native_overlay { self.refuse_share("overlays cannot show a share sheet"); }
     }
 
+    #[cfg(not(target_os = "ios"))]
     pub(crate) fn share_requested(&self) -> bool { matches!(self.host.sharing.state, State::Requested(_)) }
 
     /// The share for the host to show, marked shown, with its answer's way back.
@@ -282,12 +283,12 @@ impl crate::runtime::RuntimeCore {
     #[cfg(target_os = "macos")]
     pub(crate) fn forget_native_shares(&self) { macos::forget(&self.host.sharing); }
 
-    #[cfg(any(test, not(target_arch = "wasm32")))]
+    #[cfg(any(test, not(any(target_arch = "wasm32", target_os = "ios"))))]
     pub(crate) fn dismiss_share(&mut self) {
         self.answer_share(Ok(None));
     }
 
-    #[cfg(any(test, not(target_arch = "wasm32")))]
+    #[cfg(any(test, not(any(target_arch = "wasm32", target_os = "ios"))))]
     pub(crate) fn drop_shares(&mut self) {
         self.host.sharing.state = State::Idle;
         self.host.sharing.callbacks.clear();
@@ -332,7 +333,7 @@ impl crate::runtime::RuntimeCore {
 }
 
 /// Shows a window's requested share: the picker on macOS, a refusal on Windows and Linux.
-#[cfg(not(target_arch = "wasm32"))]
+#[cfg(not(any(target_arch = "wasm32", target_os = "ios")))]
 pub(crate) fn show_in_window(rt: &mut crate::runtime::RuntimeCore, window: Option<&winit::window::Window>, wake: impl FnOnce() -> Waker) {
     if !rt.share_requested() { return; }
     #[cfg(target_os = "macos")]

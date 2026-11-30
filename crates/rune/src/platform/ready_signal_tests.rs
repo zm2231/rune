@@ -1,3 +1,4 @@
+#![cfg(not(target_os = "ios"))]
 use super::*;
 
 fn scratch(name: &str) -> PathBuf {

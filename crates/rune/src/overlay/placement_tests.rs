@@ -1,3 +1,4 @@
+#![cfg(not(target_os = "ios"))]
 use super::*;
 
 fn spec(edge: ScreenEdge, margin: f32, align: Align, inset: f32, size: (f32, f32)) -> Placement {

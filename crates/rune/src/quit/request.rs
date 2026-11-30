@@ -5,16 +5,19 @@
 //! programmatic-quit overrides in one explicit state enum so the native reply is sent at most
 //! once and never while a winit handler holds its mutable borrow.
 
+#[cfg(not(target_os = "ios"))]
 use std::sync::Mutex;
+#[cfg(not(target_os = "ios"))]
 use std::sync::atomic::{AtomicBool, Ordering};
 
-#[cfg(any(test, target_os = "macos"))]
+#[cfg(any(all(test, not(target_os = "ios")), target_os = "macos"))]
 use crate::machine::Effects;
-#[cfg(any(test, target_os = "macos"))]
+#[cfg(any(all(test, not(target_os = "ios")), target_os = "macos"))]
 use super::Loop;
 
 /// Where a pending OS application-level quit request stands.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[cfg(not(target_os = "ios"))]
 pub(crate) enum RequestState {
     /// No OS quit request is awaiting a reply.
     #[default]
@@ -24,17 +27,17 @@ pub(crate) enum RequestState {
     Asking,
     /// A decision has been reached and one common-mode main-run-loop block is queued to send
     /// `replyToApplicationShouldTerminate:allow` once the loop is idle.
-    #[cfg(any(test, target_os = "macos"))]
+    #[cfg(any(all(test, not(target_os = "ios")), target_os = "macos"))]
     ReplyQueued { allow: bool },
     /// The queued block fired while `Loop::Handling` was active; the outermost `Handling` drop
     /// will re-schedule the common-mode block once `LOOP` returns to `Loop::Idle`.
-    #[cfg(any(test, target_os = "macos"))]
+    #[cfg(any(all(test, not(target_os = "ios")), target_os = "macos"))]
     WaitingForIdle { allow: bool },
 }
 
 /// Inputs to the quit-request state machine.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-#[cfg(any(test, target_os = "macos"))]
+#[cfg(any(all(test, not(target_os = "ios")), target_os = "macos"))]
 pub(crate) enum RequestEvent {
     /// AppKit invoked `applicationShouldTerminate:`.
     OsQuitRequested { has_hooks: bool, quitting: bool },
@@ -53,7 +56,7 @@ pub(crate) enum RequestEvent {
 
 /// Side effects the caller carries out for one transition.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-#[cfg(any(test, target_os = "macos"))]
+#[cfg(any(all(test, not(target_os = "ios")), target_os = "macos"))]
 pub(crate) enum RequestEffect {
     /// Return `NSTerminateNow` immediately from `applicationShouldTerminate:`.
     ReturnNow,
@@ -70,7 +73,7 @@ pub(crate) enum RequestEffect {
 }
 
 /// The single transition function for OS quit requests.
-#[cfg(any(test, target_os = "macos"))]
+#[cfg(any(all(test, not(target_os = "ios")), target_os = "macos"))]
 pub(crate) fn step(state: &mut RequestState, event: RequestEvent) -> Effects<RequestEffect> {
     use RequestEffect::*;
     use RequestEvent::*;
@@ -126,9 +129,12 @@ pub(crate) fn step(state: &mut RequestState, event: RequestEvent) -> Effects<Req
     }
 }
 
+#[cfg(not(target_os = "ios"))]
 static REQUEST: Mutex<RequestState> = Mutex::new(RequestState::Idle);
+#[cfg(not(target_os = "ios"))]
 static HAS_HOOKS: AtomicBool = AtomicBool::new(false);
 
+#[cfg(not(target_os = "ios"))]
 pub(crate) fn set_has_hooks(any: bool) {
     HAS_HOOKS.store(any, Ordering::Release);
 }
@@ -138,6 +144,7 @@ pub(crate) fn has_hooks() -> bool {
     HAS_HOOKS.load(Ordering::Acquire)
 }
 
+#[cfg(not(target_os = "ios"))]
 pub(crate) fn is_asking() -> bool {
     *REQUEST.lock().unwrap_or_else(|e| e.into_inner()) == RequestState::Asking
 }

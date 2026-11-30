@@ -26,7 +26,7 @@ pub(crate) const RESUME_STEP: f64 = 1.0 / 120.0;
 
 /// How long after the last live user input motion stays at full display rate even if no
 /// unbroken run of presents started immediately after that input.
-#[cfg(not(target_arch = "wasm32"))]
+#[cfg(not(any(target_arch = "wasm32", target_os = "ios")))]
 pub(crate) const STEERED_IDLE: std::time::Duration = std::time::Duration::from_millis(600);
 
 /// The longest gap, in seconds, charged to running motion. A hitch someone sees lasts a few
@@ -93,6 +93,7 @@ enum Phase {
 }
 
 enum Event {
+    #[cfg(any(test, not(target_os = "ios")))]
     Hold(Instant),
     Advance { at: Instant, running: bool },
     Present(Instant),
@@ -119,6 +120,7 @@ impl FrameClock {
     fn step(&mut self, event: Event) -> Effects<Effect<'_>> {
         let last = self.last();
         match event {
+            #[cfg(any(test, not(target_os = "ios")))]
             Event::Hold(at) => {
                 if let Phase::Stepped { starts, .. } = &mut self.phase {
                     self.spare = std::mem::take(starts);
@@ -151,6 +153,7 @@ impl FrameClock {
 
     /// A frame at `at` that steps no time (prewarm, hidden), or one that caught motion up to
     /// `at`. Display-link targets run ahead of `Instant::now()`, so the clock never goes back.
+    #[cfg(any(test, not(target_os = "ios")))]
     pub(crate) fn hold(&mut self, at: Instant) {
         self.step(Event::Hold(at));
     }

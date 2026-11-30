@@ -1,4 +1,5 @@
 //! Clearing a window's rounded bottom corners on the GPU: what stays, and what goes.
+#![cfg(not(target_os = "ios"))]
 
 use super::CsdCorners;
 use crate::render::{Gpu, OFFSCREEN_FORMAT, OFFSCREEN_FORMAT_LINEAR, Offscreen};

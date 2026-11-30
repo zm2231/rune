@@ -268,7 +268,7 @@ impl Notify {
     fn send(&self) { self.changed.store(true, Ordering::SeqCst); (self.wake)(); }
 }
 enum Request {
-    #[cfg(not(target_arch = "wasm32"))]
+    #[cfg(not(any(target_arch = "wasm32", target_os = "ios")))]
     Shutdown,
     Write(ClipboardWrite, Option<Notify>),
     /// Clear this secret, or whichever secret is held, if the clipboard still holds it.
@@ -500,7 +500,7 @@ pub(crate) fn clear_secret_now() {
 }
 
 /// Called by the shared event-loop exit path, including overlay-only applications.
-#[cfg(not(target_arch = "wasm32"))]
+#[cfg(not(any(target_arch = "wasm32", target_os = "ios")))]
 pub(crate) fn shutdown() {
     native::shutdown();
 }
@@ -566,7 +566,7 @@ impl Core {
             Request::Read { purpose, reply, wake } => {
                 if let Some(answer) = self.answer(cb, purpose) && reply.send(answer).is_ok() { wake(); }
             }
-            #[cfg(not(target_arch = "wasm32"))]
+            #[cfg(not(any(target_arch = "wasm32", target_os = "ios")))]
             Request::Shutdown => {}
         }
     }

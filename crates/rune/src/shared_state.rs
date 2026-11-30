@@ -144,7 +144,7 @@ impl<S: 'static> Member<S> {
         members.push((self.id, wake));
     }
 
-    #[cfg(not(target_arch = "wasm32"))]
+    #[cfg(not(any(target_arch = "wasm32", target_os = "ios")))]
     pub(crate) fn resident(&self) -> bool { self.resident }
 
     pub(crate) fn enter(&mut self, rt: &mut Runtime<S>) -> bool {

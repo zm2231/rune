@@ -73,18 +73,18 @@ pub enum CloseResponse {
 }
 
 /// `App::turn_scope`'s hooks.
-#[cfg(not(target_arch = "wasm32"))]
+#[cfg(not(any(target_arch = "wasm32", target_os = "ios")))]
 pub(crate) struct TurnScope<S> {
     pub(crate) enter: fn(&mut S),
     pub(crate) leave: fn(&mut S),
 }
 
-#[cfg(not(target_arch = "wasm32"))]
+#[cfg(not(any(target_arch = "wasm32", target_os = "ios")))]
 impl<S> Clone for TurnScope<S> {
     fn clone(&self) -> Self { *self }
 }
 
-#[cfg(not(target_arch = "wasm32"))]
+#[cfg(not(any(target_arch = "wasm32", target_os = "ios")))]
 impl<S> Copy for TurnScope<S> {}
 
 /// Normalizes an opt-in frame-rate cap (Hz): positive finite values clamp to at least `1.0` Hz,
@@ -132,7 +132,7 @@ pub struct App<S: 'static> {
     pub(crate) on_quit_request: Option<fn(&mut S, &mut Tx) -> QuitResponse>,
     pub(crate) on_close: Option<fn(&mut S, &mut Tx)>,
     pub(crate) on_quit: Option<fn(&mut S, &mut Tx)>,
-    #[cfg(not(target_arch = "wasm32"))]
+    #[cfg(not(any(target_arch = "wasm32", target_os = "ios")))]
     pub(crate) turn_scope: Option<TurnScope<S>>,
     pub(crate) on_rest: Option<fn(&mut S, &mut Tx) -> bool>,
     pub(crate) on_reopen: Option<fn(&mut S, bool, &mut Tx) -> bool>,
@@ -219,7 +219,7 @@ impl<S: 'static> App<S> {
             on_quit_request: None,
             on_close: None,
             on_quit: None,
-            #[cfg(not(target_arch = "wasm32"))]
+            #[cfg(not(any(target_arch = "wasm32", target_os = "ios")))]
             turn_scope: None,
             on_rest: None,
             on_reopen: None,
@@ -984,11 +984,11 @@ impl<S: 'static> App<S> {
     /// (an event, a wake, a frame, a hook), and `leave` after it, so state the app's windows
     /// share can move into the state of the window whose turn it is and back. The windows of
     /// one event loop take turns, never two at once. Native windows only.
-    #[cfg_attr(target_arch = "wasm32", allow(unused_mut))]
+    #[cfg_attr(any(target_arch = "wasm32", target_os = "ios"), allow(unused_mut))]
     pub fn turn_scope(mut self, enter: fn(&mut S), leave: fn(&mut S)) -> Self {
-        #[cfg(not(target_arch = "wasm32"))]
+        #[cfg(not(any(target_arch = "wasm32", target_os = "ios")))]
         { self.turn_scope = Some(TurnScope { enter, leave }); }
-        #[cfg(target_arch = "wasm32")]
+        #[cfg(any(target_arch = "wasm32", target_os = "ios"))]
         let _ = (enter, leave);
         self
     }

@@ -1,12 +1,13 @@
-#[cfg(test)]
+#[cfg(all(test, not(target_os = "ios")))]
 use crate::compose::Compositor;
-#[cfg(test)]
+#[cfg(all(test, not(target_os = "ios")))]
 use crate::runtime::Runtime;
+#[cfg(not(target_os = "ios"))]
 use crate::runtime::RuntimeCore;
 
 /// Whether a compositor draws motion of its own (`Compositor::animating`): its window never
 /// rests, and a due timer draws.
-#[cfg(test)]
+#[cfg(all(test, not(target_os = "ios")))]
 pub(in crate::window) fn composing<S: 'static>(comp: Option<&dyn Compositor<S>>) -> bool {
     comp.is_some_and(|c| c.animating())
 }
@@ -15,6 +16,7 @@ pub(in crate::window) fn composing<S: 'static>(comp: Option<&dyn Compositor<S>>)
 /// taking a drawable; when it would draw these same pixels, nothing is acquired or presented.
 /// A compositor's frame lets the window rest but never counts as the same: it may draw
 /// differently from the same instances.
+#[cfg(not(target_os = "ios"))]
 pub(crate) struct Presented {
     instances: Vec<crate::render::Instance>,
     surfaces: Vec<crate::native_surface::SurfaceStamp>,
@@ -29,6 +31,7 @@ pub(crate) struct Presented {
     atlas_resets: u64,
 }
 
+#[cfg(not(target_os = "ios"))]
 impl Presented {
     /// After a frame: whether the window goes idle, and the frame it rests on until anything
     /// asks for another. `moving`: motion, a compositor or a window frame in flight; `next_tick`:
@@ -42,7 +45,7 @@ impl Presented {
         Self::settle_core(this, rt.core(), config, moving, next_tick, rests, composed)
     }
 
-    #[cfg(not(target_arch = "wasm32"))]
+    #[cfg(not(any(target_arch = "wasm32", target_os = "ios")))]
     pub(crate) fn settle_core(this: &mut Option<Self>, rt: &RuntimeCore, config: &wgpu::SurfaceConfiguration,
         moving: bool, next_tick: Option<crate::time::Instant>, rests: bool, composed: bool) -> bool {
         let idle = !(moving || rt.stale() || rt.live_pending() || rt.host.window_frame.is_some()
@@ -57,6 +60,7 @@ impl Presented {
         Self::record_core(this, rt.core(), config, composed);
     }
 
+    #[cfg(not(target_os = "ios"))]
     pub(crate) fn record_core(this: &mut Option<Self>, rt: &RuntimeCore, config: &wgpu::SurfaceConfiguration, composed: bool) {
         let (clear, size, srgb, scale, transparent) = (rt.clear_color(), (config.width, config.height), rt.srgb_blend(), rt.env.scale, rt.transparent);
         let (atlas_rasterized, atlas_resets) = (rt.text.atlas.rasterized(), rt.text.atlas.resets());
@@ -85,6 +89,7 @@ impl Presented {
         self.unchanged_core(rt.core(), config, animating, next_tick)
     }
 
+    #[cfg(not(target_os = "ios"))]
     pub(crate) fn unchanged_core(&self, rt: &RuntimeCore, config: &wgpu::SurfaceConfiguration, animating: bool,
         next_tick: Option<crate::time::Instant>) -> bool {
         !animating && !rt.has_pending_input() && !rt.live_pending() && rt.host.window_frame.is_none()
@@ -100,6 +105,7 @@ impl Presented {
         self.same_core(rt.core(), config)
     }
 
+    #[cfg(not(target_os = "ios"))]
     fn same_core(&self, rt: &RuntimeCore, config: &wgpu::SurfaceConfiguration) -> bool {
         let atlas = &rt.text.atlas;
         !self.composed && self.size == (config.width, config.height) && self.format == config.format && self.srgb == rt.srgb_blend()

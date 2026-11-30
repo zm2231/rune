@@ -73,12 +73,13 @@ struct Native;
 
 #[cfg(not(target_arch = "wasm32"))]
 impl Glue for Native {
+    #[cfg(not(target_os = "ios"))]
     fn handled_elsewhere(&self) -> bool { platform::handled_elsewhere() }
     fn install(&self) -> bool { platform::install() }
     fn remove(&self) { platform::remove() }
 }
 
-#[cfg(not(target_arch = "wasm32"))]
+#[cfg(not(any(target_arch = "wasm32", target_os = "ios")))]
 pub(crate) fn prepare() { INBOX.prepare(&Native); }
 
 #[cfg(not(target_arch = "wasm32"))]
@@ -108,6 +109,7 @@ use macos as platform;
 
 #[cfg(not(any(target_os = "macos", target_arch = "wasm32")))]
 mod platform {
+    #[cfg(not(target_os = "ios"))]
     pub(super) fn handled_elsewhere() -> bool { false }
     pub(super) fn install() -> bool { false }
     pub(super) fn remove() {}

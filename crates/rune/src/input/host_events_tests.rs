@@ -1,3 +1,4 @@
+#![cfg(not(target_os = "ios"))]
 use winit::dpi::PhysicalPosition;
 use winit::event::{MouseScrollDelta, TouchPhase};
 use winit::keyboard::ModifiersState;

@@ -1,5 +1,6 @@
 //! A held selection drag past the left or right edge of a viewport that scrolls sideways (an
 //! unwrapped code block's `scroll_x`) scrolls it and extends the selection.
+#![cfg(not(target_os = "ios"))]
 use crate::{El, Env, Runtime, TextStyle, col, text};
 
 const W: f32 = 200.0;

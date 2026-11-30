@@ -3,9 +3,12 @@
 #![allow(unsafe_code)]
 
 #[derive(Default)]
+#[cfg(not(target_os = "ios"))]
 pub(crate) struct SecureInput(bool);
 
+#[cfg(not(target_os = "ios"))]
 impl SecureInput {
+    #[cfg(not(target_os = "ios"))]
     pub(crate) fn set(&mut self, active: bool) {
         if active == self.0 { return; }
         // Tests never take the claim: it would block every other app's key events.
@@ -26,11 +29,13 @@ impl SecureInput {
 
     /// The window gained or lost focus. Losing it releases the claim at once: an idle window
     /// builds no frame to do it. Gaining it waits for a frame that sees a focused secure field.
+    #[cfg(not(target_os = "ios"))]
     pub(crate) fn window_focus(&mut self, focused: bool) {
         if !focused { self.set(false); }
     }
 }
 
+#[cfg(not(target_os = "ios"))]
 impl Drop for SecureInput {
     fn drop(&mut self) { self.set(false); }
 }
@@ -42,7 +47,7 @@ unsafe extern "C" {
     fn DisableSecureEventInput() -> i32;
 }
 
-#[cfg(test)]
+#[cfg(all(test, not(target_os = "ios")))]
 mod tests {
     use super::SecureInput;
     use crate::runtime::Runtime;

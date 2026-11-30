@@ -1,17 +1,23 @@
 //! winit keys and modifiers as Rune's.
+#[cfg(not(target_os = "ios"))]
 use winit::keyboard::{Key as WKey, ModifiersState, NativeKeyCode, PhysicalKey};
 
-use crate::edit::{Key, KeyEvent, Mods};
+#[cfg(not(target_os = "ios"))]
+use crate::edit::{Key, KeyEvent};
+#[cfg(any(test, not(target_os = "ios")))]
+use crate::edit::Mods;
 
+#[cfg(not(target_os = "ios"))]
 pub(crate) fn map_mods(m: ModifiersState) -> Mods {
     crate::input::key_table::mods_from_keys(m.shift_key(), m.control_key(), m.alt_key(), m.super_key())
 }
 
-#[cfg(test)]
+#[cfg(all(test, not(target_os = "ios")))]
 pub(crate) fn map_key(key: &WKey, m: ModifiersState) -> Option<KeyEvent> {
     map_key_with_mods(cfg!(target_os = "windows"), key, map_mods(m))
 }
 
+#[cfg(not(target_os = "ios"))]
 fn map_key_with_mods(windows: bool, key: &WKey, mods: Mods) -> Option<KeyEvent> {
     let key = match key {
         WKey::Named(n) => crate::input::key_table::key_from_winit(*n)?,
@@ -29,6 +35,7 @@ fn map_key_with_mods(windows: bool, key: &WKey, mods: Mods) -> Option<KeyEvent> 
 
 /// Rewrites a non-ASCII command chord (`Ctrl+М`, `Ctrl+Ö`) to the US character at `physical`,
 /// matching Windows, Linux and web shortcut conventions.
+#[cfg(not(target_os = "ios"))]
 fn remap_non_ascii_command(ev: &mut KeyEvent, physical: PhysicalKey) {
     if let Key::Command(c) = ev.key
         && !c.is_ascii()
@@ -46,6 +53,7 @@ fn remap_non_ascii_command(ev: &mut KeyEvent, physical: PhysicalKey) {
 /// German one) arrives as the US key in its place, `Command('v')`, as Windows' own shortcuts
 /// follow the key's Latin virtual key and macOS's switch to a Latin layout under ⌘: Ctrl+V
 /// pastes on every layout.
+#[cfg(not(target_os = "ios"))]
 pub(crate) fn map_key_event(event: &winit::event::KeyEvent, m: ModifiersState) -> Option<KeyEvent> {
     let mut ev = map_parts(cfg!(target_os = "windows"), event.physical_key, &event.logical_key, typed_text(event), m)
         .or_else(|| unidentified(event, m))?;
@@ -55,6 +63,7 @@ pub(crate) fn map_key_event(event: &winit::event::KeyEvent, m: ModifiersState) -
     Some(ev)
 }
 
+#[cfg(not(target_os = "ios"))]
 fn unidentified(event: &winit::event::KeyEvent, m: ModifiersState) -> Option<KeyEvent> {
     let WKey::Unidentified(_) = event.logical_key else { return None };
     let mods = map_mods(m);
@@ -73,12 +82,14 @@ fn unidentified(event: &winit::event::KeyEvent, m: ModifiersState) -> Option<Key
 /// a bare `WM_CHAR`, or a `VK_PACKET` from `SendInput(KEYEVENTF_UNICODE)` (the emoji panel, voice
 /// typing, the on-screen keyboard, text expanders, password managers). Windows never names a real
 /// key this way: one with an unknown scan code is `NativeKeyCode::Windows(_)`.
+#[cfg(not(target_os = "ios"))]
 const NO_KEY: PhysicalKey = PhysicalKey::Unidentified(NativeKeyCode::Unidentified);
 
 /// Picks the typed text from winit's `text_with_all_modifiers()` and `text`: prefers the layout's
 /// modifier-supplement text when it is non-empty and carries no control characters, falling back
 /// to `text` so Ctrl+letter chords (whose supplement is a control byte such as `"\x01"`) keep the
 /// key they name.
+#[cfg(not(target_os = "ios"))]
 fn pick_typed_text<'a>(with_all_mods: Option<&'a str>, text: Option<&'a str>) -> Option<&'a str> {
     with_all_mods
         .filter(|t| !t.is_empty() && !t.chars().any(char::is_control))
@@ -91,6 +102,7 @@ fn pick_typed_text<'a>(with_all_mods: Option<&'a str>, text: Option<&'a str>) ->
 /// layout produced: a key winit names from its keycode reports the name's character. Shift+Space
 /// on a Persian layout types ZWNJ (U+200C), while `text` stays `" "` and AppKit's character sits
 /// in `text_with_all_modifiers()`.
+#[cfg(not(target_os = "ios"))]
 fn typed_text(event: &winit::event::KeyEvent) -> Option<&str> {
     #[cfg(any(target_os = "macos", target_os = "windows", target_os = "linux"))]
     let with_all_mods = {
@@ -112,10 +124,12 @@ fn typed_text(event: &winit::event::KeyEvent) -> Option<&str> {
 ///   different non-control text (such as ZWNJ U+200C for Shift+Space on a Persian layout, or
 ///   NBSP U+00A0 for Option+Space on macOS), keep the typed text instead of the named key's
 ///   default character.
+#[cfg(not(target_os = "ios"))]
 fn map_parts(windows: bool, physical: PhysicalKey, logical: &WKey, text: Option<&str>, m: ModifiersState) -> Option<KeyEvent> {
     map_parts_with_mods(windows, physical, logical, text, map_mods(m), m.super_key())
 }
 
+#[cfg(not(target_os = "ios"))]
 fn map_parts_with_mods(windows: bool, physical: PhysicalKey, logical: &WKey, text: Option<&str>, mods: Mods, super_key: bool) -> Option<KeyEvent> {
     let text = text.filter(|t| !t.is_empty() && !t.chars().any(char::is_control));
     if windows
@@ -149,6 +163,7 @@ fn map_parts_with_mods(windows: bool, physical: PhysicalKey, logical: &WKey, tex
 /// typed ([`typed_text`], so Shift+Space on a Persian layout is ZWNJ, not the logical key's
 /// `" "`), `None` when it is empty and for a release. A Ctrl chord keeps the key's own text
 /// (`"c"` for Ctrl+C, not `"\x03"`); Enter's `"\r"` and other keys' control text stay.
+#[cfg(not(target_os = "ios"))]
 pub(crate) fn platform_text(event: &winit::event::KeyEvent) -> Option<String> {
     if event.state != winit::event::ElementState::Pressed { return None; }
     typed_text(event).filter(|t| !t.is_empty()).map(str::to_owned)
@@ -156,6 +171,7 @@ pub(crate) fn platform_text(event: &winit::event::KeyEvent) -> Option<String> {
 
 /// The modifiers the platform spent producing `text` ([`platform_text`]), for
 /// `PhysicalInput::Key::consumed_mods`, measured against the key's unmodified text.
+#[cfg(not(target_os = "ios"))]
 pub(crate) fn consumed_mods(event: &winit::event::KeyEvent, text: Option<&str>, mods: Mods) -> Mods {
     consumed_from(cfg!(target_os = "windows"), mods, text, unmodified_text(event).as_deref())
 }
@@ -166,6 +182,7 @@ pub(crate) fn consumed_mods(event: &winit::event::KeyEvent, text: Option<&str>, 
 /// which is Ctrl there) and Alt are spent, and Shift too when it is held and the text differs.
 /// `logo` is never spent, and nothing is without text or for control text (Enter's `"\r"`,
 /// Tab's `"\t"`, Backspace, Escape, Delete), so Alt+Enter keeps Alt and Shift+Tab keeps Shift.
+#[cfg(any(test, not(target_os = "ios")))]
 pub(crate) fn consumed_from(windows: bool, mods: Mods, text: Option<&str>, unmodified: Option<&str>) -> Mods {
     let Some(text) = text.filter(|t| !t.chars().any(char::is_control)) else { return Mods::default() };
     let differs = unmodified != Some(text);
@@ -176,6 +193,7 @@ pub(crate) fn consumed_from(windows: bool, mods: Mods, text: Option<&str>, unmod
 }
 
 /// The text `event`'s key types with no modifiers, as [`key_base`] reads it.
+#[cfg(not(target_os = "ios"))]
 fn unmodified_text(event: &winit::event::KeyEvent) -> Option<String> {
     #[cfg(any(target_os = "macos", target_os = "windows", target_os = "linux"))]
     {
@@ -196,6 +214,7 @@ fn unmodified_text(event: &winit::event::KeyEvent) -> Option<String> {
 
 /// The character `event`'s key types under the current layout with no modifiers, for
 /// `Tx::key_base`.
+#[cfg(not(target_os = "ios"))]
 pub(crate) fn key_base(event: &winit::event::KeyEvent, m: ModifiersState) -> Option<char> {
     #[cfg(any(target_os = "macos", target_os = "windows", target_os = "linux"))]
     {
@@ -285,11 +304,11 @@ pub(super) fn map_web_winit_key(
     (ev, web_key_base(logical, mods))
 }
 
-#[cfg(all(test, not(target_os = "ios")))]
+#[cfg(test)]
 #[path = "keys_tests.rs"]
 mod layout_tests;
 
-#[cfg(test)]
+#[cfg(all(test, not(target_os = "ios")))]
 mod tests {
     use super::*;
     use winit::keyboard::NamedKey;

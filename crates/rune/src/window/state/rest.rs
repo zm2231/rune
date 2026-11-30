@@ -18,18 +18,24 @@
 //! oversized node/paint/memo buffers, and companion thread-local caches (`RuntimeCore::rest`).
 //! Then the app's `App::on_rest` runs, for its own caches.
 
+#[cfg(not(target_os = "ios"))]
 use std::time::Duration;
 
+#[cfg(not(target_os = "ios"))]
 use crate::machine::Effects;
+#[cfg(not(target_os = "ios"))]
 use crate::time::Instant;
 
 /// How long a window or overlay draws nothing before it gives back what its screen doesn't use.
+#[cfg(not(target_os = "ios"))]
 pub(crate) const REST_AFTER: Duration = Duration::from_secs(10);
 /// The same while the system says memory is low.
+#[cfg(not(target_os = "ios"))]
 pub(crate) const PRESSED_AFTER: Duration = Duration::from_secs(1);
 
 /// What the renderer may hold that a rest gives back.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[cfg(not(target_os = "ios"))]
 pub(crate) enum Rest {
     /// Nothing: nothing drawn since the surface opened, or since it went out of sight.
     #[default]
@@ -42,6 +48,7 @@ pub(crate) enum Rest {
 
 /// What happened to the window or overlay.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[cfg(not(target_os = "ios"))]
 pub(crate) enum RestEvent {
     /// A frame reached the screen at `now`; `low` is the system saying memory is low.
     Drew { now: Instant, low: bool },
@@ -53,6 +60,7 @@ pub(crate) enum RestEvent {
 
 /// What a transition asks for (`Host::give_back` / `OverlayCore::give_back`).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[cfg(not(target_os = "ios"))]
 pub(crate) enum RestEffect {
     /// What the screen on show doesn't use.
     GiveBackUnused,
@@ -60,8 +68,10 @@ pub(crate) enum RestEffect {
     GiveBackAll,
 }
 
+#[cfg(not(target_os = "ios"))]
 impl Rest {
     /// When the loop must wake to give back.
+    #[cfg(not(target_os = "ios"))]
     pub(crate) fn deadline(self) -> Option<Instant> {
         match self {
             Rest::Drawing { due } => Some(due),
@@ -72,6 +82,7 @@ impl Rest {
 
 /// The one transition. A drawn frame sets the deadline afresh; the deadline passing gives back
 /// what the screen doesn't use, once; going out of sight gives back everything, once.
+#[cfg(not(target_os = "ios"))]
 pub(crate) fn step(state: &mut Rest, event: RestEvent) -> Effects<RestEffect> {
     use RestEvent as E;
     match (*state, event) {
@@ -98,7 +109,7 @@ pub(crate) fn low_memory() -> bool {
     event != 0 && unsafe { QueryMemoryResourceNotification(event as _, &mut low) } != 0 && low != 0
 }
 
-#[cfg(not(target_os = "windows"))]
+#[cfg(not(any(target_os = "windows", target_os = "ios")))]
 pub(crate) fn low_memory() -> bool { false }
 /// Whether `give_back(false)` (visible idle rest after [`REST_AFTER`]) should issue one
 /// non-blocking `Device::poll(Poll)` before trimming renderer caches.
@@ -108,8 +119,11 @@ pub(crate) fn low_memory() -> bool { false }
 /// until the next submit or poll, and polling on macOS is a non-blocking shared-event read
 /// with no DX12 post-poll penalty. Elsewhere, poll only when recyclable oversized staging
 /// chunks are in flight (avoiding the 4–9 ms Intel Iris Xe DX12 post-poll cost).
+#[cfg(not(target_os = "ios"))]
 pub(crate) const fn should_poll_on_idle_rest(is_macos: bool, oversized_in_flight: bool) -> bool {
     is_macos || oversized_in_flight
 }
 
-pub(crate) use super::heap_trim::{maybe_trim_heap, set_trim_enabled as set_heap_trim_enabled};
+pub(crate) use super::heap_trim::set_trim_enabled as set_heap_trim_enabled;
+#[cfg(not(target_os = "ios"))]
+pub(crate) use super::heap_trim::maybe_trim_heap;

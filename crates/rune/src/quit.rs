@@ -33,16 +33,19 @@ pub(crate) enum State {
     /// The app runs.
     Running,
     /// A quit started; the windows' hooks are owed or ran, and what follows the exit.
+    #[cfg(not(target_os = "ios"))]
     Quitting(Hooks, After),
     /// The session ends now (a logoff): the windows closed as their close buttons would, and
     /// the loop is ending.
+    #[cfg(not(target_os = "ios"))]
     Closed,
     /// The loop ended.
+    #[cfg(not(target_os = "ios"))]
     Done,
 }
 
 /// The windows' `App::on_quit` hooks, for a quit.
-#[cfg(not(target_arch = "wasm32"))]
+#[cfg(not(any(target_arch = "wasm32", target_os = "ios")))]
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum Hooks {
     /// Not run yet.
@@ -59,7 +62,7 @@ pub(crate) enum After {
     Relaunch,
 }
 
-#[cfg(not(target_arch = "wasm32"))]
+#[cfg(not(any(target_arch = "wasm32", target_os = "ios")))]
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum Event {
     /// Something asks to quit: `Tx::quit` or `Tx::relaunch`, the last window closing, macOS
@@ -77,7 +80,7 @@ pub(crate) enum Event {
 }
 
 /// What the loop does for a step, in order.
-#[cfg(not(target_arch = "wasm32"))]
+#[cfg(not(any(target_arch = "wasm32", target_os = "ios")))]
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum Effect {
     /// Every open window runs `App::on_quit`, then the loop sends `Event::HooksRan`.
@@ -89,7 +92,7 @@ pub(crate) enum Effect {
     Relaunch,
 }
 
-#[cfg(not(target_arch = "wasm32"))]
+#[cfg(not(any(target_arch = "wasm32", target_os = "ios")))]
 pub(crate) fn step(state: State, event: Event) -> (State, Vec<Effect>) {
     use {Effect::*, Event::*, State::*};
     let close = |ending: bool| if ending { vec![CloseAndExit] } else { vec![] };
@@ -149,7 +152,7 @@ pub fn orderly_exit() {
 }
 
 /// The app's last step before a fast exit: its `fast_exit`, or nothing; none for an orderly exit.
-#[cfg(not(target_arch = "wasm32"))]
+#[cfg(not(any(target_arch = "wasm32", target_os = "ios")))]
 pub(crate) fn fast_exit_hook() -> Option<fn()> {
     if ORDERLY.load(std::sync::atomic::Ordering::Relaxed) { return None; }
     Some(FAST_EXIT.get().copied().unwrap_or(|| {}))
@@ -157,7 +160,7 @@ pub(crate) fn fast_exit_hook() -> Option<fn()> {
 /// A fast exit, once the windows' hooks ran and the loop is ending: what must leave the system
 /// tidy goes in order (the clipboard's hand-over, tray icons, a relaunch), then the app's
 /// `last`, then the process ends without dropping a window, a device or an allocation.
-#[cfg(not(target_arch = "wasm32"))]
+#[cfg(not(any(target_arch = "wasm32", target_os = "ios")))]
 pub(crate) fn end_fast(last: fn()) -> ! {
     // The windows go now, not when the process's threads are torn down.
     #[cfg(target_os = "windows")]
@@ -210,7 +213,7 @@ pub(crate) fn end_process_with_code(code: i32) -> ! {
 }
 
 /// Steps the app's quit, returning what the loop must do.
-#[cfg(not(target_arch = "wasm32"))]
+#[cfg(not(any(target_arch = "wasm32", target_os = "ios")))]
 pub(crate) fn send(event: Event) -> Vec<Effect> {
     let mut state = STATE.lock().unwrap_or_else(|e| e.into_inner());
     let (next, effects) = step(*state, event);
@@ -225,10 +228,10 @@ pub(crate) fn send(event: Event) -> Vec<Effect> {
 
 /// A quit still running this long after it started says where it is on stderr, and again as long
 /// as it runs: the last step it reached and, on Windows, the threads still alive.
-#[cfg(not(target_arch = "wasm32"))]
+#[cfg(not(any(target_arch = "wasm32", target_os = "ios")))]
 const QUIT_REPORT_EVERY: std::time::Duration = std::time::Duration::from_secs(3);
 
-#[cfg(not(target_arch = "wasm32"))]
+#[cfg(not(any(target_arch = "wasm32", target_os = "ios")))]
 fn watch_quit() {
     let started = crate::time::now();
     std::thread::Builder::new().name("rune-quit-watch".into()).spawn(move || loop {
@@ -280,7 +283,7 @@ pub fn quitting() -> bool {
 /// session ends now and the windows must close) to `Windows`, and `request` wakes the loop on
 /// macOS when `applicationShouldTerminate:` defers to registered `App::on_quit_request` hooks.
 /// Once per process, on the UI thread.
-#[cfg(not(target_arch = "wasm32"))]
+#[cfg(not(any(target_arch = "wasm32", target_os = "ios")))]
 pub(crate) fn install(
     send: impl Fn(bool) -> bool + 'static,
     request: impl Fn() -> bool + 'static,
@@ -294,7 +297,7 @@ pub(crate) fn install(
 }
 
 /// Updates whether any live non-finished host currently has `App::on_quit_request` registered.
-#[cfg(not(target_arch = "wasm32"))]
+#[cfg(not(any(target_arch = "wasm32", target_os = "ios")))]
 pub(crate) fn set_has_quit_request_hooks(any: bool) {
     request::set_has_hooks(any);
     #[cfg(target_os = "macos")]
@@ -304,14 +307,14 @@ pub(crate) fn set_has_quit_request_hooks(any: bool) {
 }
 
 /// Whether an OS quit request is currently waiting for hosts' `on_quit_request` hooks to decide.
-#[cfg(not(target_arch = "wasm32"))]
+#[cfg(not(any(target_arch = "wasm32", target_os = "ios")))]
 pub(crate) fn quit_request_asking() -> bool {
     request::is_asking()
 }
 
 /// Records the hooks' combined decision (`true` = allow quit, `false` = defer) for an in-flight
 /// macOS `NSTerminateLater` quit request and schedules the single common-mode reply.
-#[cfg(not(target_arch = "wasm32"))]
+#[cfg(not(any(target_arch = "wasm32", target_os = "ios")))]
 pub(crate) fn finish_quit_request(allow: bool) {
     #[cfg(target_os = "macos")]
     mac::finish_quit_request(allow);
@@ -322,7 +325,7 @@ pub(crate) fn finish_quit_request(allow: bool) {
 /// Notifies the quit-request machine that a programmatic quit/relaunch or last-window exit is
 /// starting. Returns `true` when a pending macOS `NSTerminateLater` reply was upgraded to YES
 /// and will end the app, so the caller should skip a redundant `event_loop.exit()`.
-#[cfg(not(target_arch = "wasm32"))]
+#[cfg(not(any(target_arch = "wasm32", target_os = "ios")))]
 pub(crate) fn programmatic_quit() -> bool {
     #[cfg(target_os = "macos")]
     { mac::programmatic_quit() }
@@ -333,7 +336,7 @@ pub(crate) fn programmatic_quit() -> bool {
 /// Whether the event loop is inside one of its handlers, on the UI thread: a session message
 /// that arrives then (from a modal loop the handler runs) can't run the windows' hooks, and on
 /// macOS a queued `replyToApplicationShouldTerminate:` waits until the outermost handler returns.
-#[cfg(not(target_arch = "wasm32"))]
+#[cfg(not(any(target_arch = "wasm32", target_os = "ios")))]
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum Loop {
     Idle,
@@ -342,20 +345,21 @@ pub(crate) enum Loop {
 
 #[cfg(not(target_arch = "wasm32"))]
 thread_local! {
+    #[cfg(not(target_os = "ios"))]
     static LOOP: std::cell::Cell<Loop> = const { std::cell::Cell::new(Loop::Idle) };
 }
 
 /// Marks the loop handling an event until the guard drops.
-#[cfg(not(target_arch = "wasm32"))]
+#[cfg(not(any(target_arch = "wasm32", target_os = "ios")))]
 pub(crate) fn handling() -> Handling { Handling(LOOP.replace(Loop::Handling)) }
 
 #[cfg(any(target_os = "windows", target_os = "macos"))]
 pub(crate) fn loop_state() -> Loop { LOOP.get() }
 
-#[cfg(not(target_arch = "wasm32"))]
+#[cfg(not(any(target_arch = "wasm32", target_os = "ios")))]
 pub(crate) struct Handling(Loop);
 
-#[cfg(not(target_arch = "wasm32"))]
+#[cfg(not(any(target_arch = "wasm32", target_os = "ios")))]
 impl Drop for Handling {
     fn drop(&mut self) {
         LOOP.set(self.0);

@@ -214,6 +214,7 @@ impl EdgeScroll {
     }
 
     /// Stepping, or about to: not idle, nor resting at an end.
+    #[cfg(not(target_os = "ios"))]
     pub(in crate::runtime) fn running(&self) -> bool { matches!(self.state, State::Running { .. } | State::Laying { .. }) }
 }
 

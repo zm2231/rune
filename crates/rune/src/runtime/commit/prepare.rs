@@ -11,13 +11,16 @@ use super::*;
 
 /// The most prepared layouts no view holds may take in the layout cache, by the cache's own count
 /// (`LAYOUT_PER_BYTE`): about one transcript screen.
+#[cfg(not(target_os = "ios"))]
 pub(crate) const PREPARE_BYTES: usize = 1 << 20;
 
+#[cfg(not(target_os = "ios"))]
 struct PrepareView<'a, S: 'static> {
     state: &'a S,
     view: fn(&S, &mut Cx<S>) -> El,
 }
 
+#[cfg(not(target_os = "ios"))]
 impl<S: 'static> ViewDriver for PrepareView<'_, S> {
     fn states_ref(&self) -> crate::states::StatesRef<'_> {
         crate::states::StatesRef::one(handler_state_ref(self.state))
@@ -32,11 +35,13 @@ impl<S: 'static> ViewDriver for PrepareView<'_, S> {
 
 impl<S: 'static> Runtime<S> {
     /// Whether an idle turn has a view to prepare for this window.
+    #[cfg(not(target_os = "ios"))]
     pub(crate) fn text_idle_owed(&self) -> bool {
         Tx::prepare_owed::<S>()
     }
 
     /// One idle turn's text work: the view asked to be prepared, if any; true while more is owed.
+    #[cfg(not(target_os = "ios"))]
     pub(crate) fn text_idle_turn(&mut self) -> bool {
         if let Some((view, size)) = Tx::take_prepared::<S>() {
             self.prepare_text(view, size.unwrap_or(self.viewport));
@@ -46,6 +51,7 @@ impl<S: 'static> Runtime<S> {
 
     /// Measures `view` at `size` (points) with this window's text system and scratch everything
     /// else, then drops it. Returns the layouts it added.
+    #[cfg(not(target_os = "ios"))]
     pub(crate) fn prepare_text(&mut self, view: fn(&S, &mut Cx<S>) -> El, size: (f32, f32)) -> usize {
         let (core, app) = self.split_mut();
         let prepare = PrepareView { state: &*app.state, view };
@@ -54,6 +60,7 @@ impl<S: 'static> Runtime<S> {
 }
 
 impl RuntimeCore {
+    #[cfg(not(target_os = "ios"))]
     pub(super) fn prepare_text_with(&mut self, app: &dyn ViewDriver, size: (f32, f32)) -> usize {
         let before = self.text.layout_keys();
         let (mut nodes, mut spare_nodes, mut layout) = (Vec::new(), Vec::new(), LayoutEngine::new());

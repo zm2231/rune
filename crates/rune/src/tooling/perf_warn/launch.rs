@@ -7,7 +7,7 @@
 use std::{sync::Mutex, time::{Duration, Instant}};
 
 /// The app's share of the first frame, in ms, before it warns.
-#[cfg(all(debug_assertions, not(target_arch = "wasm32")))]
+#[cfg(all(debug_assertions, not(any(target_arch = "wasm32", target_os = "ios"))))]
 const APP_MS: f64 = 100.0;
 
 #[cfg(all(debug_assertions, not(target_arch = "wasm32")))]
@@ -17,14 +17,15 @@ struct Launch {
     run: Option<(Instant, Option<Duration>)>,
     init: Option<Duration>,
     view: Option<Duration>,
+    #[cfg(not(target_os = "ios"))]
     done: bool,
 }
 
 #[cfg(all(debug_assertions, not(target_arch = "wasm32")))]
-static LAUNCH: Mutex<Launch> = Mutex::new(Launch { run: None, init: None, view: None, done: false });
+static LAUNCH: Mutex<Launch> = Mutex::new(Launch { run: None, init: None, view: None, #[cfg(not(target_os = "ios"))] done: false });
 
 /// `App::run` starts a window.
-#[cfg(not(target_arch = "wasm32"))]
+#[cfg(not(any(target_arch = "wasm32", target_os = "ios")))]
 #[inline(always)]
 pub(crate) fn run_starts() {
     #[cfg(debug_assertions)]
@@ -76,7 +77,7 @@ impl Drop for FirstView {
 }
 
 /// The first window's first frame is ready.
-#[cfg(not(target_arch = "wasm32"))]
+#[cfg(not(any(target_arch = "wasm32", target_os = "ios")))]
 #[inline(always)]
 pub(crate) fn first_frame() {
     #[cfg(debug_assertions)]
@@ -95,7 +96,7 @@ pub(crate) fn first_frame() {
 /// The warning for a first frame `total` ms after the process started, `setup` ms of it in
 /// `main` before `run`, `init` in `init` and `view` in the first view build; none while the
 /// app's parts stay under `APP_MS`.
-#[cfg(all(debug_assertions, not(target_arch = "wasm32")))]
+#[cfg(all(debug_assertions, not(any(target_arch = "wasm32", target_os = "ios"))))]
 pub(crate) fn report(setup: f64, init: f64, view: f64, total: f64) -> Option<String> {
     if setup + init + view <= APP_MS { return None }
     let rune = (total - setup - init - view).max(0.0);

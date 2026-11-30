@@ -25,6 +25,7 @@
 /// decodes the stored pixels, blends, and encodes the result — which is the space Rune's own
 /// blending there works in. The linear view `srgb_blend(true)` draws into needs no conversion at
 /// all, so the fade is the same on both; a fully faded pixel is clear either way.
+#[cfg(not(target_os = "ios"))]
 pub(crate) struct CsdCorners {
     pipeline: wgpu::RenderPipeline,
     format: wgpu::TextureFormat,
@@ -33,7 +34,9 @@ pub(crate) struct CsdCorners {
     prepared: Option<(f32, (u32, u32))>,
 }
 
+#[cfg(not(target_os = "ios"))]
 impl CsdCorners {
+    #[cfg(not(target_os = "ios"))]
     pub fn new(device: &wgpu::Device, format: wgpu::TextureFormat) -> Self {
         let shader = device.create_shader_module(wgpu::ShaderModuleDescriptor {
             label: Some("rounded corners"),
@@ -129,13 +132,16 @@ struct Vertex {
     }
 
     /// The format it draws into: a surface that changed its format needs another pass.
+    #[cfg(not(target_os = "ios"))]
     pub fn format(&self) -> wgpu::TextureFormat { self.format }
 
     /// Whether it already clears `size` with arcs of `radius` device pixels.
+    #[cfg(not(target_os = "ios"))]
     pub fn is_prepared_for(&self, size: (u32, u32), radius: f32) -> bool { self.prepared == Some((radius, size)) }
 
     /// Writes the two bottom corner squares of a `size` target, whose arcs have `radius` device
     /// pixels. A radius of zero draws nothing: production never asks for one (`window::surface::corners`).
+    #[cfg(not(target_os = "ios"))]
     pub fn prepare(&mut self, queue: &wgpu::Queue, size: (u32, u32), radius: f32) {
         if self.is_prepared_for(size, radius) || radius <= 0. { return; }
         let (width, height) = (size.0.max(1) as f32, size.1.max(1) as f32);
@@ -161,6 +167,7 @@ struct Vertex {
 
     /// Fades out what lies outside the arcs, leaving every other pixel of `target` as it was
     /// drawn: it is a premultiplied composition, before a straight-alpha surface converts it.
+    #[cfg(not(target_os = "ios"))]
     pub fn draw(&self, encoder: &mut wgpu::CommandEncoder, target: &wgpu::TextureView) {
         if self.prepared.is_none() {
             return;

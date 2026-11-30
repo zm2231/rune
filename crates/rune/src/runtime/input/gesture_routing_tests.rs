@@ -96,6 +96,7 @@ fn an_unfocused_release_in_a_modal_stays_inside_it() {
 }
 
 #[test]
+#[cfg(not(target_os = "ios"))]
 fn a_ctrl_wheel_pinches_only_where_a_magnify_handler_is() {
     let mut rt = Runtime::new(State::default(), view, (100.0, 100.0), Env::new(true, 1.0));
     rt.frame(0.0);
@@ -109,6 +110,7 @@ fn a_ctrl_wheel_pinches_only_where_a_magnify_handler_is() {
 }
 
 #[test]
+#[cfg(not(target_os = "ios"))]
 fn ctrl_wheel_line_ticks_scale_by_chrome_step_and_round_trip() {
     let mut rt = Runtime::new(State::default(), view, (100.0, 100.0), Env::new(true, 1.0));
     rt.frame(0.0);

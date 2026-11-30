@@ -1,5 +1,7 @@
 use super::*;
+#[cfg(not(target_os = "ios"))]
 use winit::dpi::PhysicalPosition;
+#[cfg(not(target_os = "ios"))]
 use winit::event::MouseScrollDelta::{LineDelta, PixelDelta};
 
 #[test]
@@ -362,6 +364,7 @@ fn wheel_walk_all(acts: &[WAct], len: usize, prefix: &mut Vec<WAct>) {
 }
 
 #[test]
+#[cfg(not(target_os = "ios"))]
 fn shift_turns_only_a_purely_vertical_wheel() {
     let wheel_delta = |delta, scale, shift| wheel_delta(delta, scale, shift, LINE_POINTS);
     assert_eq!(wheel_delta(LineDelta(0.0, -1.0), 2.0, false), (0.0, -LINE_POINTS));

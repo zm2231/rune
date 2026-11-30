@@ -342,7 +342,7 @@ impl Renderer {
 }
 
 /// A window's or overlay's surface draws with `gpu`, which `warm_gpu` then leaves alone.
-#[cfg(not(target_arch = "wasm32"))]
+#[cfg(not(any(target_arch = "wasm32", target_os = "ios")))]
 pub(crate) fn surface_gpu(gpu: &std::sync::Arc<super::Gpu>) {
     #[cfg(not(any(target_os = "macos", target_arch = "wasm32")))]
     super::prewarm::surface_gpu(gpu);

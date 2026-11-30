@@ -55,6 +55,7 @@ type Sink<T> = Arc<dyn Fn(T) + Send + Sync>;
 #[cfg(not(target_arch = "wasm32"))]
 pub(crate) trait Glue {
     /// Something else (the app itself) already handles these events.
+    #[cfg(not(target_os = "ios"))]
     fn handled_elsewhere(&self) -> bool;
     /// Makes Rune's handler the one; false when it can't (off the main thread, another platform).
     fn install(&self) -> bool;
@@ -68,6 +69,7 @@ enum Funnel<T> {
     /// whose app has the hook, as on Windows before the loop starts.
     Unprepared { kept: Vec<T> },
     /// The platform handler is Rune's; deliveries wait here for the first window with the hook.
+    #[cfg_attr(target_os = "ios", allow(dead_code))]
     Launch { kept: Vec<T> },
     /// A window listens: deliveries go to the first one still running, in start order. Nothing
     /// waits for a later window, including after every window has started.
@@ -96,6 +98,7 @@ impl<T: Send + 'static> Inbox<T> {
 
     /// Before the event loop: install the handler and keep deliveries until a window listens,
     /// unless something else handles them already.
+    #[cfg(not(target_os = "ios"))]
     pub(crate) fn prepare(&self, glue: &dyn Glue) {
         let mut state = self.state.lock().unwrap();
         state.funnel = match std::mem::replace(&mut state.funnel, Funnel::Closed) {
@@ -252,6 +255,7 @@ struct NativeUrl;
 
 #[cfg(not(target_arch = "wasm32"))]
 impl Glue for NativeUrl {
+    #[cfg(not(target_os = "ios"))]
     fn handled_elsewhere(&self) -> bool { platform::handled_elsewhere() }
     fn install(&self) -> bool { platform::install() }
     fn remove(&self) { platform::remove() }
@@ -262,13 +266,14 @@ struct NativeFiles;
 
 #[cfg(not(target_arch = "wasm32"))]
 impl Glue for NativeFiles {
+    #[cfg(not(target_os = "ios"))]
     fn handled_elsewhere(&self) -> bool { platform::files_handled_elsewhere() }
     fn install(&self) -> bool { platform::files_install() }
     fn remove(&self) { platform::files_remove() }
 }
 
 /// Before the event loop starts (see the module docs).
-#[cfg(not(target_arch = "wasm32"))]
+#[cfg(not(any(target_arch = "wasm32", target_os = "ios")))]
 pub(crate) fn prepare() {
     INBOX.prepare(&NativeUrl);
     FILES_INBOX.prepare(&NativeFiles);
@@ -324,9 +329,11 @@ use mac as platform;
 /// `org.freedesktop.Application.Open`. iOS: the scene delegate is handed the links, and no files.
 #[cfg(any(target_os = "windows", target_os = "linux", target_os = "ios"))]
 mod platform {
+    #[cfg(not(target_os = "ios"))]
     pub(super) fn handled_elsewhere() -> bool { false }
     pub(super) fn install() -> bool { true }
     pub(super) fn remove() {}
+    #[cfg(not(target_os = "ios"))]
     pub(super) fn files_handled_elsewhere() -> bool { false }
     pub(super) fn files_install() -> bool { cfg!(target_os = "linux") }
     pub(super) fn files_remove() {}

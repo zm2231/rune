@@ -23,6 +23,7 @@ const CLAIM_WAIT: std::time::Duration = std::time::Duration::from_secs(1);
 
 /// Starts this app again, to go on once this process has exited. Errors are logged: the app
 /// is quitting either way.
+#[cfg(not(target_os = "ios"))]
 pub(crate) fn spawn() {
     #[cfg(not(target_arch = "wasm32"))]
     if let Err(e) = start(crate::tooling::without_relaunch_drops(std::env::args_os().skip(1).collect()), AFTER, None) {
@@ -47,7 +48,7 @@ pub(crate) fn handed_from() -> Option<u32> {
     std::env::var_os(HANDED).and_then(|v| v.to_str().and_then(|v| v.parse::<u32>().ok())).filter(|pid| *pid != std::process::id())
 }
 
-#[cfg(not(target_arch = "wasm32"))]
+#[cfg(not(any(target_arch = "wasm32", target_os = "ios")))]
 fn start(args: Vec<std::ffi::OsString>, wait_var: &str, token: Option<&str>) -> std::io::Result<()> {
     use std::process::{Command, Stdio};
     let exe = std::env::current_exe()?;

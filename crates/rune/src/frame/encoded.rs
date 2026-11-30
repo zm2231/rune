@@ -134,7 +134,7 @@ impl FrameReports {
         Some(seq)
     }
 
-    #[cfg(not(target_arch = "wasm32"))]
+    #[cfg(not(any(target_arch = "wasm32", target_os = "ios")))]
     pub(crate) fn unchanged(&mut self, presents_at: Option<Instant>) {
         let Some(r) = self.0.as_mut() else { return };
         if r.hook.is_some() {

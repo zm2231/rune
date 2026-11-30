@@ -16,6 +16,7 @@ use crate::time::Instant;
 pub(crate) enum LoopFrame {
     #[default]
     Loops,
+    #[cfg(not(target_os = "ios"))]
     Woken,
     Touched,
 }
@@ -24,6 +25,7 @@ impl LoopFrame {
     /// Something other than its own frames or an app wake reached the window or view.
     pub(crate) fn touched(&mut self) { *self = LoopFrame::Touched; }
 
+    #[cfg(not(target_os = "ios"))]
     pub(crate) fn woke(&mut self) {
         if *self == LoopFrame::Loops { *self = LoopFrame::Woken; }
     }

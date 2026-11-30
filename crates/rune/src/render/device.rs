@@ -12,7 +12,7 @@ pub struct Gpu {
     pub device: wgpu::Device,
     pub queue: wgpu::Queue,
     /// Cached adapter backend so per-frame checks avoid `adapter.get_info()` heap allocations.
-    #[cfg(not(target_arch = "wasm32"))]
+    #[cfg(not(any(target_arch = "wasm32", target_os = "ios")))]
     pub(super) backend: wgpu::Backend,
     /// Shared device-lost and uncaptured-error callback state (`gpu_loss`).
     pub(super) callbacks: super::gpu_loss::GpuCallbacks,
@@ -626,7 +626,7 @@ impl Gpu {
         Ok((adapter, policy, compositor))
     }
 
-    #[cfg(not(target_arch = "wasm32"))]
+    #[cfg(not(any(target_arch = "wasm32", target_os = "ios")))]
     pub(super) fn pick_software_adapter(
         instance: &wgpu::Instance,
         surface: Option<&wgpu::Surface<'_>>,
@@ -747,20 +747,20 @@ pub(crate) fn discard_prewarm() {
 
 /// Non-blocking early cancellation called when the event loop starts exiting so in-flight GPU
 /// warm-up skips follow-up shader/frame/done work while windows tear down.
-#[cfg(not(target_arch = "wasm32"))]
+#[cfg(not(any(target_arch = "wasm32", target_os = "ios")))]
 pub(crate) fn cancel_prewarm() {
     prewarm::cancel();
 }
 
 /// Cancels any in-flight GPU warm-up and waits up to `SHUTDOWN_TIMEOUT` for its worker
 /// threads to exit before process teardown.
-#[cfg(not(target_arch = "wasm32"))]
+#[cfg(not(any(target_arch = "wasm32", target_os = "ios")))]
 pub(crate) fn shutdown_prewarm() -> super::warm_machine::ShutdownOutcome {
     prewarm::shutdown(super::warm_machine::SHUTDOWN_TIMEOUT)
 }
 
 /// Re-opens a cleanly drained warm-up slot when a new event loop starts in the same process.
-#[cfg(not(target_arch = "wasm32"))]
+#[cfg(not(any(target_arch = "wasm32", target_os = "ios")))]
 pub(crate) fn reopen_prewarm() {
     prewarm::reopen();
 }

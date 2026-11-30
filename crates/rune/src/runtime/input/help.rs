@@ -360,6 +360,7 @@ impl RuntimeCore {
 
     /// Whether the current pointer position changes what the tooltip machine sees, so a host
     /// that skips frames for unchanged pixels still starts, hides or switches a tooltip.
+    #[cfg(not(target_os = "ios"))]
     pub(in crate::runtime) fn help_changes(&self) -> bool {
         let tip = &self.pointer.help.state;
         if self.pointer.native_help(self.commit.defaults.help.is_some())

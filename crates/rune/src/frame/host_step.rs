@@ -53,6 +53,7 @@ pub(crate) enum Gate {
     Draw,
     /// Resting window or overlay woken only by a due timer: step first, and skip acquisition
     /// and presentation when nothing visible changed.
+    #[cfg_attr(target_os = "ios", allow(dead_code))]
     QuietTimer,
     /// Multi-window tooling host whose runtime step already ran before compositing visible
     /// windows in z-order.
@@ -654,13 +655,13 @@ pub(crate) fn prepare_gpu_resources(
 /// Vulkan device keep extra command buffers live (growing Mesa ANV's non-shrinking binding-table
 /// pool). D3D12 skips this to avoid Intel Iris Xe's post-poll cost, Metal uses Rune's native
 /// backend, and lost devices skip it so `poll` is never entered on a known-dead device.
-#[cfg(not(target_arch = "wasm32"))]
+#[cfg(not(any(target_arch = "wasm32", target_os = "ios")))]
 #[inline]
 pub(crate) const fn should_poll_after_encoder(backend: wgpu::Backend, lost: bool) -> bool {
     matches!(backend, wgpu::Backend::Vulkan) && !lost
 }
 
-#[cfg(not(target_arch = "wasm32"))]
+#[cfg(not(any(target_arch = "wasm32", target_os = "ios")))]
 #[inline]
 fn create_frame_encoder_with<E>(
     backend: wgpu::Backend,
@@ -685,7 +686,7 @@ fn create_frame_encoder_with<E>(
 /// Taking the encoder before polling matters on NVIDIA Vulkan, where the preceding frame is often
 /// still in flight when `prepare_render` starts and polling before `create_command_encoder`
 /// causes per-submission command-buffer allocation churn.
-#[cfg(not(target_arch = "wasm32"))]
+#[cfg(not(any(target_arch = "wasm32", target_os = "ios")))]
 #[inline]
 pub(crate) fn create_frame_encoder(gpu: &Gpu) -> wgpu::CommandEncoder {
     create_frame_encoder_with(

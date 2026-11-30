@@ -237,6 +237,7 @@ fn a_handles_minimize_and_focus_are_last_wins_and_hide_close_or_open_cancel_it()
 }
 
 #[test]
+#[cfg(not(target_os = "ios"))]
 fn a_standard_close_or_minimize_key_acts_only_when_no_handler_takes_it() {
     use crate::runtime::Unhandled;
     use crate::{Key, KeyEvent, Mods, PhysicalInput, PhysicalKeyCode as Code};
@@ -304,6 +305,7 @@ fn updates_that_change_nothing_build_nothing() {
 }
 
 #[test]
+#[cfg(not(target_os = "ios"))]
 fn an_update_that_changes_nothing_still_delivers_its_requests() {
     let mut rt = Runtime::new(0u32, counted, (100.0, 100.0), Env::default());
     rt.frame(0.0);
@@ -334,6 +336,7 @@ fn an_unchanging_updates_next_frame_timer_survives_a_frame() {
 }
 
 #[test]
+#[cfg(not(target_os = "ios"))]
 fn a_hidden_window_drains_its_inbox_on_wake_and_shows_it_when_reopened() {
     #[derive(Default)]
     struct Lock { inbox: Option<std::sync::mpsc::Receiver<u32>>, locked: u32 }
@@ -371,6 +374,7 @@ fn a_hidden_window_drains_its_inbox_on_wake_and_shows_it_when_reopened() {
 /// An update's `wake_after`, delivered while no frame draws (hidden, covered, asleep or
 /// minimised), arms its timer on the next hidden poll.
 #[test]
+#[cfg(not(target_os = "ios"))]
 fn an_update_arriving_without_frames_arms_its_timer() {
     let mut rt = Runtime::new(0_u32, |_: &u32, _: &mut Cx<u32>| el(), (100.0, 100.0), Env { system_dark: true, scale: 1.0 });
     rt.poll = Some(|polls: &mut u32, _, _: &mut Tx| { *polls += 1; false });
@@ -411,6 +415,7 @@ fn a_hidden_timer_polls_without_building_the_view() {
 }
 
 #[test]
+#[cfg(not(target_os = "ios"))]
 fn app_handle_set_color_scheme_coalesces_wakes_and_takes_independently() {
     let app = App::new(spec());
     let handle = app.handle();

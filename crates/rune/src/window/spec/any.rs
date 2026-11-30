@@ -30,7 +30,7 @@ impl AnyWindowSpec {
     #[cfg(target_os = "ios")]
     pub(crate) fn entry(self) -> crate::platform::ios::Entry { self.0.entry() }
 
-    #[cfg(not(target_arch = "wasm32"))]
+    #[cfg(not(any(target_arch = "wasm32", target_os = "ios")))]
     pub(crate) fn start(self, inherited: crate::tooling::Args, cx: crate::window::Start<'_>) -> Option<Box<dyn crate::window::AnyHost>> {
         self.0.start(inherited, cx)
     }
@@ -46,7 +46,7 @@ trait ErasedWindow {
     fn resolve_args(&mut self, inherited: crate::tooling::Args) -> crate::tooling::Args;
     fn headless(self: Box<Self>, args: crate::tooling::Args, scale: f32) -> Result<(), crate::tooling::StartError>;
     fn desktop(self: Box<Self>, args: &crate::tooling::Args, selected: bool, scale: f32) -> Box<dyn crate::desktop::Member>;
-    #[cfg(not(target_arch = "wasm32"))]
+    #[cfg(not(any(target_arch = "wasm32", target_os = "ios")))]
     fn start(self: Box<Self>, inherited: crate::tooling::Args, cx: crate::window::Start<'_>) -> Option<Box<dyn crate::window::AnyHost>>;
     #[cfg(target_os = "ios")]
     fn entry(self: Box<Self>) -> crate::platform::ios::Entry;
@@ -56,7 +56,7 @@ struct Erased<S: 'static> {
     spec: WindowSpec<S>,
     #[cfg_attr(all(target_arch = "wasm32", not(any(feature = "tooling", debug_assertions))), allow(dead_code))]
     handle: Option<crate::WindowHandle>,
-    #[cfg_attr(all(target_arch = "wasm32", not(any(feature = "tooling", debug_assertions))), allow(dead_code))]
+    #[cfg_attr(all(any(target_arch = "wasm32", target_os = "ios"), not(any(feature = "tooling", debug_assertions))), allow(dead_code))]
     secondary: bool,
 }
 
@@ -80,7 +80,7 @@ impl<S: 'static> ErasedWindow for Erased<S> {
         let Erased { spec, handle, secondary } = *self;
         Box::new(crate::desktop::Window::new(spec, handle, args, selected, !secondary, scale))
     }
-    #[cfg(not(target_arch = "wasm32"))]
+    #[cfg(not(any(target_arch = "wasm32", target_os = "ios")))]
     fn start(self: Box<Self>, inherited: crate::tooling::Args, cx: crate::window::Start<'_>) -> Option<Box<dyn crate::window::AnyHost>> {
         let inherited = secondary_args(self.secondary, &self.spec.key, inherited);
         crate::window::start(self.spec, self.handle, !self.secondary, inherited, cx)
@@ -89,7 +89,7 @@ impl<S: 'static> ErasedWindow for Erased<S> {
     fn entry(self: Box<Self>) -> crate::platform::ios::Entry { crate::platform::ios::entry(self.spec, self.handle) }
 }
 
-#[cfg(not(target_arch = "wasm32"))]
+#[cfg(not(any(target_arch = "wasm32", target_os = "ios")))]
 fn secondary_args(secondary: bool, key: &str, mut inherited: crate::tooling::Args) -> crate::tooling::Args {
     // A secondary window is not what --scene or --size describe unless --window selects it.
     if secondary && inherited.window.as_deref() != Some(key) {

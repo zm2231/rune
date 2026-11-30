@@ -253,6 +253,7 @@ fn opted_in_media_keys_reach_on_key_chord_key_up_and_bypass_text_fields() {
     assert!(!chord.matches(&KeyEvent::from(Key::Media(MediaKey::Play))));
 }
 
+#[cfg(not(target_os = "ios"))]
 #[test]
 fn host_keyboard_core_gates_media_keys_on_opt_in_and_delivers_physical_code() {
     use crate::input::host_events::{KeyInput, keyboard_core};

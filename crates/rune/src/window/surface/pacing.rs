@@ -7,18 +7,20 @@ use std::time::Duration;
 use crate::frame::surface_stats::SurfaceMeter;
 #[cfg(not(target_arch = "wasm32"))]
 use crate::render::Gpu;
-#[cfg(test)]
+#[cfg(all(test, not(target_os = "ios")))]
 use crate::runtime::Runtime;
+#[cfg(not(target_os = "ios"))]
 use crate::runtime::RuntimeCore;
 use crate::time::Instant;
 
 /// The runtime's next timer, on the wall clock that started with the host.
-#[cfg(test)]
+#[cfg(all(test, not(target_os = "ios")))]
 #[inline(always)]
 pub(crate) fn wall_wake_deadline<S>(rt: &Runtime<S>) -> Option<Instant> {
     wall_wake_deadline_core(rt.core())
 }
 
+#[cfg(not(target_os = "ios"))]
 fn wall_wake_deadline_core(rt: &RuntimeCore) -> Option<Instant> {
     rt.wall_start?.checked_add(Duration::try_from_secs_f64(rt.wake_deadline()?).ok()?)
 }
@@ -29,14 +31,14 @@ fn wall_wake_deadline_core(rt: &RuntimeCore) -> Option<Instant> {
 /// poll that keeps asking steps at most once per `TIMER_FRAME` and never spins the loop.
 /// Motion's own frames (a loop's step, a video's next picture) come when due: held a frame
 /// after each poll, they'd drift later every frame and drop one every half second.
-#[cfg(test)]
+#[cfg(all(test, not(target_os = "ios")))]
 #[inline(always)]
 pub(crate) fn timer_deadline<S>(rt: &Runtime<S>) -> Option<Instant> {
     timer_deadline_core(rt.core())
 }
 
 /// The runtime's next poll wake and when `poll` last ran, both on the host's wall clock.
-#[cfg(not(target_arch = "wasm32"))]
+#[cfg(not(any(target_arch = "wasm32", target_os = "ios")))]
 pub(crate) fn poll_wake_wall_core(rt: &RuntimeCore) -> Option<(Option<Instant>, Instant)> {
     let wall = |t: f64| rt.wall_start?.checked_add(Duration::try_from_secs_f64(t).ok()?);
     let due = rt.poll_wake_deadline().and_then(wall)?;
@@ -44,7 +46,7 @@ pub(crate) fn poll_wake_wall_core(rt: &RuntimeCore) -> Option<(Option<Instant>, 
 }
 
 /// The runtime's next motion-owned wake (loop step, video frame), on the host's wall clock.
-#[cfg(not(target_arch = "wasm32"))]
+#[cfg(not(any(target_arch = "wasm32", target_os = "ios")))]
 pub(crate) fn motion_wake_wall_core(rt: &RuntimeCore) -> Option<Instant> {
     let wall = |t: f64| rt.wall_start?.checked_add(Duration::try_from_secs_f64(t).ok()?);
     rt.motion_wake_deadline().and_then(wall)
@@ -53,13 +55,13 @@ pub(crate) fn motion_wake_wall_core(rt: &RuntimeCore) -> Option<Instant> {
 /// Like [`timer_deadline_core`], omitting `motion_wake_deadline` so ambient visual loops pause
 /// while a Wayland layer surface awaits its `wl_surface.frame` callback, while app timers
 /// (`Tx::wake_after`) still fire on schedule.
-#[cfg(not(target_arch = "wasm32"))]
+#[cfg(not(any(target_arch = "wasm32", target_os = "ios")))]
 pub(crate) fn poll_timer_deadline_core(rt: &RuntimeCore) -> Option<Instant> {
     let (polled, due) = poll_wake_wall_core(rt)?;
     Some(polled.map_or(due, |polled| due.max(polled + TIMER_FRAME)))
 }
 
-#[cfg(not(target_arch = "wasm32"))]
+#[cfg(not(any(target_arch = "wasm32", target_os = "ios")))]
 pub(crate) fn timer_deadline_core(rt: &RuntimeCore) -> Option<Instant> {
     poll_timer_deadline_core(rt).into_iter().chain(motion_wake_wall_core(rt)).min()
 }
@@ -68,7 +70,7 @@ pub(crate) fn timer_deadline_core(rt: &RuntimeCore) -> Option<Instant> {
 /// overlay's commit). A change after a quiet spell renders at once; later ones wait until
 /// `HIDDEN_REFRESH` has passed since the last render, so state that changes many times a
 /// second costs a few builds a second while nobody sees them.
-#[cfg(not(target_arch = "wasm32"))]
+#[cfg(not(any(target_arch = "wasm32", target_os = "ios")))]
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub(crate) enum HiddenPace {
     /// Nothing rendered since it was hidden: a change renders at once.
@@ -80,11 +82,11 @@ pub(crate) enum HiddenPace {
     Waiting { at: Instant },
 }
 
-#[cfg(not(target_arch = "wasm32"))]
+#[cfg(not(any(target_arch = "wasm32", target_os = "ios")))]
 pub(crate) const HIDDEN_REFRESH: Duration = Duration::from_millis(250);
 
 /// What happens to a hidden host's pace.
-#[cfg(not(target_arch = "wasm32"))]
+#[cfg(not(any(target_arch = "wasm32", target_os = "ios")))]
 #[derive(Clone, Copy, Debug)]
 pub(crate) enum PaceEvent {
     /// Its state changed at `now`.
@@ -97,9 +99,10 @@ pub(crate) enum PaceEvent {
     Reset,
 }
 
-#[cfg(not(target_arch = "wasm32"))]
+#[cfg(not(any(target_arch = "wasm32", target_os = "ios")))]
 impl HiddenPace {
     /// The pace after `event`, and whether a change renders now.
+    #[cfg(not(target_os = "ios"))]
     pub(crate) fn step(self, event: PaceEvent) -> (HiddenPace, bool) {
         match (self, event) {
             (pace, PaceEvent::Changed(now)) if pace.ready(now) => (pace.settled(), true),
@@ -112,6 +115,7 @@ impl HiddenPace {
     }
 
     /// A change that renders now stops any waiting.
+    #[cfg(not(target_os = "ios"))]
     fn settled(self) -> HiddenPace {
         match self {
             HiddenPace::Waiting { at } => HiddenPace::Rendered { at },
@@ -120,8 +124,10 @@ impl HiddenPace {
     }
 
     /// Whether a change at `now` renders now. Otherwise it waits for `deadline`.
+    #[cfg(not(target_os = "ios"))]
     pub(crate) fn changed(&mut self, now: Instant) -> bool { self.apply(PaceEvent::Changed(now)) }
     /// Whether a change at `now` would render at once.
+    #[cfg(not(target_os = "ios"))]
     pub(crate) fn ready(&self, now: Instant) -> bool {
         match *self {
             HiddenPace::Fresh => true,
@@ -129,6 +135,7 @@ impl HiddenPace {
         }
     }
     /// When the change that waits renders.
+    #[cfg(not(target_os = "ios"))]
     pub(crate) fn deadline(&self) -> Option<Instant> {
         match *self {
             HiddenPace::Waiting { at } => Some(at + HIDDEN_REFRESH),
@@ -136,12 +143,16 @@ impl HiddenPace {
         }
     }
     /// Whether the change that waits is due at `now`; it stops waiting either way it renders.
+    #[cfg(not(target_os = "ios"))]
     pub(crate) fn take_due(&mut self, now: Instant) -> bool { self.apply(PaceEvent::Due(now)) }
     /// A hidden frame rendered what had changed.
+    #[cfg(not(target_os = "ios"))]
     pub(crate) fn rendered(&mut self, now: Instant) { self.apply(PaceEvent::Rendered(now)); }
     /// Shown, the host draws its own frames; hidden again, the first change renders at once.
+    #[cfg(not(target_os = "ios"))]
     pub(crate) fn reset(&mut self) { self.apply(PaceEvent::Reset); }
 
+    #[cfg(not(target_os = "ios"))]
     fn apply(&mut self, event: PaceEvent) -> bool {
         let (next, render) = self.step(event);
         *self = next;
@@ -152,12 +163,13 @@ impl HiddenPace {
 /// Whether a timer asks for the frame after one just presented. Only a surface whose display
 /// link paces it (`next_frame` is its next tick) takes a timer due by then as a frame request;
 /// anywhere else the timer waits in `timer_deadline`, so it never turns the loop by itself.
-#[cfg(test)]
+#[cfg(all(test, not(target_os = "ios")))]
 #[inline(always)]
 pub(crate) fn timer_wants_frame<S>(rt: &Runtime<S>, next_frame: Option<Instant>) -> bool {
     timer_wants_frame_core(rt.core(), next_frame)
 }
 
+#[cfg(not(target_os = "ios"))]
 pub(crate) fn timer_wants_frame_core(rt: &RuntimeCore, next_frame: Option<Instant>) -> bool {
     next_frame.is_some_and(|next| wall_wake_deadline_core(rt).is_some_and(|due| due <= next))
 }
@@ -166,14 +178,14 @@ pub(crate) fn timer_wants_frame_core(rt: &RuntimeCore, next_frame: Option<Instan
 /// `RedrawRequested` while a surface frame callback is outstanding, and a compositor may not send
 /// one for a fully covered surface for a long time; the wait is an occluded surface's first
 /// re-check.
-#[cfg(not(target_arch = "wasm32"))]
+#[cfg(not(any(target_arch = "wasm32", target_os = "ios")))]
 pub(crate) const TIMER_FRAME_STALL: Duration = OCCLUDED_RETRY;
 
 /// The frame a due timer asked a shown window for, until it draws it, and whether only that timer
 /// asked for it. An overdue timer whose frame never comes would otherwise keep turning the loop
 /// (`new_events` asks again, no frame arrives, and `wake_deadline` returns the past timer), so
 /// after `TIMER_FRAME_STALL` the timer runs covered instead and the next ask starts over.
-#[cfg(not(target_arch = "wasm32"))]
+#[cfg(not(any(target_arch = "wasm32", target_os = "ios")))]
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub(crate) struct TimerFrame {
     /// When a due timer asked for a frame the window hasn't drawn yet.
@@ -184,9 +196,10 @@ pub(crate) struct TimerFrame {
     quiet: bool,
 }
 
-#[cfg(not(target_arch = "wasm32"))]
+#[cfg(not(any(target_arch = "wasm32", target_os = "ios")))]
 impl TimerFrame {
     /// A due timer asked for a frame: only it did, if nothing else has since the last frame.
+    #[cfg(not(target_os = "ios"))]
     pub(crate) fn asked_quiet(&mut self, now: Instant) {
         self.owed.get_or_insert(now);
         self.quiet = true;
@@ -194,12 +207,15 @@ impl TimerFrame {
 
     /// The frame asked for at the stall bound ran covered in its place, and the next is asked for
     /// from `now`; only a timer asking still holds.
+    #[cfg(not(target_os = "ios"))]
     pub(crate) fn stalled_again(&mut self, now: Instant) { self.owed = Some(now); }
 
     /// The frame came, or ran covered in its place: nothing waits for it now.
+    #[cfg(not(target_os = "ios"))]
     pub(crate) fn drawn(&mut self) { self.owed = None; }
 
     /// Something other than a timer asked for a frame: the one that follows draws in full.
+    #[cfg(not(target_os = "ios"))]
     pub(crate) fn no_longer_quiet(&mut self) { self.quiet = false; }
 
     /// Only a timer asked for the frame that is next to draw.
@@ -207,9 +223,11 @@ impl TimerFrame {
     pub(crate) fn quiet(&self) -> bool { self.quiet }
 
     /// The frame reaches its draw decision: whether only a timer asked for it.
+    #[cfg(not(target_os = "ios"))]
     pub(crate) fn take_quiet(&mut self) -> bool { std::mem::take(&mut self.quiet) }
 
     /// Whether the frame asked for is still outstanding after the stall bound.
+    #[cfg(not(target_os = "ios"))]
     pub(crate) fn stalled(&self, now: Instant) -> bool {
         self.owed.is_some_and(|asked| now >= asked + TIMER_FRAME_STALL)
     }
@@ -217,6 +235,7 @@ impl TimerFrame {
     /// The runtime's next timer as the host waits for it: one already due while its frame is
     /// outstanding waits out the stall instead, so the loop sleeps rather than waking at once
     /// for a frame that can't come.
+    #[cfg(not(target_os = "ios"))]
     pub(crate) fn wait(&self, due: Option<Instant>, now: Instant) -> Option<Instant> {
         match (due, self.owed) {
             (Some(due), Some(asked)) if due <= now => Some(asked + TIMER_FRAME_STALL),
@@ -288,7 +307,7 @@ impl Missed {
 /// `reconfigures` times, synchronously; every other miss returns at once. On macOS a surface
 /// wgpu would call occluded is never asked: each failed `get_current_texture` leaks a texture
 /// id in wgpu-core 30.0.1.
-#[cfg(not(target_arch = "wasm32"))]
+#[cfg(not(any(target_arch = "wasm32", target_os = "ios")))]
 pub(crate) fn acquire(surface: &wgpu::Surface, gpu: &Gpu, config: &wgpu::SurfaceConfiguration, configured: bool, reconfigures: u32,
     meter: &mut SurfaceMeter) -> Result<wgpu::SurfaceTexture, Missed> {
     acquire_checked(surface, gpu, config, configured, reconfigures, meter, true)

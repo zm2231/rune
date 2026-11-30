@@ -737,6 +737,7 @@ fn link_fx_decos_matches_reference_for_split_rings_inline_code_and_overlaps() {
         assert_eq!(deco_snapshot(&got), deco_snapshot(&expected), "case {idx} must match reference");
     }
 }
+#[cfg(not(target_os = "ios"))]
 fn reference_link_at(core: &RuntimeCore, i: usize, x: f32, y: f32) -> Option<usize> {
     if core.tree.nodes[i].text.as_ref().is_none_or(|t| t.cold.links.is_empty()) { return None; }
     let (rect, ux, uy) = core.unturned_box_and_point(i, x, y);
@@ -745,6 +746,7 @@ fn reference_link_at(core: &RuntimeCore, i: usize, x: f32, y: f32) -> Option<usi
 }
 
 #[test]
+#[cfg(not(target_os = "ios"))]
 fn link_at_lays_out_only_candidate_link_and_matches_full_scan() {
     let mut rt = Runtime::new(make_link_doc(40, false), link_doc_view, (180.0, 500.0), Env::new(true, 1.0));
     rt.frame(0.0);
@@ -820,6 +822,7 @@ fn link_at_lays_out_only_candidate_link_and_matches_full_scan() {
 }
 
 #[test]
+#[cfg(not(target_os = "ios"))]
 fn link_at_matches_reference_for_clip_edges_overlaps_elided_and_paragraphs() {
     // 1. Clipped text: link straddling a clip edge (selectable so the node's hit rect is clipped,
     //    plus non-selectable link hits clipped by push_link_hits).

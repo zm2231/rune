@@ -3,16 +3,20 @@
 //! the point they're given), and no pointer moves arrive while the drag lasts. The host
 //! samples the system pointer instead, when the drag enters, each frame while it's over the
 //! window, and when it drops.
+#[cfg(not(target_os = "ios"))]
 use winit::window::Window;
 
 #[derive(Default)]
+#[cfg(not(target_os = "ios"))]
 pub(crate) struct DropPointer {
     /// A connection kept for the drag, so sampling 60 times a second doesn't reconnect.
     #[cfg(all(unix, not(target_os = "macos"), not(target_os = "ios"), not(target_os = "android")))]
     x11: Option<(x11rb::rust_connection::RustConnection, u32)>,
 }
 
+#[cfg(not(target_os = "ios"))]
 impl DropPointer {
+    #[cfg(not(target_os = "ios"))]
     pub(crate) fn new() -> Self {
         #[cfg(all(unix, not(target_os = "macos"), not(target_os = "ios"), not(target_os = "android")))]
         return Self {
@@ -28,11 +32,13 @@ impl DropPointer {
 
     /// The pointer over `window`'s content, in the points of a view zoomed `zoom` times
     /// (`Cx::zoom`) from its top-left, when the platform can say.
+    #[cfg(not(target_os = "ios"))]
     pub(crate) fn sample(&self, window: &Window, zoom: f32) -> Option<(f32, f32)> {
         self.sample_window(window).map(|(x, y)| (x / zoom, y / zoom))
     }
 
     /// The pointer over `window`'s content, in window points.
+    #[cfg(not(target_os = "ios"))]
     fn sample_window(&self, window: &Window) -> Option<(f32, f32)> {
         #[cfg(target_os = "macos")]
         {

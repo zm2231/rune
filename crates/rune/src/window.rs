@@ -2,21 +2,26 @@
 //! factories share the same input, rendering, activation and close/reopen paths.
 
 use std::sync::{Arc, Mutex, Weak, atomic::{AtomicBool, AtomicU32, Ordering}};
-#[cfg(not(target_arch = "wasm32"))]
+#[cfg(not(any(target_arch = "wasm32", target_os = "ios")))]
 use std::{cell::RefCell, rc::Rc};
-#[cfg(test)]
+#[cfg(all(test, not(target_os = "ios")))]
 use std::time::Duration;
-#[cfg(not(target_arch = "wasm32"))]
+#[cfg(not(any(target_arch = "wasm32", target_os = "ios")))]
 use crate::time::Instant;
 
-#[cfg(not(target_arch = "wasm32"))]
+#[cfg(not(any(target_arch = "wasm32", target_os = "ios")))]
 use winit::application::ApplicationHandler;
-#[cfg(not(target_arch = "wasm32"))]
+#[cfg(not(any(target_arch = "wasm32", target_os = "ios")))]
 use winit::event::{StartCause, WindowEvent};
+#[cfg(not(target_os = "ios"))]
 use winit::event::{MouseButton, TouchPhase};
 #[cfg(not(target_arch = "wasm32"))]
-use winit::event_loop::{ActiveEventLoop, ControlFlow, EventLoopProxy};
-#[cfg(not(target_arch = "wasm32"))]
+use winit::event_loop::ActiveEventLoop;
+#[cfg(not(any(target_arch = "wasm32", target_os = "ios")))]
+use winit::event_loop::EventLoopProxy;
+#[cfg(not(any(target_arch = "wasm32", target_os = "ios")))]
+use winit::event_loop::ControlFlow;
+#[cfg(not(any(target_arch = "wasm32", target_os = "ios")))]
 use winit::window::WindowId;
 use winit::window::Window;
 use winit::raw_window_handle::HasWindowHandle;
@@ -25,43 +30,46 @@ use crate::app::WindowRequest;
 #[cfg(all(test, target_os = "linux", feature = "test-gpu-noop"))]
 use crate::frame::surface_stats::SurfaceMeter;
 use crate::frame::surface_stats::SurfaceStats;
-#[cfg(not(target_arch = "wasm32"))]
+#[cfg(not(any(target_arch = "wasm32", target_os = "ios")))]
 use crate::render::Gpu;
 #[cfg(test)]
 use crate::runtime::Runtime;
+#[cfg(not(target_os = "ios"))]
 use crate::runtime::{AppDriver, RuntimeCore};
-#[cfg(not(target_arch = "wasm32"))]
+#[cfg(not(any(target_arch = "wasm32", target_os = "ios")))]
 use crate::tooling::Args;
-#[cfg(not(target_arch = "wasm32"))]
+#[cfg(not(any(target_arch = "wasm32", target_os = "ios")))]
 use crate::windows::WindowSpec;
+#[cfg(not(target_os = "ios"))]
 use crate::windows::{AnyWindowSpec, Display};
-#[cfg(test)]
+#[cfg(all(test, not(target_os = "ios")))]
 use crate::el::Tx;
-#[cfg(test)]
+#[cfg(all(test, not(target_os = "ios")))]
 use crate::tooling::Chrome;
 
-#[cfg(not(target_arch = "wasm32"))]
+#[cfg(not(any(target_arch = "wasm32", target_os = "ios")))]
 mod app_events;
 mod backdrop;
-#[cfg(not(target_arch = "wasm32"))]
+#[cfg(not(any(target_arch = "wasm32", target_os = "ios")))]
 mod chrome;
 mod color_scheme;
 mod cpu_first;
 pub(crate) mod display_queue;
 pub(crate) mod displays;
+#[cfg(not(target_os = "ios"))]
 mod event_loop;
-#[cfg(all(test, not(target_arch = "wasm32")))]
+#[cfg(all(test, not(any(target_arch = "wasm32", target_os = "ios"))))]
 pub(crate) use event_loop::{ExitAction, exit_action};
-#[cfg(not(target_arch = "wasm32"))]
+#[cfg(not(any(target_arch = "wasm32", target_os = "ios")))]
 mod file_drop;
 pub(crate) mod geometry;
 mod handle;
-#[cfg(not(target_arch = "wasm32"))]
+#[cfg(not(any(target_arch = "wasm32", target_os = "ios")))]
 mod host;
 mod keys;
 #[cfg(not(target_arch = "wasm32"))]
 mod panic_trap;
-#[cfg(not(target_arch = "wasm32"))]
+#[cfg(not(any(target_arch = "wasm32", target_os = "ios")))]
 mod pointer_lock;
 mod resize_sync;
 pub mod spec;
@@ -72,7 +80,7 @@ pub(crate) mod titlebar;
 mod linux;
 #[cfg(any(target_os = "linux", target_os = "windows"))]
 mod warm_frame;
-#[cfg(not(target_arch = "wasm32"))]
+#[cfg(not(any(target_arch = "wasm32", target_os = "ios")))]
 mod wayland_wake;
 #[cfg(target_os = "windows")]
 mod win32;
@@ -83,7 +91,7 @@ pub(crate) fn warm_gpu_cache() -> Result<(), String> { win32::handover::warm_gpu
 
 pub use backdrop::WindowBackdrop;
 pub use color_scheme::ColorScheme;
-#[cfg(not(target_arch = "wasm32"))]
+#[cfg(not(any(target_arch = "wasm32", target_os = "ios")))]
 pub(crate) use color_scheme::{app_color_scheme, set_app_color_scheme_state, sync_window_theme, window_theme_for_platform};
 pub use cpu_first::CpuFirst;
 #[cfg(target_arch = "wasm32")]
@@ -92,14 +100,15 @@ pub use handle::WindowHandle;
 pub use resize_sync::ResizeSync;
 #[cfg(not(any(target_arch = "wasm32", target_os = "ios")))]
 pub use event_loop::run;
-#[cfg(test)]
+#[cfg(all(test, not(target_os = "ios")))]
 pub(crate) use event_loop::finish_run;
 #[cfg(not(target_os = "ios"))]
 pub(crate) use event_loop::run_windows;
-#[cfg(any(test, target_os = "windows", all(unix, not(target_os = "ios"), not(target_os = "android"))))]
+#[cfg(all(not(target_os = "ios"), any(test, target_os = "windows", all(unix, not(target_os = "android")))))]
 pub(crate) use file_drop::FileStep;
 #[cfg(any(test, target_arch = "wasm32", all(unix, not(target_os = "macos"), not(target_os = "ios"), not(target_os = "android"))))]
 pub(crate) use keys::consumed_from;
+#[cfg(not(target_os = "ios"))]
 pub(crate) use keys::{consumed_mods, key_base, map_key_event, map_mods, platform_text};
 #[cfg(any(test, target_arch = "wasm32"))]
 pub(crate) use keys::web_key_base_str;
@@ -115,21 +124,23 @@ pub(crate) use state::{Rest, RestEffect, RestEvent};
 pub(crate) use state::{Life, Sight};
 pub(crate) use state::{Minimize, MinimizeEvent};
 #[cfg(not(target_arch = "wasm32"))]
-pub(crate) use surface::{Backoff, BackoffEvent, ConfigureError, acquire_checked, configure, frame_latency, reblend_core, surface_config};
+pub(crate) use surface::{Backoff, BackoffEvent, acquire_checked, configure, reblend_core, surface_config};
+#[cfg(not(any(target_arch = "wasm32", target_os = "ios")))]
+pub(crate) use surface::{ConfigureError, frame_latency};
 #[cfg(not(any(target_arch = "wasm32", target_os = "ios")))]
 pub(crate) use surface::{
     BackoffEffect, configure_checked, poll_timer_deadline_core, timer_deadline_core, timer_wants_frame_core,
 };
-#[cfg(all(not(target_arch = "wasm32"), any(test, not(target_os = "ios"))))]
+#[cfg(not(any(target_arch = "wasm32", target_os = "ios")))]
 pub(crate) use surface::HiddenPace;
-#[cfg(any(test, not(target_os = "ios")))]
+#[cfg(not(target_os = "ios"))]
 pub(crate) use surface::Presented;
 pub(crate) use surface::{Missed, TIMER_FRAME, rebuild_renderer_core};
 #[cfg(target_arch = "wasm32")]
 pub(crate) use surface::configure_then;
 #[cfg(target_os = "macos")]
 pub(crate) use surface::native::Prime;
-#[cfg(test)]
+#[cfg(all(test, not(target_os = "ios")))]
 pub(crate) use surface::{
     ConfigureErrorKind, classify_scope_error,
     HIDDEN_REFRESH, OCCLUDED_MAX, OCCLUDED_RETRY, TIMEOUT_RETRY, TIMER_FRAME_STALL, TimerFrame,
@@ -144,23 +155,23 @@ pub(crate) use win32::resize_sync::valid_rects as win32_valid_rects;
 #[cfg(target_os = "windows")]
 pub(crate) use win32::slot;
 
-#[cfg(not(target_arch = "wasm32"))]
+#[cfg(not(any(target_arch = "wasm32", target_os = "ios")))]
 use host::Host;
-#[cfg(test)]
+#[cfg(all(test, not(target_os = "ios")))]
 use chrome::uses_drag_regions;
-#[cfg(test)]
+#[cfg(all(test, not(target_os = "ios")))]
 use host::setup_waker;
 #[cfg(all(test, feature = "hot"))]
 pub(crate) use host::app::{TypedWindowApp, WindowApp};
-#[cfg(test)]
+#[cfg(all(test, not(target_os = "ios")))]
 use state::{WakeFacts, WakeWork};
 #[cfg(all(test, target_os = "macos"))]
 pub(crate) use surface::LaunchDrawables;
-#[cfg(test)]
+#[cfg(all(test, not(target_os = "ios")))]
 use surface::{SurfaceRetries, composing};
 
 /// Records a presented frame and wakes Windows' deferred ICU word segmenter on the first one.
-#[cfg(not(target_arch = "wasm32"))]
+#[cfg(not(any(target_arch = "wasm32", target_os = "ios")))]
 pub(crate) fn frame_presented() {
     if crate::marks::presented() {
         #[cfg(all(target_os = "windows", not(feature = "segmenter-dictionaries")))]
@@ -175,11 +186,11 @@ mod tests;
 // wasm32's virtual_desktop matches by variant.
 #[cfg_attr(any(target_arch = "wasm32", target_os = "ios"), allow(dead_code))]
 pub(crate) enum WakeEvent {
-    #[cfg(not(target_arch = "wasm32"))]
+    #[cfg(not(any(target_arch = "wasm32", target_os = "ios")))]
     DisplayTick(usize),
-    #[cfg(not(target_arch = "wasm32"))]
+    #[cfg(not(any(target_arch = "wasm32", target_os = "ios")))]
     App(usize),
-    #[cfg(not(target_arch = "wasm32"))]
+    #[cfg(not(any(target_arch = "wasm32", target_os = "ios")))]
     Live(usize),
     Window(usize, WindowRequest),
     Focus(usize),
@@ -194,25 +205,30 @@ pub(crate) enum WakeEvent {
     WindowBackdrop(usize, crate::WindowBackdrop),
     /// App-wide color scheme changed (`AppHandle::set_color_scheme`): every host syncs with
     /// `app_color_scheme()`.
-    #[cfg(not(target_arch = "wasm32"))]
+    #[cfg(not(any(target_arch = "wasm32", target_os = "ios")))]
     AppColorScheme,
     Place(usize, crate::windows::PlaceRequest),
     Frame(usize, crate::window::frame::FrameRequest),
     /// Windows: the window's or an overlay's swap chain can take the frame it waits for (`slot`).
+    #[cfg(not(target_os = "ios"))]
     FrameSlot(usize),
     /// The app was reopened (macOS: its Dock icon clicked; Windows: launched again while it
     /// runs, see `single_instance`); for `Windows`, not one host.
+    #[cfg(not(target_os = "ios"))]
     Reopen,
     /// The system asks the app to quit (`crate::quit`): every window's `App::on_quit` runs;
     /// with `true` the session ends now and the windows close.
+    #[cfg(not(target_os = "ios"))]
     Quit(bool),
     /// macOS `applicationShouldTerminate:` deferred to `App::on_quit_request` hooks.
-    #[cfg(not(target_arch = "wasm32"))]
+    #[cfg(not(any(target_arch = "wasm32", target_os = "ios")))]
     QuitRequest,
     /// An assistive client asked something of a surface's accessibility tree (`crate::a11y`):
     /// the host answers at the end of the turn this wakes.
+    #[cfg(not(target_os = "ios"))]
     A11y(usize),
     /// A native menu's modal loop holds the event loop: run its idle turn (`Windows::turn`).
+    #[cfg(not(target_os = "ios"))]
     Turn,
     /// Windows: the GPU a CPU-drawn window was waiting for is made, or failed (`cpu_frame`).
     #[cfg(any(target_os = "windows", target_os = "linux"))]
@@ -225,7 +241,7 @@ pub(crate) enum WakeEvent {
     FileDrop,
     /// Wayland: a live layer surface already has events queued in libwayland from a mid-turn read;
     /// wakes the immediate next turn so `about_to_wait` drains it without entering `ControlFlow::Poll`.
-    #[cfg(not(target_arch = "wasm32"))]
+    #[cfg(not(any(target_arch = "wasm32", target_os = "ios")))]
     LayerPending,
     /// Windows: system effects policy changed (Transparency effects, Energy/Battery Saver,
     /// `CompositionCapabilities`, High Contrast, or Remote Desktop); every host reconciles
@@ -235,7 +251,7 @@ pub(crate) enum WakeEvent {
 }
 
 /// What `Windows` needs of a host, whatever its state type: an app window or an overlay.
-#[cfg(not(target_arch = "wasm32"))]
+#[cfg(not(any(target_arch = "wasm32", target_os = "ios")))]
 pub(crate) trait AnyHost {
     fn new_events(&mut self, _event_loop: &ActiveEventLoop, _cause: StartCause) {}
     fn wake_deadline(&self) -> Option<Instant> { None }
@@ -303,7 +319,7 @@ pub(crate) trait AnyHost {
 /// remains alive. When another loop-keeping host stays alive or one has already created a window,
 /// a finished host's startup error is logged to stderr; otherwise the first error is stored in
 /// `startup_error` so `run` / `try_run` returns it.
-#[cfg(not(target_arch = "wasm32"))]
+#[cfg(not(any(target_arch = "wasm32", target_os = "ios")))]
 fn collect_startup_errors(
     hosts: &mut [Option<Box<dyn AnyHost>>],
     any_shown: &mut bool,
@@ -325,16 +341,17 @@ fn collect_startup_errors(
 
 /// Builds every host, attaching its shortcut and menu guards, before any resumes: a window's
 /// first updates drain on resume and may register on a later window.
-#[cfg(not(target_arch = "wasm32"))]
+#[cfg(not(any(target_arch = "wasm32", target_os = "ios")))]
 fn start_all<T, H>(items: Vec<T>, mut build: impl FnMut(usize, T) -> Option<H>, resume: impl FnMut(&mut H)) -> Vec<Option<H>> {
     let mut hosts: Vec<_> = items.into_iter().enumerate().map(|(slot, item)| build(slot, item)).collect();
     hosts.iter_mut().flatten().for_each(resume);
     hosts
 }
 
+#[cfg(not(target_os = "ios"))]
 type Factory = Box<dyn FnOnce(&[Display]) -> Vec<AnyWindowSpec>>;
 
-#[cfg(not(target_arch = "wasm32"))]
+#[cfg(not(any(target_arch = "wasm32", target_os = "ios")))]
 struct Windows {
     factory: Option<Factory>,
     args: Args,
@@ -358,7 +375,7 @@ struct Windows {
     /// before the event loop drops windows and tears down the native display.
     on_display_close: Vec<crate::app::OnDisplayClose>,
 }
-#[cfg(not(target_arch = "wasm32"))]
+#[cfg(not(any(target_arch = "wasm32", target_os = "ios")))]
 impl Windows {
     /// On macOS, catches panics before they cross winit's `extern "C"` AppKit delegate or view
     /// boundary, skips subsequent callbacks, and requests loop exit so `run` re-raises the
@@ -475,7 +492,7 @@ impl Windows {
 }
 
 /// What a window needs from the shell to start, whatever its state type.
-#[cfg(not(target_arch = "wasm32"))]
+#[cfg(not(any(target_arch = "wasm32", target_os = "ios")))]
 pub(crate) struct Start<'a> {
     proxy: EventLoopProxy<WakeEvent>,
     slot: usize,
@@ -488,7 +505,7 @@ pub(crate) struct Start<'a> {
     on_display_close: &'a mut Vec<crate::app::OnDisplayClose>,
 }
 
-#[cfg(not(target_arch = "wasm32"))]
+#[cfg(not(any(target_arch = "wasm32", target_os = "ios")))]
 impl Start<'_> {
     fn inherit_args(&self, mut inherited: Args) -> Args {
         if inherited.native && !self.traced {
@@ -500,7 +517,7 @@ impl Start<'_> {
 }
 
 /// Starts one window's host, or renders it headless when its own arguments ask for that.
-#[cfg(not(target_arch = "wasm32"))]
+#[cfg(not(any(target_arch = "wasm32", target_os = "ios")))]
 pub(crate) fn start<S: 'static>(mut spec: WindowSpec<S>, handle: Option<WindowHandle>, keeps_loop: bool, inherited: Args, cx: Start<'_>) -> Option<Box<dyn AnyHost>> {
     let args = spec.app.resolve_args(cx.inherit_args(inherited));
     #[cfg(not(any(feature = "tooling", debug_assertions)))]
@@ -515,7 +532,7 @@ pub(crate) fn start<S: 'static>(mut spec: WindowSpec<S>, handle: Option<WindowHa
     Some(Box::new(Host::new(spec, handle, args, cx, keeps_loop, incoming)))
 }
 
-#[cfg(not(target_arch = "wasm32"))]
+#[cfg(not(any(target_arch = "wasm32", target_os = "ios")))]
 impl ApplicationHandler<WakeEvent> for Windows {
     fn new_events(&mut self, event_loop: &ActiveEventLoop, cause: StartCause) {
         self.guard(event_loop, |this| {
@@ -799,7 +816,7 @@ pub(crate) fn is_wayland(event_loop: &ActiveEventLoop) -> bool {
 /// `DisplayTarget::Primary` is in. Elsewhere than macOS that's desktop pixels from the
 /// primary's origin over the window's scale, as `overlay::position` converts the other way.
 /// Wayland hides it.
-#[cfg(not(target_arch = "wasm32"))]
+#[cfg(not(any(target_arch = "wasm32", target_os = "ios")))]
 pub(crate) fn screen_origin(window: &Window) -> Option<(f32, f32)> {
     #[cfg(target_os = "macos")]
     return crate::platform::macos::content_origin(window);
@@ -815,7 +832,7 @@ pub(crate) fn screen_origin(window: &Window) -> Option<(f32, f32)> {
 /// Tells `rt` where `window`'s content is on screen: in points for `El::on_screen_layout`
 /// ([`screen_origin`]), and in desktop pixels for `Drag::screen_point`. True when that moved
 /// an `El::on_screen_layout` element.
-#[cfg(not(target_arch = "wasm32"))]
+#[cfg(not(any(target_arch = "wasm32", target_os = "ios")))]
 pub(crate) fn sync_screen_origin_core(rt: &mut RuntimeCore, window: &Window) -> bool {
     rt.set_window_pixels(window.inner_position().ok().map(|p| (p.x, p.y)));
     screen_origin(window).is_some_and(|o| rt.set_window_origin(o))
@@ -830,6 +847,7 @@ pub(crate) fn backing_scale(window: &Window) -> f32 {
     window.scale_factor() as f32
 }
 
+#[cfg(not(target_os = "ios"))]
 pub(crate) fn pointer_button(button: MouseButton) -> crate::PointerButton {
     match button {
         MouseButton::Left => crate::PointerButton::Primary,
@@ -841,7 +859,7 @@ pub(crate) fn pointer_button(button: MouseButton) -> crate::PointerButton {
     }
 }
 
-#[cfg(not(target_arch = "wasm32"))]
+#[cfg(not(any(target_arch = "wasm32", target_os = "ios")))]
 fn gesture_phase(phase: TouchPhase) -> crate::GesturePhase {
     match phase {
         TouchPhase::Started => crate::GesturePhase::Began,
@@ -853,6 +871,7 @@ fn gesture_phase(phase: TouchPhase) -> crate::GesturePhase {
 /// Hands a winit touch (a finger, or a pen where the system reports it as one) to the runtime
 /// in the view's points at `time` (seconds on a steady clock; on Web, mapped onto the runtime
 /// clock from `PointerEvent.timeStamp`).
+#[cfg(not(target_os = "ios"))]
 pub(crate) fn touch_core_at(rt: &mut RuntimeCore, app: &mut dyn AppDriver, touch: &winit::event::Touch, time: f64) {
     let scale = rt.input_scale();
     let phase = match touch.phase {
@@ -865,7 +884,7 @@ pub(crate) fn touch_core_at(rt: &mut RuntimeCore, app: &mut dyn AppDriver, touch
 }
 
 /// Hands a winit touch to the runtime, timed on a clock that starts with the first touch.
-#[cfg(not(target_arch = "wasm32"))]
+#[cfg(not(any(target_arch = "wasm32", target_os = "ios")))]
 pub(crate) fn touch_core(rt: &mut RuntimeCore, app: &mut dyn AppDriver, touch: &winit::event::Touch) {
     static START: std::sync::OnceLock<crate::time::Instant> = std::sync::OnceLock::new();
     let time = START.get_or_init(crate::time::now).elapsed().as_secs_f64();

@@ -255,12 +255,12 @@ impl FramePresentReports {
         }
     }
 
-    #[cfg(test)]
+    #[cfg(all(test, not(target_os = "ios")))]
     pub(crate) fn pending_len(&self) -> usize {
         self.0.as_ref().map_or(0, |t| t.pending.len())
     }
 
-    #[cfg(test)]
+    #[cfg(all(test, not(target_os = "ios")))]
     pub(crate) fn is_watching(&self) -> bool {
         self.0.as_ref().is_some_and(|t| t.watch == WatchState::Watching)
     }

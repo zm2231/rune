@@ -18,7 +18,7 @@ use app::{HeadlessApp, TypedHeadlessApp};
 pub(in crate::tooling) use frame::{step_window_frame, take_window_frame};
 use frame::{FrameShot, HeadlessFrame, HeadlessLoop};
 
-#[cfg(test)]
+#[cfg(all(test, not(target_os = "ios")))]
 pub(crate) use crate::render::surface_alpha::straight_alpha;
 
 struct HeadlessPrep {

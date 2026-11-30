@@ -1,3 +1,4 @@
+#![cfg(not(target_os = "ios"))]
 use super::{DirectCommit, KeyDown, should_direct_commit};
 use crate::edit::Ime;
 use crate::input::host_events::{KeyInput, ime_core, keyboard_core};

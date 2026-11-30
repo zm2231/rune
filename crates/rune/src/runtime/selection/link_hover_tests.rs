@@ -1,8 +1,11 @@
+#[cfg(not(target_os = "ios"))]
 use super::*;
 use crate::{
-    Color, Cx, Direction, El, Env, InlineAlign, InlineBox, Link, PointerButton, Runtime,
-    ScrollSpec, TextStyle, TouchPhase, Transition, col, el, text,
+    Cx, El, Env, Link, PointerButton, Runtime, ScrollSpec, TextStyle, TouchPhase, Transition, col,
+    el, text,
 };
+#[cfg(not(target_os = "ios"))]
+use crate::{Color, Direction, InlineAlign, InlineBox};
 
 fn approx_rect(got: [f32; 4], want: [f32; 4], label: &str) {
     for (axis, (g, w)) in got.into_iter().zip(want).enumerate() {
@@ -27,6 +30,7 @@ fn box_xywh(r: [f32; 4]) -> [f32; 4] {
 }
 
 #[test]
+#[cfg(not(target_os = "ios"))]
 fn link_hover_enter_dedup_switch_leave_and_matches_tx_link_rect() {
     struct HoverEvent {
         url: Option<String>,
@@ -518,6 +522,7 @@ fn link_hover_ignores_touch_and_reports_tx_pressing_when_mouse_button_held() {
 }
 
 #[test]
+#[cfg(not(target_os = "ios"))]
 fn link_hover_inline_box_rtl_zoom_scale_hidpi_live_only_and_zero_cost_when_unset() {
     #[derive(Default)]
     struct State {

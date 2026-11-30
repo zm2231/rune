@@ -4,7 +4,9 @@
 //! Rune makes is tracked here (weakly), so `displays()` asks the first one still open. With no
 //! window open (a tray-only app, a headless run) it gives the displays last read.
 use std::cell::RefCell;
-use std::sync::{Arc, Weak};
+use std::sync::Weak;
+#[cfg(not(target_os = "ios"))]
+use std::sync::Arc;
 
 use winit::event_loop::ActiveEventLoop;
 use winit::monitor::MonitorHandle;
@@ -27,6 +29,7 @@ pub(crate) fn reset() {
 }
 
 /// Lets `displays()` read monitors from `window` while it is open.
+#[cfg(not(target_os = "ios"))]
 pub(crate) fn track(window: &Arc<Window>) {
     WINDOWS.with(|windows| {
         let mut windows = windows.borrow_mut();

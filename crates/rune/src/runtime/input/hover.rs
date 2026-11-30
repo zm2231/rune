@@ -539,6 +539,7 @@ impl RuntimeCore {
 
     /// Whether `update_interaction` would retarget any hover, press or press-scale track from
     /// the current pointer state.
+    #[cfg(not(target_os = "ios"))]
     pub(in crate::runtime) fn interaction_changes(&self) -> bool {
         if !self.tree.nodes.iter().map(|n| n.id).eq(self.tree.built_ids.iter().copied()) {
             return false;

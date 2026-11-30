@@ -126,9 +126,9 @@ pub(crate) use input::physical::Unhandled;
 pub(crate) use input::pointer_lock::LockEffect;
 #[cfg(target_arch = "wasm32")]
 pub(crate) use input::pointer_lock::LockPolicy;
-#[cfg(not(target_arch = "wasm32"))]
+#[cfg(not(any(target_arch = "wasm32", target_os = "ios")))]
 pub(crate) use input::titlebar::WindowMenu;
-#[cfg(any(not(target_arch = "wasm32"), test))]
+#[cfg(all(any(test, not(target_arch = "wasm32")), not(target_os = "ios")))]
 pub(crate) use input::titlebar::WindowMenuTrigger;
 #[cfg(target_os = "windows")]
 pub(crate) use input::titlebar::{DragHit, drag_hit_at};
@@ -173,10 +173,11 @@ pub(crate) use motion::deadlines::Wake;
 pub use commit::path::{child_path, path_segment};
 #[doc(hidden)]
 pub use scroll::watch::scroll_watch_state;
-#[cfg(not(target_os = "windows"))]
+#[cfg(not(any(target_os = "windows", target_os = "ios")))]
 pub(crate) use scroll::x::LINE_POINTS;
-#[cfg(not(target_arch = "wasm32"))]
+#[cfg(not(any(target_arch = "wasm32", target_os = "ios")))]
 pub(crate) use scroll::x::SHIFT_TURNS_WHEEL;
+#[cfg(not(target_os = "ios"))]
 pub(crate) use scroll::x::wheel_delta;
 use scroll::{
     bottom as scroll_bottom, edge as scroll_edge, mode as scroll_mode, nudge as scroll_nudge,

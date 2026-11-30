@@ -6,8 +6,10 @@ use crate::runtime::input::action::Action;
 use crate::tooling::{Kind, ScriptEvent, load_script, script_input};
 use crate::{
     Cx, Drag, El, Env, Key, KeyEvent, Live, Mods, Phase, PhysicalInput, PhysicalKeyCode,
-    PointerButton, Runtime, col, el, memo, text,
+    Runtime, col, el, memo, text,
 };
+#[cfg(not(target_os = "ios"))]
+use crate::PointerButton;
 
 #[derive(Default)]
 struct Scene {
@@ -272,6 +274,7 @@ fn hud_button_and_covering_card_do_not_capture() {
 }
 
 #[test]
+#[cfg(not(target_os = "ios"))]
 fn pointer_is_frozen_while_locked_and_buttons_and_wheel_land_on_viewport() {
     let mut rt = make_rt(Scene::playing());
     rt.pointer_down(150.0, 100.0);

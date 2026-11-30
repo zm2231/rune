@@ -6,19 +6,28 @@
 //! bundle's on macOS, else the executable's name. A process killed outright leaves its file
 //! behind, so a reader treats one whose PID is no longer running as stale.
 
+#[cfg(not(target_os = "ios"))]
 use std::ffi::OsStr;
+#[cfg(not(target_os = "ios"))]
 use std::io::Write;
+#[cfg(not(target_os = "ios"))]
 use std::path::{Path, PathBuf};
+#[cfg(not(target_os = "ios"))]
 use std::sync::{Mutex, OnceLock};
+#[cfg(not(target_os = "ios"))]
 use std::time::Instant;
 
+#[cfg(not(target_os = "ios"))]
 const VAR: &str = "RUNE_READY_DIR";
 
+#[cfg(not(target_os = "ios"))]
 static RUN: OnceLock<Instant> = OnceLock::new();
+#[cfg(not(target_os = "ios"))]
 static WRITTEN: Mutex<Written> = Mutex::new(Written::NotYet);
 
 /// The readiness file, as far as this process goes.
 #[derive(Debug, PartialEq)]
+#[cfg(not(target_os = "ios"))]
 enum Written {
     /// No window's `on_ready` has returned yet.
     NotYet,
@@ -29,11 +38,14 @@ enum Written {
 }
 
 /// `run` starts the event loop.
+#[cfg(not(target_os = "ios"))]
 pub(crate) fn run_starts() { RUN.get_or_init(crate::time::now); }
 
 /// A window's `on_ready` returned. Only the process's first writes the file.
+#[cfg(not(target_os = "ios"))]
 pub(crate) fn ready() { ready_in(std::env::var_os(VAR).as_deref()) }
 
+#[cfg(not(target_os = "ios"))]
 fn ready_in(dir: Option<&OsStr>) {
     let mut written = WRITTEN.lock().unwrap_or_else(|e| e.into_inner());
     if *written != Written::NotYet { return; }
@@ -56,6 +68,7 @@ fn ready_in(dir: Option<&OsStr>) {
 }
 
 /// Removes the file, if this process wrote one. Runs as the event loop returns and at exit.
+#[cfg(not(target_os = "ios"))]
 pub(crate) fn clear() {
     // At exit, another thread may hold the lock; leaving the file then is what a kill does.
     let Ok(mut written) = WRITTEN.try_lock() else { return };
@@ -66,9 +79,12 @@ pub(crate) fn clear() {
 }
 
 /// What the file says.
+#[cfg(not(target_os = "ios"))]
 struct Signal { pid: u32, bundle_id: String, ready_ms: u64 }
 
+#[cfg(not(target_os = "ios"))]
 impl Signal {
+    #[cfg(not(target_os = "ios"))]
     fn json(&self) -> String {
         let id = serde_json::to_string(&self.bundle_id).unwrap_or_else(|_| "\"\"".into());
         format!(r#"{{"pid":{},"bundle_id":{id},"ready_ms":{},"rune":"{}"}}"#, self.pid, self.ready_ms, env!("CARGO_PKG_VERSION"))
@@ -76,6 +92,7 @@ impl Signal {
 
     /// Writes the file into `dir`, made 0700 if it's missing, through a temporary file renamed
     /// over it. Nothing without a `dir`.
+    #[cfg(not(target_os = "ios"))]
     fn write_in(&self, dir: Option<&OsStr>) -> Option<std::io::Result<PathBuf>> {
         let dir = Path::new(dir.filter(|dir| !dir.is_empty())?);
         Some((|| {
@@ -97,6 +114,7 @@ impl Signal {
 }
 
 /// The main bundle's identifier on macOS, else the executable's name.
+#[cfg(not(target_os = "ios"))]
 fn bundle_id() -> String {
     #[cfg(target_os = "macos")]
     if let Some(id) = main_bundle_id() { return id; }
@@ -119,6 +137,7 @@ fn main_bundle_id() -> Option<String> {
 
 /// Removes the file when the process exits through `exit`, as AppKit's Quit does.
 #[allow(unsafe_code)]
+#[cfg(not(target_os = "ios"))]
 fn on_exit() {
     #[cfg(unix)]
     {

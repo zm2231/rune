@@ -178,6 +178,7 @@ fn moving_over_one_target_queues_no_frames() {
 }
 
 #[test]
+#[cfg(not(target_os = "ios"))]
 fn a_drop_zone_over_other_elements_leaves_their_menus_and_help() {
     #[derive(Default)]
     struct S { menus: u32 }

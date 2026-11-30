@@ -1,3 +1,4 @@
+#![cfg(not(target_os = "ios"))]
 use super::*;
 
 fn effects(e: Effects<RequestEffect>) -> Vec<RequestEffect> {

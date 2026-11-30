@@ -16,19 +16,19 @@ pub(crate) use windows::{sync, take_clauses, take_select};
 
 /// Text an input method inserted directly without marked text during the current key press,
 /// when the platform drops it and emits the raw key instead (macOS).
-#[cfg(not(any(target_os = "macos", target_arch = "wasm32")))]
+#[cfg(not(any(target_os = "macos", target_arch = "wasm32", target_os = "ios")))]
 pub(crate) fn take_direct_commit(_window: &winit::window::Window) -> Option<String> { None }
 
 /// macOS device-dependent modifier masks from IOKit's `IOLLEvent.h` (`NX_DEVICELALTKEYMASK` and
 /// `NX_DEVICERALTKEYMASK`), matching winit's `lalt_pressed` / `ralt_pressed`.
-#[cfg(any(test, target_os = "macos"))]
+#[cfg(any(all(test, not(target_os = "ios")), target_os = "macos"))]
 pub(crate) const NX_DEVICELALTKEYMASK: usize = 0x0000_0020;
-#[cfg(any(test, target_os = "macos"))]
+#[cfg(any(all(test, not(target_os = "ios")), target_os = "macos"))]
 pub(crate) const NX_DEVICERALTKEYMASK: usize = 0x0000_0040;
 
 /// Whether the active macOS `OptionAsAlt` mode treats the pressed Option key(s) in `flags_bits`
 /// (from `NSEvent::modifierFlags().bits()`) as Alt rather than layout-composed text.
-#[cfg(any(test, target_os = "macos"))]
+#[cfg(any(all(test, not(target_os = "ios")), target_os = "macos"))]
 pub(crate) fn option_as_alt_matches(
     mode: crate::OptionAsAlt,
     alt_pressed: bool,
@@ -46,7 +46,7 @@ pub(crate) fn option_as_alt_matches(
 }
 
 /// Key-down context captured while macOS `WinitView::keyDown:` runs `interpretKeyEvents:`.
-#[cfg(any(test, target_os = "macos"))]
+#[cfg(any(all(test, not(target_os = "ios")), target_os = "macos"))]
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(crate) struct KeyDown {
     pub(crate) view: usize,
@@ -62,7 +62,7 @@ pub(crate) struct KeyDown {
 /// is text the input method substituted for the key (such as full-width CJK punctuation `，`
 /// for `,`) and should be committed as `Ime::Commit` instead of falling through as the raw
 /// `KeyboardInput`.
-#[cfg(any(test, target_os = "macos"))]
+#[cfg(any(all(test, not(target_os = "ios")), target_os = "macos"))]
 pub(crate) fn should_direct_commit(
     key_down: &KeyDown,
     has_marked_text: bool,
@@ -83,7 +83,7 @@ pub(crate) fn should_direct_commit(
     true
 }
 
-#[cfg(any(test, target_os = "macos"))]
+#[cfg(any(all(test, not(target_os = "ios")), target_os = "macos"))]
 struct ActiveKeyDown {
     key_down: KeyDown,
     commit: Option<String>,
@@ -92,22 +92,25 @@ struct ActiveKeyDown {
 /// Tracks active `keyDown:` calls on macOS so an `insertText:replacementRange:` without marked
 /// text that substitutes the key's characters is handed to the matching `KeyboardInput` press
 /// as `Ime::Commit` and never leaks across views or keypresses.
-#[cfg(any(test, target_os = "macos"))]
+#[cfg(any(all(test, not(target_os = "ios")), target_os = "macos"))]
 #[derive(Default)]
 pub(crate) struct DirectCommit {
     stack: Vec<ActiveKeyDown>,
 }
 
-#[cfg(any(test, target_os = "macos"))]
+#[cfg(any(all(test, not(target_os = "ios")), target_os = "macos"))]
 impl DirectCommit {
+    #[cfg(not(target_os = "ios"))]
     pub(crate) const fn new() -> Self {
         Self { stack: Vec::new() }
     }
 
+    #[cfg(not(target_os = "ios"))]
     pub(crate) fn begin(&mut self, key_down: KeyDown) {
         self.stack.push(ActiveKeyDown { key_down, commit: None });
     }
 
+    #[cfg(not(target_os = "ios"))]
     pub(crate) fn record_insert(&mut self, view: usize, has_marked_text: bool, inserted: &str) {
         let Some(active) = self.stack.last_mut().filter(|a| a.key_down.view == view) else { return };
         if !should_direct_commit(&active.key_down, has_marked_text, inserted) { return; }
@@ -117,10 +120,12 @@ impl DirectCommit {
         }
     }
 
+    #[cfg(not(target_os = "ios"))]
     pub(crate) fn take(&mut self, view: usize) -> Option<String> {
         self.stack.last_mut().filter(|a| a.key_down.view == view)?.commit.take()
     }
 
+    #[cfg(not(target_os = "ios"))]
     pub(crate) fn end(&mut self) {
         self.stack.pop();
     }
@@ -129,15 +134,15 @@ impl DirectCommit {
 /// Publishes the focused field's text for the input method (reconversion). On Wayland and X11
 /// winit gives the input method no text to read (text-input-v3's surrounding text, XIM's
 /// string conversion).
-#[cfg(not(any(target_os = "windows", target_os = "macos", target_arch = "wasm32")))]
+#[cfg(not(any(target_os = "windows", target_os = "macos", target_arch = "wasm32", target_os = "ios")))]
 pub(crate) fn sync(_window: &winit::window::Window, _text: Option<crate::edit::ImeText>) {}
 
 /// The clauses the platform gave composition `preedit`: none where winit doesn't pass them.
-#[cfg(not(any(target_os = "windows", target_os = "macos", target_arch = "wasm32")))]
+#[cfg(not(any(target_os = "windows", target_os = "macos", target_arch = "wasm32", target_os = "ios")))]
 pub(crate) fn take_clauses(_window: &winit::window::Window, _preedit: &str) -> Vec<crate::edit::Clause> { Vec::new() }
 
 /// A reconversion's range of the field's text.
-#[cfg(not(any(target_os = "windows", target_os = "macos", target_arch = "wasm32")))]
+#[cfg(not(any(target_os = "windows", target_os = "macos", target_arch = "wasm32", target_os = "ios")))]
 pub(crate) fn take_select(_window: &winit::window::Window) -> Option<std::ops::Range<usize>> { None }
 
 /// Drops the window's open composition, if any.
@@ -182,13 +187,13 @@ pub(crate) fn cancel(window: &winit::window::Window) {
 }
 
 /// Wayland's and X11's input methods end the composition when winit turns them off.
-#[cfg(not(any(target_os = "windows", target_os = "macos", target_arch = "wasm32")))]
+#[cfg(not(any(target_os = "windows", target_os = "macos", target_arch = "wasm32", target_os = "ios")))]
 pub(crate) fn cancel(_window: &winit::window::Window) {}
 
 /// Whether a Windows primary language ID (`PRIMARYLANGID(LOWORD(hkl))`) belongs to a
 /// right-to-left keyboard layout, matching Chrome's `IsRTLPrimaryLangID`
 /// (`ui/base/ime/win/input_method_win_base.cc`).
-#[cfg(any(test, target_os = "windows"))]
+#[cfg(any(all(test, not(target_os = "ios")), target_os = "windows"))]
 pub(crate) fn is_rtl_primary_lang_id(lang: u16) -> bool {
     const LANG_ARABIC: u16 = 0x01;
     const LANG_HEBREW: u16 = 0x0d;

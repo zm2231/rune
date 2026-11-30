@@ -144,7 +144,7 @@ impl RuntimeCore {
     /// Keyboard input, a focus change, a file drag step, a file dialog answer or an
     /// `open_url_then` result is queued for the next frame. A browser that comes to the front
     /// can hide the window, and its result still has to reach the app.
-    #[cfg(not(target_arch = "wasm32"))]
+    #[cfg(not(any(target_arch = "wasm32", target_os = "ios")))]
     pub(crate) fn keys_queued(&self) -> bool {
         self.frame.queue.iter().any(|a| matches!(a, Action::Physical(..) | Action::Key { .. } | Action::KeyUp(_) | Action::WindowFocus(_) | Action::Files(_) | Action::FileDialog(..) | Action::UrlOpened(..) | Action::Shared(..)))
     }
@@ -159,7 +159,7 @@ impl RuntimeCore {
     /// Schedules the `wake_after`s that updates left for a frame, counting from now, when no
     /// frame or hidden poll comes to. The clock stays at the last poll, so the frame-interval
     /// floor on timers (`window::timer_deadline`) still counts from that poll.
-    #[cfg(not(target_arch = "wasm32"))]
+    #[cfg(not(any(target_arch = "wasm32", target_os = "ios")))]
     pub(crate) fn schedule_pending_wakes(&mut self) {
         let wakes = std::mem::take(&mut self.frame.pending.wakes);
         self.schedule_tx_wakes_from(self.now_clock(), wakes);
@@ -219,7 +219,7 @@ impl RuntimeCore {
 
     /// The next frame motion asks for at its own cadence (a loop's next step, a video's next
     /// picture), on `wake_deadline`'s clock.
-    #[cfg(not(target_arch = "wasm32"))]
+    #[cfg(not(any(target_arch = "wasm32", target_os = "ios")))]
     pub(crate) fn motion_wake_deadline(&self) -> Option<f64> {
         self.motion.loop_wake().map(|w| w.0)
     }

@@ -37,6 +37,7 @@ fn surface_error_policy_is_tracked_without_suppressing_test_panics() {
 
 #[test]
 #[ignore]
+#[cfg(not(target_os = "ios"))]
 fn surface_error_policy_child() {
     super::enable_uncaptured_logging_for_test();
 

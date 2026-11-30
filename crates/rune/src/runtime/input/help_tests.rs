@@ -48,6 +48,7 @@ fn subtract_leaves_what_is_outside() {
 }
 
 #[test]
+#[cfg(not(target_os = "ios"))]
 fn reaching_help_wakes_a_host_that_skips_unchanged_frames() {
     // An overlay draws only when observe_pointer says something changed; help that has no
     // hover paint of its own must still start its wait.

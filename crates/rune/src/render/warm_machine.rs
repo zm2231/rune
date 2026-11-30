@@ -18,6 +18,7 @@ use crate::time::Instant;
 /// returns from `App::run()` / `App::try_run()`, while matching `relaunch::WAIT` and
 /// `open_url::instance::HANDED_WAIT` (both 10 s) so a hung driver does not linger holding
 /// locks past a relaunch wait.
+#[cfg(not(target_os = "ios"))]
 pub(crate) const SHUTDOWN_TIMEOUT: Duration = Duration::from_secs(10);
 
 /// Clock source for warm-up deadlines and bounded shutdown waits (injected in tests).
@@ -37,6 +38,7 @@ impl Clock for SystemClock {
 
 /// Result of [`WarmSlot::shutdown`].
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[cfg(not(target_os = "ios"))]
 pub(crate) enum ShutdownOutcome {
     /// Every warm-up worker exited before the bound; safe to drop windows and run normal exit.
     Drained,
@@ -412,22 +414,22 @@ impl<T: Send + 'static, C: Clock + 'static> WarmSlot<T, C> {
         self.lock().state.is_stopped()
     }
 
-    #[cfg(any(test, all(unix, not(target_os = "macos"), not(target_os = "ios"), not(target_os = "android"))))]
+    #[cfg(any(all(test, not(target_os = "ios")), all(unix, not(target_os = "macos"), not(target_os = "ios"), not(target_os = "android"))))]
     pub(crate) fn has_ready(&self) -> bool {
         matches!(self.lock().state, State::Parked { .. })
     }
 
-    #[cfg(test)]
+    #[cfg(all(test, not(target_os = "ios")))]
     pub(crate) fn live_workers(&self) -> usize {
         self.lock().state.live_workers()
     }
 
-    #[cfg(test)]
+    #[cfg(all(test, not(target_os = "ios")))]
     pub(crate) fn state(&self) -> State {
         self.lock().state
     }
 
-    #[cfg(test)]
+    #[cfg(all(test, not(target_os = "ios")))]
     pub(crate) fn wait_until_stopped(&self) -> State {
         let mut inner = self.lock();
         while !inner.state.is_stopped() {
@@ -436,7 +438,7 @@ impl<T: Send + 'static, C: Clock + 'static> WarmSlot<T, C> {
         inner.state
     }
 
-    #[cfg(all(test, not(target_os = "macos")))]
+    #[cfg(all(test, not(target_os = "macos"), not(target_os = "ios")))]
     pub(crate) fn wake_and_wait_for(&self, settled: impl Fn(State) -> bool) -> State {
         let mut inner = self.lock();
         self.changed.notify_all();
@@ -446,7 +448,7 @@ impl<T: Send + 'static, C: Clock + 'static> WarmSlot<T, C> {
         inner.state
     }
 
-    #[cfg(test)]
+    #[cfg(all(test, not(target_os = "ios")))]
     pub(crate) fn wait_until_zero_workers(&self, timeout: Duration) -> usize {
         let deadline = self.clock.now() + timeout;
         let mut inner = self.lock();
@@ -506,7 +508,7 @@ impl<T: Send + 'static, C: Clock + 'static> WarmSlot<T, C> {
 
     /// Starts a warm-up build (`make`, then optional `prepare`), or extends the linger deadline
     /// if one is already running or parked. No-op once cancelled/shut down.
-    #[cfg(any(test, all(unix, not(target_os = "macos"), not(target_os = "ios"), not(target_os = "android"))))]
+    #[cfg(any(all(test, not(target_os = "ios")), all(unix, not(target_os = "macos"), not(target_os = "ios"), not(target_os = "android"))))]
     pub(crate) fn start_warm<H: SlotHandle<T, C>>(
         handle: H,
         linger: Duration,
@@ -610,7 +612,7 @@ impl<T: Send + 'static, C: Clock + 'static> WarmSlot<T, C> {
     /// offscreen while holding the slot in `Running`, re-parks the device, invokes `done`, and
     /// lingers until claimed or expired. If cancelled at any point before completion, skips
     /// `frame`, `done`, and linger wait, drops any local payload, and exits promptly.
-    #[cfg(any(test, all(unix, not(target_os = "macos"), not(target_os = "ios"), not(target_os = "android"))))]
+    #[cfg(any(all(test, not(target_os = "ios")), all(unix, not(target_os = "macos"), not(target_os = "ios"), not(target_os = "android"))))]
     pub(crate) fn warm_then<H: SlotHandle<T, C>>(
         handle: H,
         linger: Duration,
@@ -761,6 +763,7 @@ impl<T: Send + 'static, C: Clock + 'static> WarmSlot<T, C> {
 
     /// Takes the warmed/parked payload, waiting while a build or warm-frame is in flight.
     /// Returns `None` immediately when idle, cancelled, or shut down.
+    #[cfg(not(target_os = "ios"))]
     pub(crate) fn take(&self) -> Option<T> {
         let mut inner = self.lock();
         while matches!(inner.state, State::Running { .. }) {
@@ -807,6 +810,7 @@ impl<T: Send + 'static, C: Clock + 'static> WarmSlot<T, C> {
     /// Non-blocking early cancellation as soon as `Windows::exiting` starts: drops any parked
     /// payload outside the lock, wakes idle linger/window waiters, and tells in-flight builders
     /// to skip follow-up shader/frame/done work while the event loop tears down.
+    #[cfg(not(target_os = "ios"))]
     pub(crate) fn cancel(&self) {
         let mut inner = self.lock();
         let fx = step(&mut inner.state, Event::Cancel);
@@ -829,6 +833,7 @@ impl<T: Send + 'static, C: Clock + 'static> WarmSlot<T, C> {
     /// Cancels all warm-up work and waits up to `timeout` for every tracked worker thread to
     /// exit. Returns [`ShutdownOutcome::Drained`] once zero workers remain, or
     /// [`ShutdownOutcome::TimedOut`] if a worker is still blocked past `timeout`.
+    #[cfg(not(target_os = "ios"))]
     pub(crate) fn shutdown(&self, timeout: Duration) -> ShutdownOutcome {
         let deadline = self.clock.now() + timeout;
         let mut inner = self.lock();
@@ -877,6 +882,7 @@ impl<T: Send + 'static, C: Clock + 'static> WarmSlot<T, C> {
     }
 
     /// Re-opens a cleanly drained slot for a subsequent event loop run in the same process.
+    #[cfg(not(target_os = "ios"))]
     pub(crate) fn reopen(&self) {
         let mut inner = self.lock();
         let _ = step(&mut inner.state, Event::Reopen);

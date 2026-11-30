@@ -7,6 +7,7 @@ fn meter() -> (SurfaceMeter, Instant) {
 }
 
 #[test]
+#[cfg(not(target_os = "ios"))]
 fn rates_are_per_second_over_the_last_window_and_go_stale() {
     let (mut meter, start) = meter();
     for _ in 0..120 { meter.redraw(true); meter.presented(); }
@@ -56,6 +57,7 @@ fn totals_and_pacing_publish_at_once() {
 }
 
 #[test]
+#[cfg(not(target_os = "ios"))]
 fn only_redraws_that_waited_for_nothing_are_unpaced() {
     let (mut meter, _) = meter();
     meter.redraw(true);

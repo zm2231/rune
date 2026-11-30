@@ -57,6 +57,7 @@ fn overlay_pointer_observation_does_not_require_a_native_hit_region() {
 }
 
 #[test]
+#[cfg(not(target_os = "ios"))]
 fn overlay_idle_pointer_does_not_request_unchanged_frames() {
     fn view(_: &u32, _: &mut Cx<u32>) -> El {
         el().child(el().size(40.0, 20.0).hit().on_hover(|n: &mut u32| *n += 1))
@@ -674,6 +675,7 @@ fn preserve_focus_on_press_keeps_focus_on_focusable_rows_and_on_key_ancestors() 
 }
 
 #[test]
+#[cfg(not(target_os = "ios"))]
 fn observe_pointer_skips_unchanged_moves_and_repaints_hover_groups_links_live_and_drags() {
     struct State {
         live_pos: crate::Live<[f32; 2]>,

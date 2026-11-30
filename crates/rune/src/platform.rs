@@ -7,7 +7,7 @@ pub(crate) mod cpu_frames;
 pub(crate) mod desktop_settings;
 #[cfg(target_os = "macos")]
 pub(crate) mod display_link;
-#[cfg(any(test, target_os = "macos"))]
+#[cfg(any(all(test, not(target_os = "ios")), target_os = "macos"))]
 pub(crate) mod display_link_machine;
 #[cfg(target_vendor = "apple")]
 pub mod embed;
@@ -21,7 +21,7 @@ pub mod ios;
 pub(crate) mod languages;
 #[cfg(all(unix, not(target_os = "macos"), not(target_os = "ios"), not(target_os = "android")))]
 pub(crate) mod layer_shell;
-#[cfg(any(test, all(unix, not(target_os = "macos"), not(target_os = "ios"), not(target_os = "android"))))]
+#[cfg(any(all(test, not(target_os = "ios")), all(unix, not(target_os = "macos"), not(target_os = "ios"), not(target_os = "android"))))]
 pub(crate) mod layer_shell_machine;
 #[cfg(target_os = "macos")]
 pub(crate) mod macos;
@@ -42,11 +42,11 @@ pub(crate) mod reopen;
 pub(crate) mod scroll_bars;
 #[cfg(any(target_os = "windows", target_vendor = "apple"))]
 pub(crate) mod thread_priority;
-#[cfg(any(test, all(unix, not(target_os = "macos"), not(target_os = "ios"), not(target_os = "android"))))]
+#[cfg(any(all(test, not(target_os = "ios")), all(unix, not(target_os = "macos"), not(target_os = "ios"), not(target_os = "android"))))]
 pub(crate) mod wayland;
 #[cfg(target_arch = "wasm32")]
 pub mod web;
-#[cfg(any(target_arch = "wasm32", test))]
+#[cfg(any(target_arch = "wasm32", all(test, not(target_os = "ios"))))]
 pub(crate) mod web_math;
 #[cfg(target_os = "windows")]
 pub(crate) mod win32;

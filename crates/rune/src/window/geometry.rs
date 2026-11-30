@@ -5,12 +5,12 @@
 //! output at scale 1 gets neither, yet it went from no output to one. Sampling at idle catches
 //! that. An app that doesn't set the hook samples nothing.
 
-#[cfg(not(target_arch = "wasm32"))]
+#[cfg(not(any(target_arch = "wasm32", target_os = "ios")))]
 use winit::event_loop::ActiveEventLoop;
-#[cfg(not(target_arch = "wasm32"))]
+#[cfg(not(any(target_arch = "wasm32", target_os = "ios")))]
 use winit::window::Window;
 
-#[cfg(not(target_arch = "wasm32"))]
+#[cfg(not(any(target_arch = "wasm32", target_os = "ios")))]
 use super::host::Host;
 use crate::el::Tx;
 
@@ -32,6 +32,7 @@ pub struct WindowGeometry {
 #[cfg(not(target_arch = "wasm32"))]
 impl WindowGeometry {
     /// Reads the native window now. On X11 the size is a blocking round trip to the server.
+    #[cfg(not(target_os = "ios"))]
     pub(in crate::window) fn sample(window: &Window) -> Self {
         let size = window.inner_size();
         WindowGeometry {
@@ -84,16 +85,17 @@ impl<S: 'static> crate::App<S> {
 }
 
 /// The last sample `App::on_window_geometry` heard, so an unchanged one runs nothing.
-#[cfg(not(target_arch = "wasm32"))]
+#[cfg(not(any(target_arch = "wasm32", target_os = "ios")))]
 #[derive(Default)]
 pub(in crate::window) struct GeometryWatch {
     last: Option<WindowGeometry>,
 }
 
-#[cfg(not(target_arch = "wasm32"))]
+#[cfg(not(any(target_arch = "wasm32", target_os = "ios")))]
 impl GeometryWatch {
     /// The sample to report: always at creation (`initial`), otherwise only when it differs
     /// from the last one reported.
+    #[cfg(not(target_os = "ios"))]
     pub(in crate::window) fn observe(&mut self, sample: WindowGeometry, initial: bool) -> Option<WindowGeometry> {
         if !initial && self.last == Some(sample) { return None; }
         self.last = Some(sample);
@@ -103,7 +105,7 @@ impl GeometryWatch {
 
 /// Queries `sample` only when the app opted into `App::on_window_geometry`, ensuring apps without
 /// the hook perform zero native window queries (avoiding X11 server round trips).
-#[cfg(not(target_arch = "wasm32"))]
+#[cfg(not(any(target_arch = "wasm32", target_os = "ios")))]
 #[inline]
 pub(in crate::window) fn sample_if_watched(
     watches: bool,
@@ -117,12 +119,12 @@ pub(in crate::window) fn sample_if_watched(
 
 /// Selects the first entered output that is still present in `live`, mirroring vendored winit's
 /// Wayland `Window::current_monitor` filtering of removed `wl_output` globals.
-#[cfg(test)]
+#[cfg(all(test, not(target_os = "ios")))]
 pub(crate) fn select_live_output<T: Copy + PartialEq>(entered: &[T], live: &[T]) -> Option<T> {
     entered.iter().copied().find(|output| live.contains(output))
 }
 
-#[cfg(not(target_arch = "wasm32"))]
+#[cfg(not(any(target_arch = "wasm32", target_os = "ios")))]
 impl Host {
     /// Marks the native window created and runs the creation callbacks in order: `on_created`,
     /// `on_window`, and the initial `App::on_window_geometry` sample (before the first focus and

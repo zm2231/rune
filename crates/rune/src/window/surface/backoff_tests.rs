@@ -1,3 +1,4 @@
+#![cfg(not(target_os = "ios"))]
 use std::time::Duration;
 
 use super::*;

@@ -1,3 +1,4 @@
+#![cfg(not(target_os = "ios"))]
 use super::*;
 use crate::el::el;
 use crate::runtime::{Cx, Env, Runtime};

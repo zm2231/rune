@@ -6,7 +6,7 @@ impl RuntimeCore {
     /// A drag-out the pointer move just delivered asked for. The shell must start the OS
     /// session before returning from that move event.
     /// The drag to start, its rects and press in window points (the view's times its zoom).
-    #[cfg(not(target_arch = "wasm32"))]
+    #[cfg(not(any(target_arch = "wasm32", target_os = "ios")))]
     pub(crate) fn take_drag_out(&mut self) -> Option<crate::drag_out::DragOutStart> {
         let k = self.host.zoom();
         self.pointer.drag_out_request.take().map(|s| crate::drag_out::DragOutStart {
@@ -18,7 +18,7 @@ impl RuntimeCore {
     }
 
     /// Where the host reports how a drag-out ended; delivered to `on_drag_end` next frame.
-    #[cfg(not(target_arch = "wasm32"))]
+    #[cfg(not(any(target_arch = "wasm32", target_os = "ios")))]
     pub(crate) fn drag_end_sink(&self) -> crate::drag_out::DragEnds { self.pointer.drag_ends.clone() }
     pub(crate) fn drag_ends_pending(&self) -> bool { !self.pointer.drag_ends.borrow().is_empty() }
 
@@ -31,7 +31,7 @@ impl RuntimeCore {
     /// Whether the live, allowed view tree currently mounts any `El::drag_out` element while the
     /// host supports OS drags. Matches `has_drop_targets`: exiting subtrees and elements behind an
     /// active modal do not count.
-    #[cfg(any(test, all(unix, not(target_os = "macos"), not(target_os = "ios"), not(target_os = "android"))))]
+    #[cfg(any(all(test, not(target_os = "ios")), all(unix, not(target_os = "macos"), not(target_os = "ios"), not(target_os = "android"))))]
     pub(crate) fn has_drag_out(&self) -> bool {
         self.pointer.os_drag
             && (0..self.tree.nodes.len()).any(|i| {
@@ -42,7 +42,7 @@ impl RuntimeCore {
     }
 
     /// Whether an outgoing OS drag session started from this runtime is still awaiting `on_drag_end`.
-    #[cfg(any(test, all(unix, not(target_os = "macos"), not(target_os = "ios"), not(target_os = "android"))))]
+    #[cfg(any(all(test, not(target_os = "ios")), all(unix, not(target_os = "macos"), not(target_os = "ios"), not(target_os = "android"))))]
     pub(crate) fn has_active_drag_out(&self) -> bool {
         self.pointer.drags_open > 0
     }

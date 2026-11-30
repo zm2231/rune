@@ -34,6 +34,7 @@ pub(crate) const MODS: &[ModSpec] = &[
 pub(crate) struct NamedKeySpec {
     pub chord: ChordKey,
     pub key: Key,
+    #[cfg_attr(target_os = "ios", allow(dead_code))]
     pub winit: NamedKey,
     /// DOM `KeyboardEvent.key` name (e.g. `"ArrowLeft"`, `"Enter"`).
     pub dom_name: &'static str,
@@ -110,6 +111,7 @@ pub(crate) const NAMED_KEYS: &[NamedKeySpec] = &[
     NamedKeySpec::new(ChordKey::Media(MediaKey::Rewind), Key::Media(MediaKey::Rewind), NamedKey::MediaRewind, "MediaRewind", &["mediarewind", "rewind"], "⏪", "Rewind"),
 ];
 
+#[cfg(not(target_os = "ios"))]
 const WINIT_FUNCTION_KEYS: &[NamedKey] = &[
     NamedKey::F1, NamedKey::F2, NamedKey::F3, NamedKey::F4, NamedKey::F5, NamedKey::F6,
     NamedKey::F7, NamedKey::F8, NamedKey::F9, NamedKey::F10, NamedKey::F11, NamedKey::F12,
@@ -136,6 +138,7 @@ pub(crate) const PUNCTUATION: &[(char, &str, &str)] = &[
 
 /// Builds `Mods` from raw platform modifier keys: `cmd` follows Super on macOS, Ctrl on
 /// Windows/Linux, and either Super or Ctrl on `wasm32`.
+#[cfg(not(target_os = "ios"))]
 pub(crate) const fn mods_from_keys(shift: bool, ctrl: bool, alt: bool, logo: bool) -> Mods {
     let cmd = if cfg!(target_arch = "wasm32") {
         logo || ctrl
@@ -223,6 +226,7 @@ pub(crate) fn parse_function_key(s: &str, prefix: char) -> Option<u8> {
 }
 
 /// Maps a winit `NamedKey` to a Rune `Key`.
+#[cfg(not(target_os = "ios"))]
 pub(crate) fn key_from_winit(n: NamedKey) -> Option<Key> {
     if n == NamedKey::Space { return Some(Key::Text(" ".into())); }
     if let Some(i) = WINIT_FUNCTION_KEYS.iter().position(|&f| f == n) {
@@ -357,11 +361,13 @@ pub(crate) fn title_case(name: &str) -> String {
 
 #[cfg(test)]
 mod tests {
+    #[cfg(not(target_os = "ios"))]
     use std::collections::HashSet;
 
     use super::*;
 
     #[test]
+    #[cfg(not(target_os = "ios"))]
     fn tables_have_unique_entries_and_consistent_mappings() {
         let mut mod_aliases = HashSet::new();
         for (i, m) in MODS.iter().enumerate() {

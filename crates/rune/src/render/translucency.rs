@@ -26,6 +26,7 @@ pub(crate) fn mode_of(caps: &wgpu::SurfaceCapabilities, adapter: &wgpu::Adapter)
 
 /// Whether `gpu` can draw `surface` with `wanted`'s features its adapter supports, and, for a
 /// `translucent` surface, composite translucent pixels on it.
+#[cfg(not(target_os = "ios"))]
 pub(crate) fn serves(gpu: &crate::render::Gpu, surface: &wgpu::Surface<'_>, wanted: wgpu::Features, translucent: bool) -> bool {
     gpu.adapter.is_surface_supported(surface)
         && gpu.device.features().contains(wanted & gpu.adapter.features())

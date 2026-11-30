@@ -165,6 +165,7 @@ fn the_tree_shows_the_open_menu() {
 }
 
 #[test]
+#[cfg(not(target_os = "ios"))]
 fn a_window_going_away_answers_every_waiting_menu_none_once() {
     let mut rt = runtime();
     let mut presenter = Presenter::default();
@@ -259,6 +260,7 @@ fn support_is_macos_windows_and_ios() {
 }
 
 #[test]
+#[cfg(not(target_os = "ios"))]
 fn a_session_cancelled_before_it_opens_never_opens_or_answers() {
     let session = Session::default();
     assert!(session.cancel().is_none(), "nothing tracks yet, so nothing stops");
@@ -268,6 +270,7 @@ fn a_session_cancelled_before_it_opens_never_opens_or_answers() {
 }
 
 #[test]
+#[cfg(not(target_os = "ios"))]
 fn a_resolved_session_hands_over_its_answer_and_pointer_once() {
     let session = Session::default();
     assert!(session.begin());

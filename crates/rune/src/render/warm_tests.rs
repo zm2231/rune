@@ -1,6 +1,7 @@
 //! A device that died while it waited for a surface (Windows' Modern Standby, a driver reset) is
 //! not handed to the next one: a lost device configures nothing, and wgpu panics on the drawable
 //! its surface is asked for.
+#![cfg(not(target_os = "ios"))]
 
 #[cfg(all(target_os = "linux", feature = "test-gpu-noop"))]
 mod lost {

@@ -5,7 +5,7 @@ pub(crate) const WGSL: &str = include_str!("../shaders/surface_alpha.wgsl");
 
 /// Render targets of `*Srgb` formats hold sRGB-encoded premultiplied linear colour. PNG uses
 /// straight sRGB colour, so un-premultiply in linear light, not in the encoded byte domain.
-#[cfg(not(target_arch = "wasm32"))]
+#[cfg(not(any(target_arch = "wasm32", target_os = "ios")))]
 pub(crate) fn straight_alpha(pixels: &mut [u8]) {
     for pixel in pixels.chunks_exact_mut(4) {
         let alpha = f32::from(pixel[3]) / 255.0;
@@ -22,19 +22,20 @@ pub(crate) fn straight_alpha(pixels: &mut [u8]) {
 pub(crate) struct AlphaSurface {
     pub view: wgpu::TextureView,
     // Keeps the backing texture alive for view/bind; resize() reads its extent on non-wasm32.
-    #[cfg_attr(target_arch = "wasm32", allow(dead_code))]
+    #[cfg_attr(any(target_arch = "wasm32", target_os = "ios"), allow(dead_code))]
     texture: wgpu::Texture,
     pipeline: wgpu::RenderPipeline,
-    #[cfg(not(target_arch = "wasm32"))]
+    #[cfg(not(any(target_arch = "wasm32", target_os = "ios")))]
     layout: wgpu::BindGroupLayout,
     bind: wgpu::BindGroup,
-    #[cfg(not(target_arch = "wasm32"))]
+    #[cfg(not(any(target_arch = "wasm32", target_os = "ios")))]
     format: wgpu::TextureFormat,
 }
 
 #[cfg(test)]
 mod tests {
     #[test]
+    #[cfg(not(target_os = "ios"))]
     fn gpu_straight_alpha_matches_cpu_reference() {
         use crate::render::{Gpu, OFFSCREEN_FORMAT_LINEAR, Offscreen};
         let Some(gpu) = Gpu::test_headless() else { return };
@@ -103,9 +104,9 @@ impl AlphaSurface {
             view,
             bind,
             pipeline,
-            #[cfg(not(target_arch = "wasm32"))]
+            #[cfg(not(any(target_arch = "wasm32", target_os = "ios")))]
             layout,
-            #[cfg(not(target_arch = "wasm32"))]
+            #[cfg(not(any(target_arch = "wasm32", target_os = "ios")))]
             format,
         }
     }
@@ -124,7 +125,7 @@ impl AlphaSurface {
         });
         (texture, view, bind)
     }
-    #[cfg(not(target_arch = "wasm32"))]
+    #[cfg(not(any(target_arch = "wasm32", target_os = "ios")))]
     pub fn resize(&mut self, device: &wgpu::Device, size: (u32, u32)) {
         if (self.texture.width(), self.texture.height()) == (size.0.max(1), size.1.max(1)) { return; }
         (self.texture, self.view, self.bind) = Self::target(device, &self.layout, self.format, size);

@@ -1,3 +1,4 @@
+#![cfg(not(target_os = "ios"))]
 use super::*;
 
 fn sample(physical_size: (u32, u32), scale_factor: f64, has_output: bool) -> WindowGeometry {

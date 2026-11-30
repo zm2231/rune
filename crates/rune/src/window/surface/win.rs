@@ -134,7 +134,6 @@ impl SurfaceRetries {
 pub(in crate::window) struct Win {
     /// The OS accessibility adapter, which goes before the window it answers for.
     pub(in crate::window) a11y: Option<crate::a11y::Adapter>,
-    #[cfg_attr(target_os = "ios", allow(dead_code))]
     pub(in crate::window) native: Native,
     pub(in crate::window) first_frame: FirstFrame,
     /// The surface it draws into. None only while `Host::reattach` replaces it: the old surface

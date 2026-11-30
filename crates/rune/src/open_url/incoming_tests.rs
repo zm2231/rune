@@ -12,6 +12,7 @@ type Links = Vec<String>;
 /// A get-URL handler that records what was asked of it.
 #[derive(Default)]
 struct Fake {
+    #[cfg(not(target_os = "ios"))]
     elsewhere: bool,
     refuse: bool,
     installs: Cell<usize>,
@@ -19,6 +20,7 @@ struct Fake {
 }
 
 impl Glue for Fake {
+    #[cfg(not(target_os = "ios"))]
     fn handled_elsewhere(&self) -> bool { self.elsewhere }
     fn install(&self) -> bool { self.installs.set(self.installs.get() + 1); !self.refuse }
     fn remove(&self) { self.removes.set(self.removes.get() + 1); }
@@ -48,6 +50,7 @@ fn runtime() -> Runtime<Links> {
 }
 
 #[test]
+#[cfg(not(target_os = "ios"))]
 fn without_a_hook_nothing_listens_and_the_launch_handler_goes() {
     let (inbox, glue) = (inbox(), Fake::default());
     inbox.prepare(&glue);
@@ -62,6 +65,7 @@ fn without_a_hook_nothing_listens_and_the_launch_handler_goes() {
 }
 
 #[test]
+#[cfg(not(target_os = "ios"))]
 fn links_before_the_first_window_arrive_once_in_order_as_it_starts() {
     let (inbox, glue, app) = (inbox(), Fake::default(), app());
     inbox.prepare(&glue);
@@ -79,6 +83,7 @@ fn links_before_the_first_window_arrive_once_in_order_as_it_starts() {
 }
 
 #[test]
+#[cfg(not(target_os = "ios"))]
 fn a_later_window_with_the_hook_gets_the_launch_link() {
     let (inbox, glue, first, second) = (inbox(), Fake::default(), plain(), app());
     inbox.prepare(&glue);
@@ -119,6 +124,7 @@ fn when_the_listening_window_goes_the_next_one_takes_over() {
 }
 
 #[test]
+#[cfg(not(target_os = "ios"))]
 fn an_apps_own_handler_stays_unless_a_window_has_the_hook() {
     let (inbox, glue) = (inbox(), Fake { elsewhere: true, ..Fake::default() });
     inbox.prepare(&glue);
@@ -216,6 +222,7 @@ fn files_app() -> App<Files> {
     App::new(spec).on_open_files(|opened, paths, _| opened.push(paths.to_vec()))
 }
 
+#[cfg(not(target_os = "ios"))]
 fn plain_files() -> App<Files> {
     App::new(AppSpec::new("plain-files", (100.0, 100.0), Files::new, |_: &Files, _: &mut Cx<Files>| el()))
 }
@@ -232,6 +239,7 @@ fn files_runtime() -> Runtime<Files> {
 }
 
 #[test]
+#[cfg(not(target_os = "ios"))]
 fn files_before_the_first_window_arrive_once_in_order_as_it_starts() {
     use std::path::PathBuf;
     let (inbox, glue, app) = (files_inbox(), Fake::default(), files_app());
@@ -253,6 +261,7 @@ fn files_before_the_first_window_arrive_once_in_order_as_it_starts() {
 }
 
 #[test]
+#[cfg(not(target_os = "ios"))]
 fn files_without_a_hook_remove_the_launch_handler_and_drop_later_batches() {
     use std::path::PathBuf;
     let (inbox, glue) = (files_inbox(), Fake::default());
@@ -268,6 +277,7 @@ fn files_without_a_hook_remove_the_launch_handler_and_drop_later_batches() {
 }
 
 #[test]
+#[cfg(not(target_os = "ios"))]
 fn a_later_window_with_on_open_files_gets_the_launch_batch() {
     use std::path::PathBuf;
     let (inbox, glue, first, second) = (files_inbox(), Fake::default(), plain_files(), files_app());
@@ -306,6 +316,7 @@ fn files_while_running_wake_the_loop_and_hand_off_when_first_window_closes() {
 }
 
 #[test]
+#[cfg(not(target_os = "ios"))]
 fn an_apps_own_open_files_handler_stays_unless_a_window_has_the_hook() {
     use std::path::PathBuf;
     let (inbox, glue) = (files_inbox(), Fake { elsewhere: true, ..Fake::default() });

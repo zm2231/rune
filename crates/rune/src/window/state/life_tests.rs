@@ -1,3 +1,4 @@
+#![cfg(not(target_os = "ios"))]
 use super::Life;
 use super::super::sight::{Cover, Sight};
 

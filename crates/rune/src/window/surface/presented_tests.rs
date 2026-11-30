@@ -1,3 +1,4 @@
+#![cfg(not(target_os = "ios"))]
 use super::*;
 use crate::native_surface::{NativeSurface, SurfaceFit, synthetic};
 use crate::{Align, Color, Cx, El, Env, ManualClock, Runtime, Tx, col, el};

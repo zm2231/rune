@@ -47,9 +47,11 @@ enum QueuedPhased {
 }
 
 /// Points of pixel-precise Ctrl + wheel per unit of magnification, where a pinch arrives that way.
+#[cfg(not(target_os = "ios"))]
 const PINCH_WHEEL: f32 = 200.0;
 /// Zoom factor per vertical line-delta wheel notch with Ctrl held, matching Chromium's
 /// `kTextSizeMultiplierRatio = 1.2` (`third_party/blink/common/page/page_zoom.cc`).
+#[cfg(not(target_os = "ios"))]
 const PINCH_WHEEL_STEP: f32 = 1.2;
 
 impl RuntimeCore {
@@ -361,6 +363,7 @@ impl RuntimeCore {
     /// `kTextSizeMultiplierRatio`); for pixel-precise deltas (`None`), scales by `dy / PINCH_WHEEL`.
     /// Positive `ticks` or `dy` moves content down, so the wheel turned away from the user (or the
     /// fingers spread) zooms in, as in a browser.
+    #[cfg(not(target_os = "ios"))]
     pub(crate) fn pinch_wheel(&mut self, x: f32, y: f32, dy: f32, ticks: Option<f32>) -> bool {
         let delta = match ticks {
             Some(t) if t != 0.0 => PINCH_WHEEL_STEP.powf(t) - 1.0,

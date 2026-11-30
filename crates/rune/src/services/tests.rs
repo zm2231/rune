@@ -1,3 +1,4 @@
+#![cfg(not(target_os = "ios"))]
 use crate::open_url::incoming::{Glue, Inbox};
 use crate::{App, AppSpec, Env, Runtime, ServiceInput, el};
 

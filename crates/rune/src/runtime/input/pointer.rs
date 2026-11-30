@@ -88,6 +88,7 @@ impl RuntimeCore {
     /// changed something the next frame must run or paint (queued handlers or drags, hover,
     /// hover-group or press tracks, hovered links, tooltips, text selection drags, OS drag-out,
     /// or a newly armed autoscroll or edge-scroll step).
+    #[cfg(not(target_os = "ios"))]
     pub(crate) fn observe_pointer(&mut self, app: &dyn ViewDriver, x: f32, y: f32) -> bool {
         if self.pointer_locked() { return false; }
         if self.pointer.pos == Some((x, y)) && !self.pointer.left() { return false; }
@@ -118,7 +119,7 @@ impl RuntimeCore {
     pub(crate) fn pointer_captured(&self) -> bool { self.pointer.captured() || self.edit.selectable.phase.drag_active() }
 
     /// The host's window content top-left in desktop pixels; `None` where it has none.
-    #[cfg(not(target_arch = "wasm32"))]
+    #[cfg(not(any(target_arch = "wasm32", target_os = "ios")))]
     pub(crate) fn set_window_pixels(&mut self, pixels: Option<(i32, i32)>) {
         self.host.window_pixels = pixels;
     }

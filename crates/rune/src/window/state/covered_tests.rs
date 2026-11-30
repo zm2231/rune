@@ -1,3 +1,4 @@
+#![cfg(not(target_os = "ios"))]
 use std::cell::Cell;
 use std::time::Duration;
 

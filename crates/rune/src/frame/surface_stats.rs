@@ -209,7 +209,7 @@ impl SurfaceMeter {
     }
 
     pub(crate) fn shared(&self) -> Arc<Mutex<SurfaceStats>> { self.shared.clone() }
-    #[cfg(any(test, target_os = "macos"))]
+    #[cfg(any(all(test, not(target_os = "ios")), target_os = "macos"))]
     pub(crate) fn totals(&self) -> SurfaceCounts { self.totals }
 
     /// A redraw. `paced` when a display tick or vsync paces it; otherwise it's unpaced unless
@@ -222,6 +222,7 @@ impl SurfaceMeter {
     }
 
     /// An event the surface's host handled, which may ask for the next redraw.
+    #[cfg(not(target_os = "ios"))]
     pub(crate) fn waited(&mut self) { self.waited = true; }
 
     pub(crate) fn presented(&mut self) {
@@ -229,7 +230,7 @@ impl SurfaceMeter {
         self.tick(crate::time::now());
     }
 
-    #[cfg(any(test, not(target_os = "ios")))]
+    #[cfg(not(target_os = "ios"))]
     pub(crate) fn skipped(&mut self) {
         self.totals.skipped += 1;
         self.tick(crate::time::now());
@@ -248,6 +249,7 @@ impl SurfaceMeter {
 
     /// An event-loop turn, `woke` by a deadline or poll rather than an event. A deadline that
     /// was still ahead when the loop slept (`waited`) paces the redraw it asks for.
+    #[cfg(not(target_os = "ios"))]
     pub(crate) fn turn(&mut self, woke: bool, waited: bool) {
         self.totals.turns += 1;
         if woke { self.totals.wakes += 1; }
@@ -289,7 +291,7 @@ impl SurfaceMeter {
 
 /// Whether the loop turned on a deadline that was still ahead when it slept: an overdue one
 /// turns it at once, as a poll does.
-#[cfg(not(target_arch = "wasm32"))]
+#[cfg(not(any(target_arch = "wasm32", target_os = "ios")))]
 pub(crate) fn slept(cause: winit::event::StartCause) -> bool {
     matches!(cause, winit::event::StartCause::ResumeTimeReached { start, requested_resume } if requested_resume > start)
 }

@@ -1,3 +1,4 @@
+#![cfg(not(target_os = "ios"))]
 use super::*;
 use rune_motion::{AnimationStore, NodeId, Prop, PropClass};
 use std::time::Duration;

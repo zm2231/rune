@@ -1,3 +1,4 @@
+#![cfg(not(target_os = "ios"))]
 use std::panic::{AssertUnwindSafe, catch_unwind, resume_unwind};
 use std::sync::atomic::{AtomicUsize, Ordering};
 

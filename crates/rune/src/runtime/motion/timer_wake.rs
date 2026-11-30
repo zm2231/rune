@@ -333,6 +333,12 @@ impl FrameState {
         self.poll_capped
     }
 
+    #[cfg(debug_assertions)]
+    #[inline]
+    pub(super) fn take_chained_wake(&mut self, clock: f64) -> bool {
+        self.deadlines.take_chained(clock)
+    }
+
     #[inline]
     pub(in crate::runtime) fn drain_due_wakes(&mut self, clock: f64) {
         self.deadlines.drain_due(clock);

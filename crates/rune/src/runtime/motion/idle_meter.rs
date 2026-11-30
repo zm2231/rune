@@ -2,13 +2,14 @@
 use super::*;
 
 impl timer_wake::FrameState {
-    /// Before a frame's poll. `timer`: a due `wake_after` woke it, or a resting wake's poll
-    /// stands for it; `live`: a live value did.
     #[inline(always)]
     #[cfg_attr(not(debug_assertions), allow(unused_variables))]
-    pub(in crate::runtime) fn idle_frame_begins(&mut self, animating: bool, timer: bool, live: bool) {
+    pub(in crate::runtime) fn idle_frame_begins(&mut self, clock: f64, animating: bool, touch: bool, live: bool) {
         #[cfg(debug_assertions)]
-        self.idle_meter.begins(self.queue.is_empty() && !animating, timer, live);
+        {
+            let timer = self.take_chained_wake(clock) || touch;
+            self.idle_meter.begins(self.queue.is_empty() && !animating, timer, live);
+        }
     }
 
     /// After a frame built its instances.

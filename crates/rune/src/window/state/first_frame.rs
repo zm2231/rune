@@ -13,7 +13,8 @@
 //! A presented frame counts once the GPU has finished it. The UI thread doesn't wait for that:
 //! the device is shared, so on a software adapter another window's queued work can hold it for
 //! seconds. The frame is `Finishing` while the GPU works, and the host asks, without waiting,
-//! whether the GPU got to it (`FinishedFlag`), sooner at first and then less often.
+//! whether the GPU got to it (`FinishedFlag`): at once when the GPU's completion wakes the
+//! window, and otherwise sooner at first and then less often, for a device nothing else polls.
 
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Weak};
@@ -322,10 +323,11 @@ impl FirstFrame {
     /// The GPU finished the frame it presents.
     pub(in crate::window) fn gpu_done(&mut self) { self.step(FirstFrameEvent::GpuDone); }
     /// A frame of the current state was presented at `now` on `gpu`, which may still be working
-    /// on it: arms `finished` for it when it is the one the window waits on.
-    pub(in crate::window) fn presented(&mut self, now: Instant, gpu: &Arc<Gpu>, finished: &mut FinishedFlag) {
+    /// on it: arms `finished` for it when it is the one the window waits on, and `wake` runs
+    /// once the GPU finishes it.
+    pub(in crate::window) fn presented(&mut self, now: Instant, gpu: &Arc<Gpu>, finished: &mut FinishedFlag, wake: impl FnOnce() + Send + 'static) {
         for effect in self.step(FirstFrameEvent::Presented { now }) {
-            if let FirstFrameEffect::Ask { attempt } = effect { *finished = FinishedFlag::arm(gpu, attempt); }
+            if let FirstFrameEffect::Ask { attempt } = effect { *finished = FinishedFlag::arm(gpu, attempt, wake); return; }
         }
     }
     /// The host asked at `now` whether `gpu`, the device the window draws with, finished the
@@ -374,11 +376,14 @@ pub(in crate::window) struct FinishedFlag {
 
 impl FinishedFlag {
     /// A flag the GPU sets once it finishes the work submitted so far, from whichever thread
-    /// polls the device.
-    fn arm(gpu: &Arc<Gpu>, attempt: Attempt) -> Self {
+    /// polls the device, then calls `wake`.
+    fn arm(gpu: &Arc<Gpu>, attempt: Attempt, wake: impl FnOnce() + Send + 'static) -> Self {
         let done = Arc::new(AtomicBool::new(false));
         let set = done.clone();
-        gpu.queue.on_submitted_work_done(move || set.store(true, Ordering::Release));
+        gpu.queue.on_submitted_work_done(move || {
+            set.store(true, Ordering::Release);
+            wake();
+        });
         FinishedFlag { attempt: Some(attempt), gpu: Arc::downgrade(gpu), done }
     }
 

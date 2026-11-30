@@ -653,7 +653,8 @@ pub(super) fn submit_and_present_window(
             gpu.queue.on_submitted_work_done(|| crate::marks::mark("frame.first.gpu_done"));
         }
     } else if !l.first_frame.ready() && !gpu.is_lost() {
-        l.first_frame.presented(crate::time::now(), gpu, &mut l.first_finished);
+        let handle = host.native_handle.clone();
+        l.first_frame.presented(crate::time::now(), gpu, &mut l.first_finished, move || handle.send(crate::window::WakeEvent::FirstFrameDone));
     }
     // The window shows once the GPU has finished a frame matching its current size.
     #[cfg(target_os = "windows")]

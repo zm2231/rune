@@ -96,3 +96,18 @@ fn on_ready_waits_for_a_presented_frame_past_its_fallback() {
     lost.lost();
     assert!(lost.ready_due(fallback) && lost.take_ready(), "a frame given up gives the fallback back");
 }
+
+#[cfg(feature = "test-gpu-noop")]
+#[test]
+fn the_gpu_finishing_a_presented_frame_wakes_the_window_before_its_next_check() {
+    let gpu = std::sync::Arc::new(crate::render::Gpu::test_noop());
+    let now = crate::time::now();
+    let mut frame = FirstFrame::opened(now);
+    let mut finished = super::FinishedFlag::default();
+    let (woke, wakes) = std::sync::mpsc::channel();
+    frame.presented(now, &gpu, &mut finished, move || woke.send(()).unwrap());
+    assert!(wakes.try_recv().is_err(), "nothing wakes before the device is polled");
+    gpu.device.poll(wgpu::PollType::wait_indefinitely()).unwrap();
+    assert!(wakes.try_recv().is_ok(), "the poll that sees the work finished wakes the window");
+    assert!(frame.check(&gpu, &finished, now), "and the check it asks for at once lands the frame");
+}

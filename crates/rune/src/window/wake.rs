@@ -38,6 +38,10 @@ pub(crate) enum WakeEvent {
     /// Windows: the window's or an overlay's swap chain can take the frame it waits for (`slot`).
     #[cfg_attr(not(target_os = "windows"), allow(dead_code))]
     FrameSlot(usize),
+    /// The GPU finished the work a window's first frame was presented with, seen by whichever
+    /// thread polled the device: the window asks about it now rather than at its next check
+    /// (`Host::check_first_frame`).
+    FirstFrameDone(usize),
     /// The app was reopened (macOS: its Dock icon clicked; Windows: launched again while it
     /// runs, see `single_instance`); for `Windows`, not one host.
     #[cfg_attr(not(any(target_os = "macos", target_os = "windows")), allow(dead_code))]

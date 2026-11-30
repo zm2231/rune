@@ -43,7 +43,7 @@ impl Host {
         }
         // The display tick a timer's frame waits for draws that frame.
         if !matches!(event, WakeEvent::DisplayTick(_)) && let Some(w) = &mut self.win { w.timer_frame.no_longer_quiet(); }
-        if let Some(w) = &mut self.win { match event { WakeEvent::DisplayTick(_) | WakeEvent::FrameSlot(_) => {} WakeEvent::App(_) => w.loop_frame.woke(), _ => w.loop_frame.touched() } }
+        if let Some(w) = &mut self.win { match event { WakeEvent::DisplayTick(_) | WakeEvent::FrameSlot(_) | WakeEvent::FirstFrameDone(_) => {} WakeEvent::App(_) => w.loop_frame.woke(), _ => w.loop_frame.touched() } }
         match event {
             WakeEvent::App(_) => {
                 self.app_woken.clear();
@@ -112,6 +112,7 @@ impl Host {
             }
             #[cfg(not(target_os = "windows"))]
             WakeEvent::FrameSlot(_) => {}
+            WakeEvent::FirstFrameDone(_) => self.ask_first_frame(crate::time::now()),
             #[cfg(any(target_os = "windows", target_os = "linux"))]
             WakeEvent::GpuReady(_) => self.gpu_ready(),
             #[cfg(not(any(target_os = "windows", target_os = "linux")))]

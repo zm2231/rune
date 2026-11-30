@@ -12,6 +12,7 @@ mod combobox;
 mod controls;
 mod diff;
 mod display;
+mod drag_out;
 pub(crate) mod field_menu;
 pub(crate) mod popup_menu;
 
@@ -401,6 +402,7 @@ stories! {
     "rune-tree--scroll-menu" => icons::file_tree_scroll_menu,
     "rune-tree--lazy-branches" => icons::file_tree_lazy_branches,
     "rune-split-view--flat-main" => split_view::flat_main,
+    "rune-drag-out--translucent-image" => drag_out::translucent_image,
     "rune-table--options" => table::options,
     "rune-table--wide" => table::wide,
     "rune-table--overscan" => table::overscan,

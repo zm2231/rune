@@ -330,7 +330,7 @@ impl Win {
             if !focus { crate::platform::macos::show_without_focus(&self.window); return; }
         }
         // What it presented before it was hidden is gone, or never was: cloaked until it draws,
-        // and drawn whole, as a frame that names only what changed would leave the rest white.
+        // and drawn whole.
         #[cfg(target_os = "windows")]
         {
             self.native.damage.reset();

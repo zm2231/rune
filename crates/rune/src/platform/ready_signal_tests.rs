@@ -6,8 +6,13 @@ fn scratch(name: &str) -> PathBuf {
     std::env::temp_dir().join(format!("rune-{name}-{}-{nanos}", std::process::id()))
 }
 
-pub(crate) fn in_dir(dir: &Path) {
-    TEST_PROCESS.with_borrow_mut(|process| *process = (Written::NotYet, Some(dir.as_os_str().to_owned())));
+static SERIAL: Mutex<()> = Mutex::new(());
+
+pub(crate) fn in_dir(dir: &Path) -> std::sync::MutexGuard<'static, ()> {
+    let serial = SERIAL.lock().unwrap_or_else(|e| e.into_inner());
+    *WRITTEN.lock().unwrap_or_else(|e| e.into_inner()) = Written::NotYet;
+    *TEST_DIR.lock().unwrap_or_else(|e| e.into_inner()) = Some(dir.as_os_str().to_owned());
+    serial
 }
 
 pub(crate) fn read(dir: &Path) -> serde_json::Value {
@@ -23,7 +28,7 @@ pub(crate) fn read(dir: &Path) -> serde_json::Value {
 fn a_launcher_can_wait_for_the_ready_file() {
     let root = scratch("ready");
     let dir = root.join("ready");
-    in_dir(&dir);
+    let _serial = in_dir(&dir);
     ready();
     let json = read(&dir);
     assert_eq!(json["pid"], std::process::id());
@@ -50,7 +55,7 @@ fn a_launcher_can_wait_for_the_ready_file() {
 #[test]
 fn a_launcher_learns_the_process_failed_before_it_was_ready() {
     let root = scratch("failed");
-    in_dir(&root);
+    let _serial = in_dir(&root);
     failed("the GPU device was lost");
     ready();
     assert!(!root.exists(), "nothing is written until the UI thread's next turn");
@@ -72,10 +77,35 @@ fn a_launcher_learns_the_process_failed_before_it_was_ready() {
 #[test]
 fn a_failure_is_written_when_the_process_ends_before_its_next_turn() {
     let root = scratch("exited");
-    in_dir(&root);
+    let _serial = in_dir(&root);
     failed("the GPU device was lost");
     ends();
     assert_eq!(read(&root)["error"], "the GPU device was lost");
+    std::fs::remove_dir_all(&root).ok();
+}
+
+#[cfg(unix)]
+#[test]
+fn a_failure_is_written_when_the_process_exits_through_exit() {
+    const CHILD: &str = "RUNE_READY_EXIT_CHILD";
+    if std::env::var_os(CHILD).is_some() {
+        failed("the GPU device was lost");
+        std::process::exit(0);
+    }
+    let root = scratch("exit");
+    let child = std::process::Command::new(std::env::current_exe().unwrap())
+        .args(["--exact", "platform::ready_signal::tests::a_failure_is_written_when_the_process_exits_through_exit", "--test-threads=1"])
+        .env(CHILD, "1")
+        .env(VAR, &root)
+        .stdout(std::process::Stdio::null())
+        .spawn()
+        .unwrap();
+    let pid = child.id();
+    assert!(child.wait_with_output().unwrap().status.success());
+    let path = root.join(format!("{}.{pid}", bundle_id()));
+    let json: serde_json::Value = serde_json::from_str(&std::fs::read_to_string(&path).expect("the failed file")).unwrap();
+    assert_eq!(json["pid"], pid);
+    assert_eq!(json["error"], "the GPU device was lost");
     std::fs::remove_dir_all(&root).ok();
 }
 

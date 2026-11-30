@@ -1,7 +1,7 @@
 //! Owned-overlay `GpuLossPolicy::Terminal` latch propagation, failure tripping, teardown, and
 //! permanent refusal of future GPU/surface creation.
 
-use std::sync::{Arc, Weak, atomic::Ordering};
+use std::sync::{Arc, atomic::Ordering};
 
 use super::{Availability, OverlayApp, OverlayCore};
 use crate::render::loss_latch::{
@@ -132,8 +132,8 @@ impl OverlayCore {
     }
 
     /// Tears down an owned overlay once its shared terminal latch has failed: drops GPU and
-    /// renderer, calls `release_compositor_gpu()`, clears `gpu_pool` if it still points at the
-    /// failed GPU, hides and releases the native surface, records `failure()`, and marks
+    /// renderer, calls `release_compositor_gpu()`, makes `gpu_pool` forget lost devices,
+    /// hides and releases the native surface, records `failure()`, and marks
     /// `Availability::Unavailable` (notifying `on_availability` once).
     pub(super) fn enter_terminal_gpu_loss(&mut self, app: &mut dyn OverlayApp) {
         self.assert_no_live_frame_texture();
@@ -147,12 +147,8 @@ impl OverlayCore {
             if let Some(latch) = &self.gpu_loss_latch {
                 gpu.detach_terminal_latch(latch);
             }
-            if gpu.is_lost() && self.gpu_pool.borrow().upgrade().is_some_and(|p| Arc::ptr_eq(&p, &gpu)) {
-                *self.gpu_pool.borrow_mut() = Weak::default();
-            }
-        } else if self.gpu_pool.borrow().upgrade().is_some_and(|p| p.is_lost()) {
-            *self.gpu_pool.borrow_mut() = Weak::default();
         }
+        self.gpu_pool.borrow_mut().forget_lost();
         self.renderer = None;
         self.retire.clear();
         if had_gpu || !self.terminal_gpu_entered {

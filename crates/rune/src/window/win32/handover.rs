@@ -19,6 +19,7 @@ use crate::platform::win32::dcomp_handover::Handover;
 use crate::platform::win32::dib::{Dib, free_later};
 use crate::gpu::fallback::Policy;
 use crate::render::cpu_boot::{HalfRounding, NeedsGpu};
+use crate::render::gpu::pool::{Coming, Making};
 use crate::render::{Gpu, Renderer, SurfaceSetupError, format_window_setup_error, with_wine_hwnd_hint};
 use crate::window::CpuFirst;
 use crate::time::Instant;
@@ -378,30 +379,35 @@ impl Host {
         let latest = Arc::new(Mutex::new(warm_instances(&self.app.rt().instances)));
         let instances = latest.clone();
         let features = self.app.compositor_features();
-        let pool = self.gpu_pool.borrow().upgrade().filter(|gpu| !gpu.is_lost());
-        let shared = match pool {
-            None => {
-                crate::platform::win32::gpu_step(|| hwnd as usize, || "hand-over device: Own, no live app device".to_owned());
-                None
-            }
-            Some(gpu) => {
-                let software = gpu.adapter.get_info().device_type == wgpu::DeviceType::Cpu;
-                let has_features = gpu.device.features().contains(features & gpu.adapter.features());
-                let device = handover_device(crate::gpu::pick::env_policy(), true, has_features, software, crate::gpu::pick::dxgi_has_hardware_adapter);
-                crate::platform::win32::gpu_step(|| hwnd as usize, || format!(
-                    "hand-over device: {device:?}, {:?}, app's device {} software, wanted {features:?}, its adapter lacks {:?}, the device lacks {:?}",
-                    crate::gpu::pick::env_policy(),
-                    if software { "is" } else { "isn't" },
-                    features - gpu.adapter.features(),
-                    features - gpu.device.features(),
-                ));
-                (device == HandoverDevice::Shared).then_some(gpu)
+        let policy = crate::gpu::pick::env_policy();
+        let share = {
+            let mut pool = self.gpu_pool.borrow_mut();
+            let shared = pool.find(|gpu| share_on(policy, gpu, features, crate::gpu::pick::dxgi_has_hardware_adapter, hwnd as usize) == HandoverDevice::Shared);
+            match (shared, pool.live(), pool.coming()) {
+                (Some(gpu), _, _) => Share::Live(gpu),
+                (None, Some(_), _) => Share::Own(pool.making()),
+                (None, None, Some(coming)) if handover_device(policy, true, true, true, crate::gpu::pick::dxgi_has_hardware_adapter) == HandoverDevice::Shared => {
+                    crate::platform::win32::gpu_step(|| hwnd as usize, || "hand-over device: waits for the device another window's hand-over is making".to_owned());
+                    Share::Coming(coming)
+                }
+                (None, None, _) => {
+                    crate::platform::win32::gpu_step(|| hwnd as usize, || "hand-over device: Own, no live app device".to_owned());
+                    Share::Own(pool.making())
+                }
             }
         };
         let hwnd = hwnd as isize;
         let spawned = std::thread::Builder::new().name("rune-gpu-window".into()).spawn(move || {
             if below { lower_priority(); }
-            let made = prepare(hwnd, size, srgb, features, &instances, defer_software, shared);
+            let (shared, making) = match share {
+                Share::Live(gpu) => (Some(gpu), None),
+                Share::Coming(coming) => {
+                    let shared = coming.wait().filter(|gpu| share_on(policy, gpu, features, || Some(false), hwnd as usize) == HandoverDevice::Shared);
+                    (shared, None)
+                }
+                Share::Own(making) => (None, Some(making)),
+            };
+            let made = prepare(hwnd, size, srgb, features, &instances, defer_software, shared, making.as_ref());
             *out.lock().unwrap_or_else(|e| e.into_inner()) = Some(made);
             handle.send(WakeEvent::GpuReady);
         });
@@ -477,7 +483,7 @@ impl Host {
             let target_format = if self.app.rt().srgb_blend() { config.format.remove_srgb_suffix() } else { config.format };
             rebuild_renderer_core(&gpu.device, &mut renderer, target_format, self.app.rt_mut());
         }
-        *self.gpu_pool.borrow_mut() = Arc::downgrade(&gpu);
+        self.gpu_pool.borrow_mut().add(&gpu);
         crate::render::surface_gpu(&gpu);
         let size = w.window.inner_size();
         let SurfaceMode::Cpu { mut cpu, .. } = std::mem::replace(&mut w.native.mode, SurfaceMode::Gpu) else { unreachable!() };
@@ -797,10 +803,35 @@ enum SetupOutcome {
     SoftwareDeferred,
 }
 
+/// What a hand-over job builds on (`start_gpu_with`).
+enum Share {
+    /// The app's live device (`handover_device`).
+    Live(Arc<Gpu>),
+    /// The device another window's hand-over job is making, once it has, if it may be shared.
+    Coming(Arc<Coming>),
+    /// A device of its own, which jobs started meanwhile may wait for.
+    Own(Making),
+}
+
+/// Whether a hand-over job builds on `gpu`, the app's device (`handover_device`), logging why.
+fn share_on(policy: Policy, gpu: &Gpu, features: wgpu::Features, has_hardware: impl FnOnce() -> Option<bool>, hwnd: usize) -> HandoverDevice {
+    let software = gpu.adapter.get_info().device_type == wgpu::DeviceType::Cpu;
+    let has_features = gpu.device.features().contains(features & gpu.adapter.features());
+    let device = handover_device(policy, true, has_features, software, has_hardware);
+    crate::platform::win32::gpu_step(|| hwnd, || format!(
+        "hand-over device: {device:?}, {policy:?}, app's device {} software, wanted {features:?}, its adapter lacks {:?}, the device lacks {:?}",
+        if software { "is" } else { "isn't" },
+        features - gpu.adapter.features(),
+        features - gpu.device.features(),
+    ));
+    device
+}
+
 /// Makes what `start_gpu_with` hands over to, on `shared` (the app's device, `handover_device`)
-/// or on a device of its own.
+/// or on a device of its own, which `making` settles with once a surface is on it.
 #[allow(unsafe_code)]
-fn prepare(hwnd: isize, size: (u32, u32), srgb: bool, features: wgpu::Features, latest: &Mutex<Vec<crate::render::Instance>>, defer_software: bool, shared: Option<Arc<Gpu>>) -> PrepareOutcome {
+#[allow(clippy::too_many_arguments)]
+fn prepare(hwnd: isize, size: (u32, u32), srgb: bool, features: wgpu::Features, latest: &Mutex<Vec<crate::render::Instance>>, defer_software: bool, shared: Option<Arc<Gpu>>, making: Option<&Making>) -> PrepareOutcome {
     let handover = match Gpu::dx12_swapchain_kind() {
         wgpu::Dx12SwapchainKind::DxgiFromHwnd => None,
         wgpu::Dx12SwapchainKind::DxgiFromVisual => match Handover::new(hwnd).map_err(with_wine_hwnd_hint) {
@@ -862,6 +893,7 @@ fn prepare(hwnd: isize, size: (u32, u32), srgb: bool, features: wgpu::Features, 
             return PrepareOutcome::SoftwareDeferred;
         }
     };
+    if let Some(making) = making { making.made(&gpu); }
     let target_format = if srgb { config.format.remove_srgb_suffix() } else { config.format };
     let instances = std::mem::take(&mut *latest.lock().unwrap_or_else(|e| e.into_inner()));
     warm_frame(&gpu, &mut renderer, target_format, srgb, (config.width, config.height), &instances);
@@ -895,7 +927,7 @@ pub(crate) fn warm_gpu_cache() -> Result<(), String> {
     if hwnd.is_null() { return Err("no window could be made to warm the GPU on".into()); }
     // What a window's hand-over makes: the device, the frame and fill pipelines for its swap
     // chain's format, then (started by the warm frame's prepare) the pinned ones.
-    let made = prepare(hwnd as isize, (1280, 800), true, wgpu::Features::empty(), &Mutex::new(Vec::new()), false, None);
+    let made = prepare(hwnd as isize, (1280, 800), true, wgpu::Features::empty(), &Mutex::new(Vec::new()), false, None, None);
     let result = match made {
         PrepareOutcome::Ready(mut prepared) => { prepared.renderer.wait_pinned(); Ok(()) }
         PrepareOutcome::SoftwareDeferred => Ok(()),

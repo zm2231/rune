@@ -417,7 +417,7 @@ impl Host {
             w.native.present = present;
             w.native.prime.stop();
         }
-        *self.gpu_pool.borrow_mut() = Arc::downgrade(&gpu);
+        self.gpu_pool.borrow_mut().add(&gpu);
         crate::render::surface_gpu(&gpu);
         self.gpu = Some((gpu, renderer));
         self.sync_window_backdrop(true);

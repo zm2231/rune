@@ -1,7 +1,7 @@
 //! Host-side `GpuLossPolicy::Terminal` state, guard points, same-device surface recreation,
 //! frozen-window teardown, and one-shot `AppSpec::poll` wake handling.
 
-use std::sync::{Arc, Weak};
+use std::sync::Arc;
 
 use winit::event::{ElementState, KeyEvent, WindowEvent};
 use winit::event_loop::ActiveEventLoop;
@@ -230,7 +230,7 @@ impl Host {
     /// Single place carrying out the after-latch transition on a `GpuLossPolicy::Terminal` window:
     /// keeps an already-open window open and closable on its last presented picture (`self.win`
     /// stays `Some`, `self.life` stays `Shown`), drops its surface, GPU, and compositor GPU
-    /// resources (`release_compositor_gpu`), clears `gpu_pool` if pointing at the failed GPU,
+    /// resources (`release_compositor_gpu`), makes `gpu_pool` forget lost devices,
     /// stops pacing/timers/redraws, and cancels active input state without hiding the window.
     pub(in crate::window) fn enter_terminal_gpu_loss(&mut self) {
         self.assert_no_live_frame_texture();
@@ -245,12 +245,8 @@ impl Host {
             if let Some(latch) = self.terminal_loss.latch() {
                 gpu.detach_terminal_latch(latch);
             }
-            if gpu.is_lost() && self.gpu_pool.borrow().upgrade().is_some_and(|p| Arc::ptr_eq(&p, gpu)) {
-                *self.gpu_pool.borrow_mut() = Weak::default();
-            }
-        } else if self.gpu_pool.borrow().upgrade().is_some_and(|p| p.is_lost()) {
-            *self.gpu_pool.borrow_mut() = Weak::default();
         }
+        self.gpu_pool.borrow_mut().forget_lost();
         #[cfg(target_os = "windows")]
         self.on_resize_sync_event(crate::window::win32::resize_sync::Event::DeviceLost);
         if let Some(w) = self.win.as_mut() {

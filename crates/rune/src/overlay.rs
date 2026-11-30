@@ -27,8 +27,6 @@ use std::cell::RefCell;
 #[cfg(not(any(target_arch = "wasm32", target_os = "ios")))]
 use std::rc::Rc;
 use std::sync::atomic::{AtomicU8, Ordering};
-#[cfg(not(any(target_arch = "wasm32", target_os = "ios")))]
-use std::sync::Weak;
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 #[cfg(not(any(target_arch = "wasm32", target_os = "ios")))]
@@ -596,7 +594,7 @@ impl<T: 'static> OverlayHandle<T> {
 /// An overlay before the event loop runs: the shell gives it a wake-up and the GPU pool.
 #[cfg(not(any(target_arch = "wasm32", target_os = "ios")))]
 pub(crate) trait PendingOverlay: AnyHost {
-    fn connect(&mut self, wake: Waker, frame_wake: Waker, slot_wake: Waker, gpu: Rc<RefCell<Weak<Gpu>>>);
+    fn connect(&mut self, wake: Waker, frame_wake: Waker, slot_wake: Waker, gpu: Rc<RefCell<crate::render::gpu::pool::GpuPool>>);
     fn inherit_font_smoothing(&mut self, mode: crate::FontSmoothing);
     fn set_prewarm_effects(&mut self, effects: crate::PrewarmEffects);
     fn set_gpu_loss_latch(&mut self, latch: Option<Arc<crate::render::loss_latch::GpuLossLatch>>);
@@ -716,7 +714,7 @@ pub(in crate::overlay) struct OverlayCore {
     ime: crate::input::host_events::ImeSync,
     renderer: Option<Renderer>,
     gpu: Option<Arc<Gpu>>,
-    gpu_pool: Rc<RefCell<Weak<Gpu>>>,
+    gpu_pool: Rc<RefCell<crate::render::gpu::pool::GpuPool>>,
     rest: crate::window::Rest,
     retire: Retire,
     dark: bool,

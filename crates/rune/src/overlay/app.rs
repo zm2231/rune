@@ -8,8 +8,6 @@ use std::cell::RefCell;
 #[cfg(test)]
 use std::rc::Rc;
 #[cfg(test)]
-use std::sync::Weak;
-#[cfg(test)]
 use std::time::Duration;
 
 use winit::window::Window;
@@ -545,7 +543,7 @@ impl<T: 'static> Overlay<T> {
     }
 
     pub(super) fn wake_deadline(&self) -> Option<Instant> { self.core.wake_deadline(self.rt.core()) }
-    pub(super) fn connect(&mut self, wake: Waker, frame_wake: Waker, slot_wake: Waker, gpu: Rc<RefCell<Weak<crate::render::Gpu>>>) {
+    pub(super) fn connect(&mut self, wake: Waker, frame_wake: Waker, slot_wake: Waker, gpu: Rc<RefCell<crate::render::gpu::pool::GpuPool>>) {
         with_app!(self, |core, app| core.connect(&mut app, wake, frame_wake, slot_wake, gpu))
     }
     pub(super) fn draw(&mut self) -> bool { with_app!(self, |core, app| core.draw(&mut app, None)) }

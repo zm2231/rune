@@ -241,10 +241,19 @@ impl OverlayCore {
         }
         // The overlay's own device was already the best for its surface, translucent or not; a
         // device shared from another overlay must composite this one's translucent pixels.
-        let pooled = self.gpu.clone().map(|gpu| (gpu, false)).or_else(|| self.gpu_pool.borrow().upgrade().filter(|gpu| {
-            !gpu.is_lost() && gpu.device.features().contains(features & gpu.adapter.features())
-        }).map(|gpu| (gpu, true)));
-        let reused = pooled.and_then(|(gpu, translucent)| make(&gpu.instance).filter(|s| crate::render::translucency::serves(&gpu, s, features, translucent)).map(|s| (gpu, s)));
+        let reused = match self.gpu.clone() {
+            Some(gpu) => make(&gpu.instance).filter(|s| crate::render::translucency::serves(&gpu, s, features, false)).map(|s| (gpu, s)),
+            None => {
+                let mut serving = None;
+                self.gpu_pool.borrow().find(|gpu| {
+                    serving = gpu.device.features().contains(features & gpu.adapter.features())
+                        .then(|| make(&gpu.instance))
+                        .flatten()
+                        .filter(|s| crate::render::translucency::serves(gpu, s, features, true));
+                    serving.is_some()
+                }).zip(serving)
+            }
+        };
         let (w, h) = ((self.at.size.0 * scale).round() as u32, (self.at.size.1 * scale).round() as u32);
         let srgb_blend = app.rt().srgb_blend();
         let prewarm_effects = self.prewarm_effects;
@@ -313,8 +322,8 @@ impl OverlayCore {
                             if let Some(latch) = &self.gpu_loss_latch {
                                 gpu.detach_terminal_latch(latch);
                             }
-                            if lost && self.gpu_pool.borrow().upgrade().is_some_and(|p| Arc::ptr_eq(&p, &gpu)) {
-                                *self.gpu_pool.borrow_mut() = Weak::default();
+                            if lost {
+                                self.gpu_pool.borrow_mut().forget(&gpu);
                             }
                             drop((surface, gpu));
                             let kind = if lost {
@@ -332,7 +341,7 @@ impl OverlayCore {
                                 self.gpu = None;
                                 self.renderer = None;
                                 app.release_compositor_gpu();
-                                *self.gpu_pool.borrow_mut() = Weak::default();
+                                self.gpu_pool.borrow_mut().forget(&gpu);
                             }
                             self.fail(app, err.message);
                             return None;
@@ -340,11 +349,11 @@ impl OverlayCore {
                         let instance = gpu.instance.clone();
                         let first_info = gpu.adapter.get_info();
                         let excluded = Gpu::candidate_info(0, &gpu.adapter, Some(&surface));
+                        self.gpu_pool.borrow_mut().forget(&gpu);
                         drop((surface, gpu));
                         self.gpu = None;
                         self.renderer = None;
                         app.release_compositor_gpu();
-                        *self.gpu_pool.borrow_mut() = Weak::default();
                         let (gpu, surface, configured) = match Gpu::for_surface_setup_excluding(
                             instance, excluded, first_info, err.kind, err.message, features, true, make_surface,
                             |gpu, surface| setup_surface(gpu, surface, None),
@@ -356,7 +365,7 @@ impl OverlayCore {
                             }
                         };
                         let gpu = Arc::new(gpu);
-                        *self.gpu_pool.borrow_mut() = Arc::downgrade(&gpu);
+                        self.gpu_pool.borrow_mut().add(&gpu);
                         crate::render::surface_gpu(&gpu);
                         self.gpu = Some(gpu);
                         (surface, configured, false)
@@ -400,7 +409,7 @@ impl OverlayCore {
                 self.renderer = None;
                 let gpu = Arc::new(gpu);
                 self.attach_terminal_gpu_latch(&gpu);
-                *self.gpu_pool.borrow_mut() = Arc::downgrade(&gpu);
+                self.gpu_pool.borrow_mut().add(&gpu);
                 crate::render::surface_gpu(&gpu);
                 self.gpu = Some(gpu);
                 if self.poll_device_for_terminal_loss(app) {

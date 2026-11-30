@@ -297,8 +297,21 @@ fn a_cpu_window_builds_on_the_pinned_device_the_app_already_draws_with() {
     use super::{HandoverDevice, handover_device};
     use crate::gpu::fallback::Policy;
 
-    assert_eq!(handover_device(Policy::Pinned, true, true), HandoverDevice::Shared, "one device for every window on a pinned adapter");
-    assert_eq!(handover_device(Policy::Pinned, true, false), HandoverDevice::Own, "a device without the window's features isn't shared");
-    assert_eq!(handover_device(Policy::Pinned, false, true), HandoverDevice::Own, "no live device to share");
-    assert_eq!(handover_device(Policy::Automatic, true, true), HandoverDevice::Own, "automatic selection picks an adapter afresh");
+    let unasked = || -> Option<bool> { panic!("a pinned adapter doesn't look for hardware") };
+    assert_eq!(handover_device(Policy::Pinned, true, true, false, unasked), HandoverDevice::Shared, "one device for every window on a pinned adapter");
+    assert_eq!(handover_device(Policy::Pinned, true, false, false, unasked), HandoverDevice::Own, "a device without the window's features isn't shared");
+    assert_eq!(handover_device(Policy::Pinned, false, true, false, unasked), HandoverDevice::Own, "no live device to share");
+}
+
+#[test]
+fn a_cpu_window_builds_on_the_software_device_when_the_machine_has_no_other() {
+    use super::{HandoverDevice, handover_device};
+    use crate::gpu::fallback::Policy;
+
+    assert_eq!(handover_device(Policy::Automatic, true, true, true, || Some(false)), HandoverDevice::Shared, "a fresh pick would land on the same software adapter");
+    assert_eq!(handover_device(Policy::Automatic, true, true, true, || Some(true)), HandoverDevice::Own, "a hardware adapter beats the pool's software device");
+    assert_eq!(handover_device(Policy::Automatic, true, true, true, || None), HandoverDevice::Own, "unknown adapters: pick afresh");
+    assert_eq!(handover_device(Policy::Automatic, true, false, true, || Some(false)), HandoverDevice::Own, "a device without the window's features isn't shared");
+    let unasked = || -> Option<bool> { panic!("a hardware pool device needs no look for hardware") };
+    assert_eq!(handover_device(Policy::Automatic, true, true, false, unasked), HandoverDevice::Own, "automatic selection picks a hardware adapter afresh");
 }

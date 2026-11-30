@@ -532,7 +532,7 @@ pub(super) fn submit_and_present_window(
     #[cfg(target_os = "linux")]
     crate::window::linux::handover::handed(l, gpu, readback);
     #[cfg(target_os = "windows")]
-    l.native.slot.presented();
+    l.native.slot.presented_on(&gpu.queue);
     // A swap chain made again on a handed-over window's visual takes over now (`cpu_frame`).
     #[cfg(target_os = "windows")]
     if matches!(l.native.mode, handover::SurfaceMode::Rebinding { .. }) {
@@ -571,7 +571,7 @@ pub(super) fn submit_and_present_window(
     }
     #[cfg(target_os = "windows")]
     if !gpu.is_lost() {
-        let present = if l.native.cloak.wants_present_count() { l.surface.as_ref().and_then(crate::window::win32::on_screen::last_present) } else { None };
+        let present = if l.native.cloak.traces() { l.surface.as_ref().and_then(crate::window::win32::on_screen::last_present) } else { None };
         if let Some(finish) = l.native.cloak.presented(&l.window, crate::time::now(), present) {
             gpu.queue.on_submitted_work_done(move || finish.signal());
         }

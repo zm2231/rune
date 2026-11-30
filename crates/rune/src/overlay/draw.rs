@@ -549,7 +549,7 @@ impl FrameHost for OverlayFrame<'_> {
         };
         let materials_ok = frame::present_submitted(live, gpu, self.app.rt(), self.core.window_backdrop, frame, self.prewarm, &mut self.core.on_materials);
         #[cfg(target_os = "windows")]
-        live.slot.presented();
+        live.slot.presented_on(&gpu.queue);
         frame::record_presented(self.prewarm);
         crate::render::gpu_events::presented();
         if !self.prewarm && !gpu.is_lost() {

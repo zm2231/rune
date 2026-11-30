@@ -6,8 +6,9 @@
 //!
 //! When the window comes on screen is `window::cloak`'s state machine. This side makes its
 //! effects: DWM's cloak, the background painting of a window that shows before its frame
-//! (`bare`), and the focus; it asks the GPU whether a presented frame is finished without
-//! waiting for it, as the device may be busy with other windows' work for a second.
+//! (`bare`), and the focus; it asks the GPU whether a presented frame is finished, and the swap
+//! chain whether the compositor took it, without waiting for either, as the device may be busy
+//! with other windows' work.
 //!
 //! A window that should take the focus doesn't take it as it shows: activating it starts the
 //! thread's text services (TSF), about 7,500 µs on the UI thread, and that would come before the
@@ -26,14 +27,6 @@ use std::time::Instant;
 use windows_sys::Win32::Graphics::Dwm::{DWMWA_CLOAK, DwmSetWindowAttribute};
 
 use crate::window::cloak::{CloakEffect, CloakEvent, CloakState, counted};
-
-/// A swap chain's frame statistics: which present the compositor last showed.
-#[derive(Clone, Copy, Debug)]
-pub(crate) struct Statistics {
-    pub(crate) present_count: u32,
-    pub(crate) present_refresh: u32,
-    pub(crate) sync_refresh: u32,
-}
 
 /// Run when the GPU finishes a frame the cloak asked about (`Cloak::presented`), on whichever
 /// thread polls the device.
@@ -70,12 +63,10 @@ impl Cloak {
     /// Whether the window still waits for its first frame, cloaked or bare: `lift` is owed.
     pub(crate) fn held(&self) -> bool { self.state.get() != CloakState::Lifted }
 
-    /// Whether `presented` wants the swap chain's count for the frame just presented.
-    pub(crate) fn wants_present_count(&self) -> bool {
-        matches!(self.state.get(), CloakState::Held { .. }) || trace::on()
-    }
+    /// Whether `presented` logs the swap chain's count for the frame just presented.
+    pub(crate) fn traces(&self) -> bool { trace::on() }
 
-    /// A GPU frame was presented at `now`, `present` its swap chain count. A held window waits
+    /// A GPU frame was presented at `now`, `present` its swap chain count, as logged. A held window waits
     /// for the GPU to finish it: the caller runs the returned `Finish` then
     /// (`Queue::on_submitted_work_done`), and `lift_if_due` asks. A bare window stops painting
     /// its background.
@@ -89,9 +80,9 @@ impl Cloak {
         });
         let stamp = self.trace.present(hwnd, state != CloakState::Lifted, frame, present);
         if let Some(frame) = frame {
-            self.apply(window, CloakEvent::Presented { now, frame, present });
+            self.apply(window, CloakEvent::Presented { now, frame });
         } else if matches!(state, CloakState::Bare { .. }) {
-            self.apply(window, CloakEvent::Presented { now, frame: 0, present });
+            self.apply(window, CloakEvent::Presented { now, frame: 0 });
         }
         let what = if frame.is_some() { "gpu finished the cloaked frame" } else { "gpu finished that present" };
         (frame.is_some() || stamp.is_some()).then(|| Finish {
@@ -111,6 +102,15 @@ impl Cloak {
     /// Its frame landed: uncloaks, or stops painting the background of a window shown bare.
     pub(crate) fn lift(&self, window: &winit::window::Window) { self.apply(window, CloakEvent::Lift); }
 
+    /// The compositor took the window's last presented frame (`window::room`): a window waiting
+    /// on that frame comes on screen. True when its next frame must be drawn whole
+    /// (`lift_if_due`).
+    pub(crate) fn taken(&self, window: &winit::window::Window) -> bool {
+        if !matches!(self.state.get(), CloakState::Rendering { .. } | CloakState::Landing { .. }) { return false; }
+        self.trace.taken(id(window));
+        self.apply(window, CloakEvent::Taken)
+    }
+
     /// Uncloaks a window that hid, without activating it.
     pub(crate) fn hidden(&self, window: &winit::window::Window) { self.apply(window, CloakEvent::Hidden); }
 
@@ -118,12 +118,14 @@ impl Cloak {
     /// is bare.
     pub(crate) fn paints_at(&self, now: Instant) -> bool { self.state.get().paints_at(now) }
 
-    /// When a check or the deadline is due at `now`: asks whether the GPU finished the presented
-    /// frame (`poll_gpu` drives the device's callbacks without waiting), then whether the
-    /// compositor shows it (`statistics`). Past the deadline it shows the window without its
-    /// frame, painted with its opaque `background` (8-bit sRGB) rather than the white DWM shows
-    /// a window that drew nothing, and keeps it painted (exposed areas, a changed background)
-    /// until a frame lands; a transparent window (no `background`) shows as it is.
+    /// When a check or the deadline is due at `now`: asks whether the compositor took the
+    /// presented frame (`taken`, which polls the swap chain's object), then whether the GPU
+    /// finished it (`poll_gpu` drives the device's callbacks without waiting). A finished frame
+    /// the compositor doesn't take within `LANDING` shows anyway. Past the deadline with no
+    /// finished frame it shows the window painted with its opaque `background` (8-bit sRGB)
+    /// rather than the white DWM shows a window that drew nothing, and keeps it painted (exposed
+    /// areas, a changed background) until a frame lands; a transparent window (no `background`)
+    /// shows as it is.
     ///
     /// True when a GPU window came on screen this way: whatever it presented while cloaked, its
     /// next frame must be drawn and presented whole, as the compositor may not show the cloaked
@@ -134,22 +136,18 @@ impl Cloak {
         now: Instant,
         background: impl FnOnce() -> Option<[u8; 3]>,
         poll_gpu: impl FnOnce(),
-        statistics: impl FnOnce() -> Result<Statistics, i32>,
+        taken: impl FnOnce() -> bool,
     ) -> bool {
         if !self.state.get().due(now) { return false; }
+        if matches!(self.state.get(), CloakState::Rendering { .. } | CloakState::Landing { .. }) && taken() {
+            return self.taken(window);
+        }
         if let CloakState::Rendering { frame, .. } = self.state.get() {
             poll_gpu();
             if counted(self.finished.load(Ordering::Acquire), frame) {
                 self.trace.step(id(window), "gpu finished, seen by the cloak");
                 crate::marks::mark("window.shown");
-                if self.apply(window, CloakEvent::Finished { now, frame }) { return true; }
-            }
-        }
-        if let CloakState::Landing { present, check, .. } = self.state.get() && check <= now {
-            let statistics = statistics();
-            self.trace.statistics(id(window), present, statistics);
-            if statistics.is_ok_and(|s| counted(s.present_count, present)) {
-                return self.apply(window, CloakEvent::Landed);
+                self.apply(window, CloakEvent::Finished { now, frame });
             }
         }
         self.apply(window, CloakEvent::Tick { now, background: background() })

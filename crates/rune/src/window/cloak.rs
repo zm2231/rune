@@ -5,15 +5,17 @@
 //! it at once. A GPU frame covers it only once the GPU has finished it, which on a busy shared
 //! device (another window's work queued ahead, a software adapter) can take a second: the cloak
 //! asks, without waiting, whether the GPU is done. Then the compositor still has to take the
-//! frame, which the swap chain's statistics report. However long either takes, the window comes
-//! on screen by the deadline its show set, painted with its background if no frame is up.
+//! frame, which the swap chain's frame-latency object signals (`window::room`); a finished frame
+//! the compositor doesn't take soon shows anyway. However long the GPU takes, the window comes on
+//! screen by the deadline its show set, painted with its background if no frame is up.
 
 use std::time::{Duration, Instant};
 
-/// How long a finished frame may take to reach the screen before the window shows without it.
+/// How long the compositor may take to take a finished frame before the window shows with it
+/// anyway.
 pub(crate) const LANDING: Duration = Duration::from_millis(100);
 
-/// How often the cloak asks again whether the GPU finished the frame, or the compositor shows it.
+/// How often the cloak asks again whether the GPU finished the frame, or the compositor took it.
 pub(crate) const CHECK: Duration = Duration::from_millis(4);
 
 /// Whether DWM keeps the window off screen.
@@ -25,13 +27,12 @@ pub(crate) enum CloakState {
     /// Cloaked until a frame covers it, or `until` at the latest; `activate` when it takes the
     /// focus as it comes on screen.
     Held { until: Instant, activate: bool },
-    /// Cloaked with a GPU frame presented, until the GPU finishes it (`frame` names it), or
-    /// `until`; `present` is the swap chain's count for it, when it keeps one, and `check` when
-    /// to ask again.
-    Rendering { until: Instant, check: Instant, frame: u32, present: Option<u32>, activate: bool },
-    /// Cloaked with its frame finished on the GPU, until the compositor shows `present`, or
-    /// `until`; `check` is when to ask again.
-    Landing { until: Instant, check: Instant, present: u32, activate: bool },
+    /// Cloaked with a GPU frame presented, until the GPU finishes it (`frame` names it) or the
+    /// compositor takes it, or `until`; `check` is when to ask again.
+    Rendering { until: Instant, check: Instant, frame: u32, activate: bool },
+    /// Cloaked with its frame finished on the GPU, until the compositor takes it, or `until`;
+    /// `check` is when to ask again.
+    Landing { until: Instant, check: Instant, activate: bool },
     /// On screen before a frame covers it, painted with `background` (8-bit sRGB) until one does.
     Bare { background: [u8; 3] },
 }
@@ -44,12 +45,12 @@ pub(crate) enum CloakEvent {
     Extend { until: Instant },
     /// A frame that covers the window landed (a CPU frame, a handed-over surface).
     Lift,
-    /// GPU frame `frame` was presented at `now`; `present` is the swap chain's count for it.
-    Presented { now: Instant, frame: u32, present: Option<u32> },
+    /// GPU frame `frame` was presented at `now`.
+    Presented { now: Instant, frame: u32 },
     /// The GPU finished frame `frame` (the answer to a `Presented`), seen at `now`.
     Finished { now: Instant, frame: u32 },
-    /// The compositor shows the landing frame.
-    Landed,
+    /// The compositor took the last presented frame.
+    Taken,
     /// It hid: off without taking the focus.
     Hidden,
     /// The loop turned at `now`, with the window's opaque `background` as it is now (none for a
@@ -62,9 +63,9 @@ pub(crate) enum CloakEvent {
 pub(crate) enum Reveal {
     /// A CPU frame or a handed-over surface covers it.
     Covered,
-    /// The compositor showed its GPU frame.
+    /// The compositor took its GPU frame.
     Landed,
-    /// Its GPU frame finished, and the swap chain keeps no count to wait on.
+    /// Its GPU frame finished, and the compositor didn't say in time that it took it.
     Finished,
     /// Its deadline passed: it shows as it is (a transparent window).
     GaveUp,
@@ -103,23 +104,21 @@ impl CloakState {
         match (self, event) {
             (S::Lifted, E::Hold { until, activate }) => (S::Held { until, activate }, CloakEffect::Cloak),
             (S::Held { activate: was, .. }, E::Hold { until, activate }) => (S::Held { until, activate: was || activate }, CloakEffect::None),
-            (S::Rendering { until, check, frame, present, activate: was }, E::Hold { activate, .. }) => (S::Rendering { until, check, frame, present, activate: was || activate }, CloakEffect::None),
-            (S::Landing { until, check, present, activate: was }, E::Hold { activate, .. }) => (S::Landing { until, check, present, activate: was || activate }, CloakEffect::None),
+            (S::Rendering { until, check, frame, activate: was }, E::Hold { activate, .. }) => (S::Rendering { until, check, frame, activate: was || activate }, CloakEffect::None),
+            (S::Landing { until, check, activate: was }, E::Hold { activate, .. }) => (S::Landing { until, check, activate: was || activate }, CloakEffect::None),
             (S::Held { activate, .. }, E::Extend { until }) => (S::Held { until, activate }, CloakEffect::None),
             (S::Held { activate, .. } | S::Rendering { activate, .. } | S::Landing { activate, .. }, E::Lift) => (S::Lifted, CloakEffect::Uncloak { activate, why: Reveal::Covered }),
-            (S::Held { until, activate }, E::Presented { now, frame, present }) => (S::Rendering { until, check: now + CHECK, frame, present, activate }, CloakEffect::None),
-            (S::Rendering { until, frame, present, activate, .. }, E::Finished { now, frame: done }) if done == frame => match present {
-                Some(present) => (S::Landing { until: until.min(now + LANDING), check: now + CHECK, present, activate }, CloakEffect::None),
-                None => (S::Lifted, CloakEffect::Uncloak { activate, why: Reveal::Finished }),
-            },
-            (S::Landing { activate, .. }, E::Landed) => (S::Lifted, CloakEffect::Uncloak { activate, why: Reveal::Landed }),
+            (S::Held { until, activate }, E::Presented { now, frame }) => (S::Rendering { until, check: now + CHECK, frame, activate }, CloakEffect::None),
+            (S::Rendering { until, frame, activate, .. }, E::Finished { now, frame: done }) if done == frame => (S::Landing { until: until.min(now + LANDING), check: now + CHECK, activate }, CloakEffect::None),
+            (S::Rendering { activate, .. } | S::Landing { activate, .. }, E::Taken) => (S::Lifted, CloakEffect::Uncloak { activate, why: Reveal::Landed }),
+            (S::Landing { until, activate, .. }, E::Tick { now, .. }) if until <= now => (S::Lifted, CloakEffect::Uncloak { activate, why: Reveal::Finished }),
             (S::Held { .. } | S::Rendering { .. } | S::Landing { .. }, E::Hidden) => (S::Lifted, CloakEffect::Uncloak { activate: false, why: Reveal::Hidden }),
-            (S::Held { until, activate } | S::Rendering { until, activate, .. } | S::Landing { until, activate, .. }, E::Tick { now, background }) if until <= now => match background {
+            (S::Held { until, activate } | S::Rendering { until, activate, .. }, E::Tick { now, background }) if until <= now => match background {
                 Some(background) => (S::Bare { background }, CloakEffect::ShowBare { activate, background }),
                 None => (S::Lifted, CloakEffect::Uncloak { activate, why: Reveal::GaveUp }),
             },
-            (S::Rendering { until, check, frame, present, activate }, E::Tick { now, .. }) if check <= now => (S::Rendering { until, check: now + CHECK, frame, present, activate }, CloakEffect::None),
-            (S::Landing { until, check, present, activate }, E::Tick { now, .. }) if check <= now => (S::Landing { until, check: now + CHECK, present, activate }, CloakEffect::None),
+            (S::Rendering { until, check, frame, activate }, E::Tick { now, .. }) if check <= now => (S::Rendering { until, check: now + CHECK, frame, activate }, CloakEffect::None),
+            (S::Landing { until, check, activate }, E::Tick { now, .. }) if check <= now => (S::Landing { until, check: now + CHECK, activate }, CloakEffect::None),
             (S::Bare { background: was }, E::Tick { background: Some(background), .. }) if was != background => (S::Bare { background }, CloakEffect::Repaint { background }),
             (S::Bare { .. }, E::Tick { background: None, .. }) => (S::Lifted, CloakEffect::Clothe),
             (S::Bare { .. }, E::Lift | E::Presented { .. } | E::Hidden) => (S::Lifted, CloakEffect::Clothe),
@@ -137,10 +136,11 @@ impl CloakState {
     }
 
     /// Whether a `Tick` at `now` would show the window painted with its background: its deadline
-    /// passed, or it is bare.
+    /// passed with no finished frame, or it is bare.
     pub(crate) fn paints_at(self, now: Instant) -> bool {
         match self {
-            CloakState::Held { until, .. } | CloakState::Rendering { until, .. } | CloakState::Landing { until, .. } => until <= now,
+            CloakState::Held { until, .. } | CloakState::Rendering { until, .. } => until <= now,
+            CloakState::Landing { .. } => false,
             CloakState::Bare { .. } => true,
             CloakState::Lifted => false,
         }
@@ -151,9 +151,9 @@ impl CloakState {
     }
 }
 
-/// Counts wrap.
-pub(crate) fn counted(present_count: u32, present: u32) -> bool {
-    present_count.wrapping_sub(present) as i32 >= 0
+/// Counts wrap: whether `finished` is `frame` or later.
+pub(crate) fn counted(finished: u32, frame: u32) -> bool {
+    finished.wrapping_sub(frame) as i32 >= 0
 }
 
 #[cfg(test)]

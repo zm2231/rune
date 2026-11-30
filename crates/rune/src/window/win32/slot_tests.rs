@@ -5,7 +5,7 @@ use std::sync::mpsc;
 use windows_sys::Win32::Foundation::{CloseHandle, DUPLICATE_SAME_ACCESS, DuplicateHandle, HANDLE};
 use windows_sys::Win32::System::Threading::{CreateEventW, CreateSemaphoreW, GetCurrentProcess, ReleaseSemaphore};
 
-use super::{Slot, Take};
+use super::{Back, Slot, Take};
 
 struct Event(HANDLE);
 
@@ -67,8 +67,8 @@ fn slot_keeps_waiting_and_owed_across_resize_reconfigure() {
     let mut slot = Slot::default();
 
     // A frame was presented and the swap chain is full: take registers a wait.
-    slot.presented();
-    assert_eq!(slot.take(Some(sem.0), move || { tx.send(()).ok(); }), Take::Later);
+    let _drawn = slot.presented();
+    assert_eq!(slot.take_object(Some(sem.0), move || { tx.send(()).ok(); }), Take::Later);
     assert!(slot.waiting());
 
     // A resize calls `ResizeBuffers` on the same swap chain: `reconfigured(true)` keeps the
@@ -76,7 +76,7 @@ fn slot_keeps_waiting_and_owed_across_resize_reconfigure() {
     slot.reconfigured(true);
     assert!(slot.waiting());
     assert_eq!(
-        slot.take(Some(resized_handle.0), || {}),
+        slot.take_object(Some(resized_handle.0), || {}),
         Take::Later,
         "an in-place ResizeBuffers reconfigure must keep waiting on the same swap chain"
     );
@@ -85,15 +85,15 @@ fn slot_keeps_waiting_and_owed_across_resize_reconfigure() {
     // When the swap chain retires the frame, the registered wait still fires.
     sem.release(1);
     assert!(rx.recv().is_ok(), "the wait on the duplicated semaphore must still wake");
-    slot.came_back();
+    assert_eq!(slot.came_back(), Back::Taken);
     assert!(!slot.waiting());
-    assert_eq!(slot.take(Some(resized_handle.0), || {}), Take::Draw);
+    assert_eq!(slot.take_object(Some(resized_handle.0), || {}), Take::Draw);
 
     // Owed across a ResizeBuffers reconfigure must still wait while the semaphore is unsignalled.
-    slot.presented();
+    let _drawn = slot.presented();
     slot.reconfigured(true);
     assert_eq!(
-        slot.take(Some(resized_handle.0), || {}),
+        slot.take_object(Some(resized_handle.0), || {}),
         Take::Later,
         "an owed frame must still wait after an in-place ResizeBuffers reconfigure"
     );
@@ -107,11 +107,11 @@ fn slot_drains_surplus_semaphore_counts_on_owed_take() {
 
     // Surplus semaphore counts (e.g. left after a reset or a timed-out wait) are drained when
     // `Slot::Owed` polls a signalled object, so later frames wait for the compositor again.
-    slot.presented();
-    assert_eq!(slot.take(Some(sem.0), || {}), Take::Draw);
-    slot.presented();
+    let _drawn = slot.presented();
+    assert_eq!(slot.take_object(Some(sem.0), || {}), Take::Taken);
+    let _drawn = slot.presented();
     assert_eq!(
-        slot.take(Some(sem.0), || {}),
+        slot.take_object(Some(sem.0), || {}),
         Take::Later,
         "surplus semaphore counts must be drained so the next frame waits for the compositor"
     );
@@ -120,8 +120,8 @@ fn slot_drains_surplus_semaphore_counts_on_owed_take() {
     // The drain loop is bounded, so a manual-reset event that stays signalled terminates cleanly.
     let manual = Event::new(true);
     slot.reset();
-    slot.presented();
-    assert_eq!(slot.take(Some(manual.0), || {}), Take::Draw);
+    let _drawn = slot.presented();
+    assert_eq!(slot.take_object(Some(manual.0), || {}), Take::Taken);
 }
 
 #[test]
@@ -130,28 +130,28 @@ fn slot_clears_state_on_explicit_reset_failed_reconfigure_or_lost_waitable() {
     let mut slot = Slot::default();
 
     // Explicit reset (swap-chain replacement or drop) clears Waiting immediately.
-    slot.presented();
-    assert_eq!(slot.take(Some(unsignalled.0), || {}), Take::Later);
+    let _drawn = slot.presented();
+    assert_eq!(slot.take_object(Some(unsignalled.0), || {}), Take::Later);
     assert!(slot.waiting());
     slot.reset();
     assert!(!slot.waiting());
-    assert_eq!(slot.take(Some(unsignalled.0), || {}), Take::Draw);
+    assert_eq!(slot.take_object(Some(unsignalled.0), || {}), Take::Draw);
 
     // Failed configure drops DX12's swap chain and clears both Waiting and Owed.
-    slot.presented();
-    assert_eq!(slot.take(Some(unsignalled.0), || {}), Take::Later);
+    let _drawn = slot.presented();
+    assert_eq!(slot.take_object(Some(unsignalled.0), || {}), Take::Later);
     slot.reconfigured(false);
     assert!(!slot.waiting());
-    assert_eq!(slot.take(Some(unsignalled.0), || {}), Take::Draw);
+    assert_eq!(slot.take_object(Some(unsignalled.0), || {}), Take::Draw);
 
-    slot.presented();
+    let _drawn = slot.presented();
     slot.reconfigured(false);
-    assert_eq!(slot.take(Some(unsignalled.0), || {}), Take::Draw);
+    assert_eq!(slot.take_object(Some(unsignalled.0), || {}), Take::Draw);
 
     // Losing the waitable handle clears a stale wait immediately.
-    slot.presented();
-    assert_eq!(slot.take(Some(unsignalled.0), || {}), Take::Later);
-    assert_eq!(slot.take(None, || {}), Take::Draw, "losing the waitable handle must clear the stale wait");
+    let _drawn = slot.presented();
+    assert_eq!(slot.take_object(Some(unsignalled.0), || {}), Take::Later);
+    assert_eq!(slot.take_object(None, || {}), Take::Draw, "losing the waitable handle must clear the stale wait");
     assert!(!slot.waiting());
 }
 
@@ -161,12 +161,12 @@ fn slot_draws_immediately_when_signalled_or_after_wait_completes() {
     let unsignalled = Event::new(false);
     let mut slot = Slot::default();
 
-    slot.presented();
-    assert_eq!(slot.take(Some(signalled.0), || {}), Take::Draw);
+    let _drawn = slot.presented();
+    assert_eq!(slot.take_object(Some(signalled.0), || {}), Take::Taken);
 
-    slot.presented();
-    assert_eq!(slot.take(Some(unsignalled.0), || {}), Take::Later);
+    let _drawn = slot.presented();
+    assert_eq!(slot.take_object(Some(unsignalled.0), || {}), Take::Later);
     slot.came_back();
     assert!(!slot.waiting());
-    assert_eq!(slot.take(Some(unsignalled.0), || {}), Take::Draw);
+    assert_eq!(slot.take_object(Some(unsignalled.0), || {}), Take::Draw);
 }

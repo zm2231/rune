@@ -448,6 +448,7 @@ mod tests {
     /// Every story builds on both appearances of both themes (no GPU needed).
     #[test]
     fn every_story_builds() {
+        let _fonts = rune::text::with_fonts(rune_theme_opencode::FONTS, rune_theme_opencode::FAMILIES);
         for (neutral, palette) in [(false, false), (true, false), (false, true)] {
             for dark in [false, true] {
                 let mut s = init();

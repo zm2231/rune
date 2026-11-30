@@ -39,6 +39,7 @@ fn lay(
 
 #[test]
 fn empty_slice_keeps_shape_key_and_layout_bit_identical() {
+    let _fonts = crate::with_fonts(&[], ("Inter", "ui-monospace"));
     let style = TextStyle::new(14.0, 400.0);
     let body = "Open the file and edit it.";
     let base_key = shape_key(body, &[], style, 2.0, false, &[]);
@@ -71,6 +72,7 @@ fn empty_slice_keeps_shape_key_and_layout_bit_identical() {
 
 #[test]
 fn inline_box_clamps_negative_and_non_finite_values() {
+    let _fonts = crate::with_fonts(&[], ("Inter", "ui-monospace"));
     let bad = InlineBox::new(-10.0, f32::NAN).baseline(f32::INFINITY);
     assert_eq!(bad.width(), 0.0);
     assert_eq!(bad.height(), 0.0);

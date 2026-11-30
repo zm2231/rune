@@ -1,9 +1,19 @@
 use super::*;
+use crate::TextSystem;
+
+const PLEX: &[u8] = include_bytes!("../../../rune/assets/IBMPlexMono-Regular.ttf");
+
+fn another_thread_builds(fonts: &'static [&'static [u8]], families: (&'static str, &'static str)) {
+    std::thread::spawn(move || drop(TextSystem::new(fonts, families))).join().unwrap();
+}
 
 #[test]
 fn ink_sits_inside_the_box_and_spaces_have_none() {
+    let _fonts = super::super::with_fonts(&[], ("Inter", "ui-monospace"));
     let style = TextStyle::new(12.0, 400.0).lh(16.0);
+    another_thread_builds(&[PLEX], ("IBM Plex Mono", "IBM Plex Mono"));
     let (w, h) = super::super::measure("H", &[], style, None);
+    another_thread_builds(&[], ("Inter", "ui-monospace"));
     let h_ink = ink("H", style).expect("H draws");
     let [x, y, iw, ih] = h_ink.bounds;
     assert!(x >= 0.0 && y >= 0.0 && x + iw <= w && y + ih <= h, "{h_ink:?} in {w}×{h}");
@@ -15,6 +25,7 @@ fn ink_sits_inside_the_box_and_spaces_have_none() {
 
 #[test]
 fn a_wider_word_has_wider_ink() {
+    let _fonts = super::super::with_fonts(&[], ("Inter", "ui-monospace"));
     let style = TextStyle::new(12.0, 400.0);
     assert!(ink("HH", style).unwrap().bounds[2] > ink("H", style).unwrap().bounds[2] * 1.8);
 }

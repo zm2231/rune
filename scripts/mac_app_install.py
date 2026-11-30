@@ -75,9 +75,12 @@ def quit_apps(exe, apps):
 def receipt_ready(directory, bundle_id, pid):
     try:
         receipt = json.loads((directory / f"{bundle_id}.{pid}").read_text())
-        return receipt["pid"] == pid and receipt["bundle_id"] == bundle_id
+        mine = receipt["pid"] == pid and receipt["bundle_id"] == bundle_id
     except (OSError, ValueError, KeyError, TypeError):
         return False
+    if mine and "error" in receipt:
+        raise RuntimeError(f"replacement failed before it was ready: {receipt['error']}")
+    return mine
 
 
 def launch(live, exe, bundle_id, args, ready_root, require_ready=True):

@@ -30,6 +30,7 @@ pub(in crate::window) fn publish_and_wake(
 ) -> impl Fn(&str) + Send + Sync + 'static {
     let shared = Arc::downgrade(&shared);
     move |reason| {
+        crate::platform::ready_signal::failed(reason);
         if let Some(shared) = shared.upgrade() {
             shared.set_window_error(Some(reason.to_owned()));
         }

@@ -2,44 +2,78 @@
 //! `$RUNE_READY_DIR/<bundle id>.<pid>` once its first window's `on_ready` has returned (or would
 //! have, with none), and removes it when it exits normally. The file is one line of JSON:
 //! `{"pid":123,"bundle_id":"com.example.app","ready_ms":412,"rune":"0.1.0"}`, where `ready_ms`
-//! counts from the process's start (from `run` where that's unknown). The bundle id is the main
-//! bundle's on macOS, else the executable's name. A process killed outright leaves its file
-//! behind, so a reader treats one whose PID is no longer running as stale.
+//! counts from the process's start (from `run` where that's unknown). A window under
+//! `GpuLossPolicy::Terminal` whose GPU fails before then never becomes ready, so the same file
+//! says so instead: `{"pid":123,"bundle_id":"com.example.app","failed_ms":412,"error":"the GPU
+//! device was lost","rune":"0.1.0"}`. Whichever comes first is the only one written. The bundle
+//! id is the main bundle's on macOS, else the executable's name. A process killed outright leaves
+//! its file behind, so a reader treats one whose PID is no longer running as stale.
 
 use std::ffi::OsStr;
 use std::io::Write;
 use std::path::{Path, PathBuf};
-use std::sync::{Mutex, OnceLock};
+use std::sync::OnceLock;
+#[cfg(not(test))]
+use std::sync::Mutex;
 use std::time::Instant;
 
 const VAR: &str = "RUNE_READY_DIR";
 
 static RUN: OnceLock<Instant> = OnceLock::new();
-static WRITTEN: Mutex<Written> = Mutex::new(Written::NotYet);
 
 /// The readiness file, as far as this process goes.
 #[derive(Debug, PartialEq)]
 enum Written {
-    /// No window's `on_ready` has returned yet.
+    /// Neither ready nor failed yet.
     NotYet,
-    /// Ready, with no file to show for it (no `RUNE_READY_DIR`, a failed write), or the file
+    /// Settled, with no file to show for it (no `RUNE_READY_DIR`, a failed write), or the file
     /// has been removed.
     NoFile,
     At(PathBuf),
 }
 
+#[derive(Clone, Copy, Debug)]
+enum Outcome<'a> {
+    Ready,
+    Failed(&'a str),
+}
+
 /// `run` starts the event loop.
 pub(crate) fn run_starts() { RUN.get_or_init(crate::time::now); }
 
-/// A window's `on_ready` returned. Only the process's first writes the file.
-pub(crate) fn ready() { ready_in(std::env::var_os(VAR).as_deref()) }
+/// A window's `on_ready` returned. Only the process's first outcome writes the file.
+pub(crate) fn ready() { settle(Outcome::Ready) }
 
-fn ready_in(dir: Option<&OsStr>) {
+pub(crate) fn failed(reason: &str) { settle(Outcome::Failed(reason)) }
+
+#[cfg(not(test))]
+static WRITTEN: Mutex<Written> = Mutex::new(Written::NotYet);
+
+#[cfg(not(test))]
+fn settle(outcome: Outcome<'_>) {
     let mut written = WRITTEN.lock().unwrap_or_else(|e| e.into_inner());
+    settle_in(&mut written, std::env::var_os(VAR).as_deref(), outcome);
+}
+
+#[cfg(test)]
+thread_local! {
+    static TEST_PROCESS: std::cell::RefCell<(Written, Option<std::ffi::OsString>)> =
+        const { std::cell::RefCell::new((Written::NotYet, None)) };
+}
+
+#[cfg(test)]
+fn settle(outcome: Outcome<'_>) {
+    TEST_PROCESS.with_borrow_mut(|(written, dir)| settle_in(written, dir.as_deref(), outcome));
+}
+
+fn settle_in(written: &mut Written, dir: Option<&OsStr>, outcome: Outcome<'_>) {
     if *written != Written::NotYet { return; }
     let Some(dir) = dir.filter(|dir| !dir.is_empty()) else { *written = Written::NoFile; return };
-    let ready_ms = crate::tooling::perf_warn::launch::process_age().or_else(|| RUN.get().map(Instant::elapsed)).map_or(0, |age| age.as_millis() as u64);
-    let signal = Signal { pid: std::process::id(), bundle_id: bundle_id(), ready_ms };
+    let ms = crate::tooling::perf_warn::launch::process_age().or_else(|| RUN.get().map(Instant::elapsed)).map_or(0, |age| age.as_millis() as u64);
+    let signal = Signal { pid: std::process::id(), bundle_id: bundle_id(), ms, error: match outcome {
+        Outcome::Ready => None,
+        Outcome::Failed(reason) => Some(reason.to_owned()),
+    } };
     *written = match signal.write_in(Some(dir)) {
         Some(Ok(path)) => {
             on_exit();
@@ -56,9 +90,21 @@ fn ready_in(dir: Option<&OsStr>) {
 }
 
 /// Removes the file, if this process wrote one. Runs as the event loop returns and at exit.
+#[cfg(not(test))]
 pub(crate) fn clear() {
     // At exit, another thread may hold the lock; leaving the file then is what a kill does.
     let Ok(mut written) = WRITTEN.try_lock() else { return };
+    clear_in(&mut written);
+}
+
+#[cfg(test)]
+pub(crate) fn clear() {
+    let _ = TEST_PROCESS.try_with(|process| {
+        if let Ok(mut process) = process.try_borrow_mut() { clear_in(&mut process.0); }
+    });
+}
+
+fn clear_in(written: &mut Written) {
     if let Written::At(path) = &*written {
         std::fs::remove_file(path).ok();
         *written = Written::NoFile;
@@ -66,12 +112,17 @@ pub(crate) fn clear() {
 }
 
 /// What the file says.
-struct Signal { pid: u32, bundle_id: String, ready_ms: u64 }
+struct Signal { pid: u32, bundle_id: String, ms: u64, error: Option<String> }
 
 impl Signal {
     fn json(&self) -> String {
-        let id = serde_json::to_string(&self.bundle_id).unwrap_or_else(|_| "\"\"".into());
-        format!(r#"{{"pid":{},"bundle_id":{id},"ready_ms":{},"rune":"{}"}}"#, self.pid, self.ready_ms, env!("CARGO_PKG_VERSION"))
+        let quote = |text: &str| serde_json::to_string(text).unwrap_or_else(|_| "\"\"".into());
+        let id = quote(&self.bundle_id);
+        let rune = env!("CARGO_PKG_VERSION");
+        match &self.error {
+            None => format!(r#"{{"pid":{},"bundle_id":{id},"ready_ms":{},"rune":"{rune}"}}"#, self.pid, self.ms),
+            Some(error) => format!(r#"{{"pid":{},"bundle_id":{id},"failed_ms":{},"error":{},"rune":"{rune}"}}"#, self.pid, self.ms, quote(error)),
+        }
     }
 
     /// Writes the file into `dir`, made 0700 if it's missing, through a temporary file renamed
@@ -130,4 +181,4 @@ fn on_exit() {
 
 #[cfg(test)]
 #[path = "ready_signal_tests.rs"]
-mod tests;
+pub(crate) mod tests;

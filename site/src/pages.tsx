@@ -704,8 +704,11 @@ export function LaunchFastView() {
             A launcher can wait for readiness. With <code>RUNE_READY_DIR</code> set, the process writes{" "}
             <code>$RUNE_READY_DIR/&lt;bundle id&gt;.&lt;pid&gt;</code> right after its first <code>on_ready</code>{" "}
             returns: one line of JSON with <code>pid</code>, <code>bundle_id</code>, <code>ready_ms</code> (since the
-            process started) and <code>rune</code> (its version). It removes the file when it exits normally; a
-            process killed outright leaves it, so treat one whose PID isn't running as stale.
+            process started) and <code>rune</code> (its version). A window under{" "}
+            <code>GpuLossPolicy::Terminal</code> whose GPU fails before then never runs <code>on_ready</code>, so the
+            file says the process failed instead: <code>failed_ms</code> and <code>error</code> (the reason) in place
+            of <code>ready_ms</code>. Only the first of the two is written. It removes the file when it exits
+            normally; a process killed outright leaves it, so treat one whose PID isn't running as stale.
           </p>
         </div>
       </section>

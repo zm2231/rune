@@ -104,6 +104,19 @@ fn terminal_loss_publishes_first_reason_before_one_shot_wake_and_preserves_it() 
 }
 
 #[test]
+fn terminal_loss_before_ready_writes_the_ready_file_as_failed() {
+    use crate::platform::ready_signal::tests::{in_dir, read};
+    let dir = std::env::temp_dir().join(format!("rune-terminal-ready-{}-{:?}", std::process::id(), std::thread::current().id()));
+    in_dir(&dir);
+    let mut tl = TerminalLoss::new(GpuLossPolicy::Terminal, None);
+    connect(&mut tl, Arc::new(SharedCore::default()), Arc::new(|| {}));
+    tl.latch().unwrap().record_failure(GpuFailureKind::InitFailed, "the GPU device was lost");
+    assert_eq!(read(&dir)["error"], "the GPU device was lost");
+    crate::platform::ready_signal::clear();
+    std::fs::remove_dir_all(&dir).ok();
+}
+
+#[test]
 fn latched_window_and_wake_events_drop_view_input_and_redraws_while_keeping_close_and_shell() {
     assert_eq!(classify_latched_window_event(&WindowEvent::CloseRequested), LatchedEvent::Close);
     assert_eq!(

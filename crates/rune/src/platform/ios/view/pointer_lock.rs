@@ -58,7 +58,7 @@ impl RuneView {
 
     pub(super) fn finger_pressed(&self) {
         static TOLD: Once = Once::new();
-        if TOLD.is_completed() || !self.with_surface(|surface| surface.pointer_lock_ready()).unwrap_or(false) || pointer_clicks_are_pointers() { return; }
+        if cfg!(target_abi = "sim") || TOLD.is_completed() || !self.with_surface(|surface| surface.pointer_lock_ready()).unwrap_or(false) || pointer_clicks_are_pointers() { return; }
         TOLD.call_once(|| eprintln!("rune: El::pointer_lock can't capture on this iPad: the app's Info.plist doesn't set UIApplicationSupportsIndirectInputEvents (iPadOS before 17 reads a missing key as NO), so mouse and trackpad clicks arrive as finger touches"));
     }
 

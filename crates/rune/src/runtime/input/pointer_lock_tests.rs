@@ -712,3 +712,19 @@ fn an_ipad_pointer_click_delivered_as_a_touch_asks_for_the_lock_and_a_finger_doe
     rt.frame(0.0);
     assert_eq!(rt.state.motions, vec![[4.0, -2.0]]);
 }
+
+#[test]
+fn a_finger_press_asks_for_the_lock_where_the_host_counts_touches_as_clicks() {
+    use crate::runtime::{TouchPhase, TouchSource};
+    let mut rt = make_rt(Scene::playing());
+    rt.core_mut().set_pointer_lock_policy(super::LockPolicy::Async);
+    rt.core_mut().set_pointer_lock_from_fingers(true);
+
+    rt.touch_from(1, TouchPhase::Started, 150.0, 100.0, 0.0, TouchSource::Finger);
+    assert_eq!(rt.core().pointer.pointer_lock.state(), LockState::Pending);
+    assert_eq!(rt.core_mut().take_pointer_lock_effect(), Some(LockEffect::Grab));
+    rt.touch_from(1, TouchPhase::Ended, 150.0, 100.0, 0.05, TouchSource::Finger);
+    rt.frame(0.0);
+    assert!(rt.core_mut().pointer_lock_granted());
+    assert!(rt.pointer_locked());
+}

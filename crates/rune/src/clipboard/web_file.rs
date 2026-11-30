@@ -17,7 +17,7 @@ pub struct WebFile(Arc<Inner>);
 struct Inner { id: u32, name: String, mime: String, size: u64 }
 
 impl WebFile {
-    #[cfg_attr(not(target_arch = "wasm32"), allow(dead_code))]
+    #[cfg(any(test, target_arch = "wasm32"))]
     pub(crate) fn new(id: u32, name: String, mime: String, size: u64) -> Self {
         Self(Arc::new(Inner { id, name, mime, size }))
     }
@@ -78,7 +78,7 @@ mod js {
 
 /// The handles a page's paste or drop event listed: `[{ id, name, type, size }]`, at most
 /// [`MAX_WEB_FILES`].
-#[cfg_attr(not(any(test, target_arch = "wasm32")), allow(dead_code))]
+#[cfg(any(test, target_arch = "wasm32"))]
 pub(crate) fn from_event(files: &serde_json::Value) -> Vec<WebFile> {
     let Some(files) = files.as_array() else { return Vec::new() };
     files.iter().take(MAX_WEB_FILES).filter_map(|f| {

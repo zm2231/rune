@@ -72,7 +72,7 @@ impl ClipboardContent {
     /// contents of a dropped text file of at most 1 MiB are also the [`text`](Self::text).
     /// Always empty on native platforms.
     pub fn web_files(&self) -> &[WebFile] { &self.web_files }
-    #[cfg_attr(not(any(test, target_arch = "wasm32")), allow(dead_code))]
+    #[cfg(any(test, target_arch = "wasm32"))]
     pub(crate) fn with_web_files(mut self, files: Vec<WebFile>) -> Self { self.web_files.extend(files); self }
     /// HTML, RTF, an image or files beside the text.
     pub fn is_rich(&self) -> bool {

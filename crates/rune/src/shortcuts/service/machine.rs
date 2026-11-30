@@ -22,29 +22,29 @@ pub(super) enum Attachment<J> {
 }
 
 // Linux calls reach the engine directly, so nothing posts or drains there.
-#[cfg_attr(target_os = "linux", allow(dead_code))]
 pub(super) enum AttachEvent<J> {
     Attach { owner: ThreadId, wake: Waker, host: u64 },
     /// A call from `from`. When `shared`, any thread can reach the engine, so none waits.
     Call { from: ThreadId, shared: bool },
     /// The job of a call told to `Wait`, sent under the same lock.
+    #[cfg_attr(all(target_os = "linux", not(test)), allow(dead_code))]
     Post(J),
     /// The host of generation `host` asks for the waiting calls. Only the routed host gets them.
+    #[cfg_attr(all(target_os = "linux", not(test)), allow(dead_code))]
     Drain { host: u64 },
     Close,
 }
 
-#[cfg_attr(target_os = "linux", allow(dead_code))]
 pub(super) enum AttachEffect<J> {
     /// Nothing is attached: the call fails with `NotRunning`.
     Refuse,
     /// Run the call on this thread.
-    Run { wake: Waker },
+    Run { #[cfg_attr(all(target_os = "linux", not(test)), allow(dead_code))] wake: Waker },
     /// Post a job and wait for the owner to run it.
     Wait,
     Wake(Waker),
     /// Run these on the owner thread.
-    Jobs(Vec<J>),
+    Jobs(#[cfg_attr(all(target_os = "linux", not(test)), allow(dead_code))] Vec<J>),
     /// The host closed: release its waiting callers.
     Release(Vec<J>),
 }

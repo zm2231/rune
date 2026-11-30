@@ -17,7 +17,6 @@ pub(super) type AfterHidden<T> = Box<dyn FnOnce(&mut T, &mut Tx) + Send>;
 /// receive them. Once `Closed` (when the overlay closes, terminates, or drops, or on a
 /// disconnected web handle), late callers drop `f` outside the mutex unrun.
 pub(super) enum AfterHiddenQueue<T> {
-    #[cfg_attr(target_arch = "wasm32", allow(dead_code))]
     Open(Vec<AfterHidden<T>>),
     Closed,
 }

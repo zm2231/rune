@@ -6,7 +6,7 @@ use super::*;
 /// Whether a live Wayland layer-shell surface must be destroyed and recreated for `requests`.
 /// `zwlr_layer_surface_v1` fixes its `wl_output` at creation, so only changing the target
 /// display requires a new surface; placement changes (size, anchors, margins) update in place.
-#[cfg_attr(not(all(unix, not(target_os = "macos"), not(target_os = "ios"), not(target_os = "android"))), allow(dead_code))]
+#[cfg(any(test, all(unix, not(target_os = "macos"), not(target_os = "ios"), not(target_os = "android"))))]
 pub(super) fn should_recreate_layer(current_display: &DisplayTarget, requests: &Requests, is_layer: bool) -> bool {
     is_layer && requests.display.as_ref().is_some_and(|display| display != current_display)
 }
@@ -30,7 +30,7 @@ pub(super) enum PositionEvent {
     /// An asynchronous native window drag started (Windows, X11).
     DragStarted,
     /// A synchronous native window drag moved the window (macOS).
-    #[cfg_attr(not(any(target_os = "macos", test)), allow(dead_code))]
+    #[cfg(any(test, target_os = "macos"))]
     DragMoved,
     /// The OS reported `WindowEvent::Moved`.
     WindowMoved,
@@ -49,6 +49,7 @@ impl PositionOwner {
         *self = match (*self, event) {
             (Self::Managed, PositionEvent::DragStarted) => Self::Dragging,
             (state, PositionEvent::DragStarted) => state,
+            #[cfg(any(test, target_os = "macos"))]
             (_, PositionEvent::DragMoved) => Self::User,
             (Self::Dragging, PositionEvent::WindowMoved) => Self::User,
             (state, PositionEvent::WindowMoved) => state,
@@ -161,7 +162,6 @@ impl OverlayCore {
         if let Some(panel) = &self.panel { panel.set_cursor(active.then_some(want)); }
     }
 
-    #[cfg_attr(any(target_os = "ios", target_os = "android"), allow(dead_code))]
     pub(super) fn observe_pointer(&mut self, app: &mut dyn OverlayApp, x: f32, y: f32) {
         if self.pointer_owner.step(pointer_inject::OwnershipEvent::Move(pointer_inject::InputSource::Native)).is_empty() {
             return;

@@ -111,10 +111,14 @@ impl FrameHost for OverlayFrame<'_> {
         // notification that should uncover it may never come.
         #[cfg(target_os = "macos")]
         if !self.prewarm { self.core.sync_occlusion(self.app); }
+        #[cfg(all(unix, not(target_os = "macos"), not(target_os = "ios"), not(target_os = "android")))]
+        let resize_pending = self.core.wayland_resize.is_pending();
+        #[cfg(not(all(unix, not(target_os = "macos"), not(target_os = "ios"), not(target_os = "android"))))]
+        let resize_pending = false;
         let gate = frame::Gate {
             prewarm: self.prewarm,
             occluded: cfg!(target_os = "macos") && self.core.presence.occluded(),
-            awaiting_frame: self.core.awaiting_layer_frame() || self.core.wayland_resize.is_pending(),
+            awaiting_frame: self.core.awaiting_layer_frame() || resize_pending,
             dirty: self.core.dirty || self.app.rt().has_input_waiting(),
             idle: self.core.idle,
             retry: self.core.backoff.deadline(),
@@ -958,20 +962,14 @@ impl OverlayCore {
 /// layer-shell surface resizes without a scale change. `rescale` sizes the surface buffer and
 /// updates the runtime via `RuntimeCore::set_viewport`, both of which take `window_scale()`
 /// rather than `env.scale` (`window_scale * zoom`).
-#[cfg_attr(
-    not(any(test, all(unix, not(target_os = "macos"), not(target_os = "ios"), not(target_os = "android")))),
-    allow(dead_code)
-)]
+#[cfg(any(test, all(unix, not(target_os = "macos"), not(target_os = "ios"), not(target_os = "android"))))]
 fn layer_resize_scale(rt: &RuntimeCore) -> f32 {
     rt.window_scale()
 }
 
 /// Routes a layer-shell IME event into the runtime, invalidating `ImeSync`'s cached cursor area
 /// on `Enabled`/`Disabled` just like `host_events::ime` does for winit windows.
-#[cfg_attr(
-    not(any(test, all(unix, not(target_os = "macos"), not(target_os = "ios"), not(target_os = "android")))),
-    allow(dead_code)
-)]
+#[cfg(any(test, all(unix, not(target_os = "macos"), not(target_os = "ios"), not(target_os = "android"))))]
 fn deliver_layer_ime(
     rt: &mut RuntimeCore,
     ime_sync: &mut crate::input::host_events::ImeSync,
@@ -985,10 +983,7 @@ fn deliver_layer_ime(
 
 /// Computes the next `ImeStep` for a layer-shell overlay, hands it to `apply`, and forwards any
 /// immediate `Ime::Enabled`/`Disabled` transition into `rt`.
-#[cfg_attr(
-    not(any(test, all(unix, not(target_os = "macos"), not(target_os = "ios"), not(target_os = "android")))),
-    allow(dead_code)
-)]
+#[cfg(any(test, all(unix, not(target_os = "macos"), not(target_os = "ios"), not(target_os = "android"))))]
 fn sync_layer_ime(
     rt: &mut RuntimeCore,
     ime_sync: &mut crate::input::host_events::ImeSync,

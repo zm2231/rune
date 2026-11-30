@@ -55,8 +55,10 @@ use crate::runtime::{Cx, Waker};
 use crate::window::{AnyHost, WakeEvent};
 #[cfg(target_os = "windows")]
 use crate::window::slot::{Slot, Take};
+#[cfg(any(all(test, not(target_os = "ios")), all(unix, not(target_os = "macos"), not(target_os = "ios"), not(target_os = "android"))))]
+use crate::KeyPolicy;
 #[cfg(not(any(target_arch = "wasm32", target_os = "ios")))]
-use crate::{KeyPolicy, OverlayOptions};
+use crate::OverlayOptions;
 use crate::{DisplayTarget, OverlayInput, OverlayPlacement, OverlaySupport};
 
 #[cfg(not(any(target_arch = "wasm32", target_os = "ios")))]
@@ -684,10 +686,9 @@ pub(in crate::overlay) struct OverlayCore {
     origin: Option<winit::dpi::PhysicalPosition<i32>>,
     interactive: bool,
     /// `ConfiguredOverlay::macos_level` or the last `set_macos_level`.
-    #[cfg_attr(not(target_os = "macos"), allow(dead_code))]
     macos_level: Option<isize>,
     /// `ConfiguredOverlay::macos_color_space`.
-    #[cfg_attr(not(any(target_os = "macos", test)), allow(dead_code))]
+    #[cfg_attr(not(any(test, target_vendor = "apple")), allow(dead_code))]
     pub(in crate::overlay) macos_color_space: crate::MacColorSpace,
     /// `ConfiguredOverlay::window_backdrop` or the last `set_window_backdrop`.
     pub(in crate::overlay) window_backdrop: crate::WindowBackdrop,
@@ -771,7 +772,7 @@ pub(in crate::overlay) struct OverlayCore {
     #[cfg(target_os = "windows")]
     cpu_layered_failed: bool,
     /// Logged once when `RendererKind::Cpu` is paired with `.compositor(...)`.
-    #[cfg_attr(not(target_os = "windows"), allow(dead_code))]
+    #[cfg(not(any(all(unix, not(target_os = "macos"), not(target_os = "ios"), not(target_os = "android")), target_os = "macos")))]
     compositor_override_logged: bool,
     /// Windows: permanent CPU layered overlay host (`None` on GPU overlays).
     #[cfg(target_os = "windows")]
@@ -779,7 +780,7 @@ pub(in crate::overlay) struct OverlayCore {
     /// Last resolved logical work area `(w, h)` of the overlay's target display.
     pub(in crate::overlay) last_work_area: Option<(f32, f32)>,
     /// Wayland layer-shell async resize configure state machine.
-    #[cfg_attr(not(any(test, all(unix, not(target_os = "macos"), not(target_os = "ios"), not(target_os = "android")))), allow(dead_code))]
+    #[cfg(any(all(test, not(target_os = "ios")), all(unix, not(target_os = "macos"), not(target_os = "ios"), not(target_os = "android"))))]
     pub(in crate::overlay) wayland_resize: sizing::WaylandResize,
     /// Declarative content-sizing mode and optional `(min_size, max_size)` bounds.
     pub(in crate::overlay) sizing: sizing::SizingConfig,
@@ -891,10 +892,12 @@ impl OverlayCore {
             requested_renderer: crate::RendererKind::Gpu,
             #[cfg(target_os = "windows")]
             cpu_layered_failed: false,
+            #[cfg(not(any(all(unix, not(target_os = "macos"), not(target_os = "ios"), not(target_os = "android")), target_os = "macos")))]
             compositor_override_logged: false,
             #[cfg(target_os = "windows")]
             cpu: None,
             last_work_area: None,
+            #[cfg(any(all(test, not(target_os = "ios")), all(unix, not(target_os = "macos"), not(target_os = "ios"), not(target_os = "android"))))]
             wayland_resize: sizing::WaylandResize::Ready,
             sizing: sizing::SizingConfig::default(),
             after_hidden: after_hidden::AfterHiddenState::default(),
@@ -1148,7 +1151,7 @@ impl OverlayCore {
     }
 
     /// Whether the overlay currently holds a live surface (GPU or Windows CPU layered).
-    #[cfg_attr(not(target_os = "windows"), allow(dead_code))]
+    #[cfg(not(any(all(unix, not(target_os = "macos"), not(target_os = "ios"), not(target_os = "android")), target_os = "macos")))]
     pub(super) fn is_live(&self) -> bool {
         if self.surface.live().is_some() {
             return true;

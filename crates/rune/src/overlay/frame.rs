@@ -215,7 +215,7 @@ pub(super) fn is_awaiting_frame(frame_ready: bool, device_lost: bool) -> bool {
 /// Whether a non-macOS overlay asks the event loop to keep polling after presenting a frame.
 /// A layer surface awaiting its `wl_surface.frame` callback wakes through its watch thread rather
 /// than `ControlFlow::Poll`.
-#[cfg_attr(target_os = "macos", allow(dead_code))]
+#[cfg(any(test, not(target_os = "macos")))]
 pub(super) fn wants_more(idle: bool, awaiting_frame: bool) -> bool {
     !idle && !awaiting_frame
 }

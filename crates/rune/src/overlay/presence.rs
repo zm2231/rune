@@ -122,7 +122,7 @@ impl Presence {
     /// Takes an occlusion reading; false when it doesn't apply: a fading-out panel reads as
     /// covered once its alpha nears zero, but it's still drawing its exit. A hidden overlay
     /// keeps none, and a show reads it again.
-    #[cfg_attr(not(target_os = "macos"), allow(dead_code))]
+    #[cfg(any(test, target_os = "macos"))]
     pub(super) fn set_occluded(&mut self, covered: bool) -> bool {
         match self {
             Presence::FadingOut { .. } if covered => false,

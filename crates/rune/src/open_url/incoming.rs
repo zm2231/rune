@@ -33,10 +33,10 @@
 //! that app has made its views; that app's own scene delegate is the one handed the links, and
 //! passes them here with `ios::open_url`.
 // The web build runs no native window, so nothing here is reached there.
-#![cfg_attr(target_arch = "wasm32", allow(dead_code))]
 use std::path::PathBuf;
 use std::sync::{Arc, Mutex};
 
+#[cfg(not(target_arch = "wasm32"))]
 use crate::app::{App, AppHandle};
 use crate::el::Tx;
 
@@ -138,7 +138,6 @@ impl<T: Send + 'static> Inbox<T> {
     }
 
     /// A delivery arrived: to the first listener, kept before one exists, else dropped.
-    #[cfg_attr(not(any(test, target_os = "macos", target_os = "windows", target_os = "linux", target_os = "ios")), allow(dead_code))]
     pub(crate) fn receive(&self, item: T) {
         let sink = {
             let mut state = self.state.lock().unwrap();
@@ -160,7 +159,7 @@ impl<T: Send + 'static> Inbox<T> {
 
 impl Inbox<String> {
     /// The links the app was launched with, ahead of any that arrived since.
-    #[cfg_attr(not(any(target_os = "windows", target_os = "linux")), allow(dead_code))]
+    #[cfg(any(target_os = "windows", target_os = "linux"))]
     pub(crate) fn launched(&self, urls: Vec<String>) {
         if urls.is_empty() { return; }
         let mut state = self.state.lock().unwrap();
@@ -169,6 +168,7 @@ impl Inbox<String> {
 
     /// Sends links to `app`'s hook while the returned guard lives, after the links kept so far,
     /// if the app has the hook. Installs the handler if `prepare` didn't.
+    #[cfg(not(target_arch = "wasm32"))]
     #[inline]
     pub(crate) fn listen<S: 'static>(&'static self, app: &App<S>, glue: &dyn Glue) -> Option<Listening<String>> {
         let hook = app.on_open_url?;
@@ -187,6 +187,7 @@ impl Inbox<String> {
 impl Inbox<Vec<PathBuf>> {
     /// Sends opened file batches to `app`'s hook while the returned guard lives, after the
     /// batches kept so far, if the app has the hook. Installs the handler if `prepare` didn't.
+    #[cfg(not(target_arch = "wasm32"))]
     #[inline]
     pub(crate) fn listen_files<S: 'static>(&'static self, app: &App<S>, glue: &dyn Glue) -> Option<Listening<Vec<PathBuf>>> {
         let hook = app.on_open_files?;
@@ -220,6 +221,7 @@ impl<T: Send + 'static> Drop for Listening<T> {
 
 /// A window's place among the listeners for links (`App::on_open_url`) and files
 /// (`App::on_open_files`), held by its host; dropping it stops its deliveries.
+#[cfg(not(target_arch = "wasm32"))]
 pub(crate) struct Listeners {
     _urls: Option<Listening<String>>,
     _files: Option<Listening<Vec<PathBuf>>>,
@@ -228,19 +230,25 @@ pub(crate) struct Listeners {
     _search: crate::spotlight::Listeners,
 }
 
+#[cfg(not(target_arch = "wasm32"))]
 static INBOX: Inbox<String> = Inbox::new();
+#[cfg(not(target_arch = "wasm32"))]
 static FILES_INBOX: Inbox<Vec<PathBuf>> = Inbox::new();
 
+#[cfg(not(target_arch = "wasm32"))]
 struct NativeUrl;
 
+#[cfg(not(target_arch = "wasm32"))]
 impl Glue for NativeUrl {
     fn handled_elsewhere(&self) -> bool { platform::handled_elsewhere() }
     fn install(&self) -> bool { platform::install() }
     fn remove(&self) { platform::remove() }
 }
 
+#[cfg(not(target_arch = "wasm32"))]
 struct NativeFiles;
 
+#[cfg(not(target_arch = "wasm32"))]
 impl Glue for NativeFiles {
     fn handled_elsewhere(&self) -> bool { platform::files_handled_elsewhere() }
     fn install(&self) -> bool { platform::files_install() }
@@ -248,6 +256,7 @@ impl Glue for NativeFiles {
 }
 
 /// Before the event loop starts (see the module docs).
+#[cfg(not(target_arch = "wasm32"))]
 pub(crate) fn prepare() {
     INBOX.prepare(&NativeUrl);
     FILES_INBOX.prepare(&NativeFiles);
@@ -273,6 +282,7 @@ pub(crate) fn receive(url: String) { INBOX.receive(url); }
 pub(crate) fn receive_files(paths: Vec<PathBuf>) { FILES_INBOX.receive(paths); }
 
 /// For a starting window: its app's links and opened files, while the guard lives.
+#[cfg(not(target_arch = "wasm32"))]
 pub(crate) fn listen<S: 'static>(app: &App<S>) -> Listeners {
     Listeners {
         _urls: INBOX.listen(app, &NativeUrl),
@@ -284,6 +294,7 @@ pub(crate) fn listen<S: 'static>(app: &App<S>) -> Listeners {
 }
 
 /// After every window at launch has started.
+#[cfg(not(target_arch = "wasm32"))]
 pub(crate) fn settle() {
     INBOX.settle(&NativeUrl);
     FILES_INBOX.settle(&NativeFiles);
@@ -309,7 +320,7 @@ mod platform {
     pub(super) fn files_remove() {}
 }
 
-#[cfg(not(any(target_os = "macos", target_os = "windows", target_os = "linux", target_os = "ios")))]
+#[cfg(not(any(target_os = "macos", target_os = "windows", target_os = "linux", target_os = "ios", target_arch = "wasm32")))]
 mod platform {
     pub(super) fn handled_elsewhere() -> bool { false }
     pub(super) fn install() -> bool { false }

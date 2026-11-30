@@ -33,7 +33,7 @@ impl Later {
 impl crate::runtime::RuntimeCore {
     /// The system answers this runtime's links later: `Tx::open_url_then` hears its answer on
     /// the frame after it comes.
-    #[cfg_attr(not(target_os = "ios"), allow(dead_code))]
+    #[cfg(any(test, target_os = "ios"))]
     pub(crate) fn answer_links_later(&mut self, wake: Waker) { self.host.late_links = Some(Later::new(wake)); }
 
     /// Opens each link with `open`, which calls its `Done` when the system has answered.
@@ -43,7 +43,7 @@ impl crate::runtime::RuntimeCore {
     }
 
     /// Queues what the system answered since the last frame for the frame that runs next.
-    #[cfg_attr(not(target_os = "ios"), allow(dead_code))]
+    #[cfg(any(test, target_os = "ios"))]
     pub(crate) fn take_late_link_answers(&mut self) {
         let Some(later) = &self.host.late_links else { return };
         let answered = std::mem::take(&mut *later.answered.borrow_mut());

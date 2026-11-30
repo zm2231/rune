@@ -95,7 +95,7 @@ pub fn release_instance() {
 
 /// Whether a launch argument is a link: `scheme://…`, with a scheme of at least two letters,
 /// digits, `+`, `-` or `.`, starting with a letter. A Windows path (`C:\…`) and a flag aren't.
-#[cfg_attr(not(any(target_os = "windows", target_os = "linux")), allow(dead_code))]
+#[cfg(any(test, target_os = "windows", target_os = "linux"))]
 pub(crate) fn is_link(arg: &str) -> bool {
     let Some((scheme, _)) = arg.split_once("://") else { return false };
     scheme.len() >= 2
@@ -130,6 +130,7 @@ where
 
 /// Whether `arg` is a link the app opens: a link ([`is_link`]) and, when the app named its
 /// schemes, on one of them.
+#[cfg(any(test, target_os = "windows", target_os = "linux"))]
 pub(crate) fn opens(arg: &str, schemes: Option<&[String]>) -> bool {
     if !is_link(arg) {
         return false;
@@ -142,14 +143,14 @@ pub(crate) fn opens(arg: &str, schemes: Option<&[String]>) -> bool {
 /// order. Linux: a local `file://` URI (what a desktop entry's `%U` passes for a file) is a file,
 /// and no `file:` URI is a link. Every other argument on a scheme the app opens is a link.
 /// A plain path is neither: the app reads it from its arguments itself.
-#[cfg_attr(not(any(target_os = "windows", target_os = "linux")), allow(dead_code))]
+#[cfg(any(target_os = "windows", target_os = "linux"))]
 pub(crate) fn sort_arguments(args: &[String]) -> (Vec<String>, Vec<std::path::PathBuf>) {
     let schemes = SCHEMES.lock().unwrap_or_else(|e| e.into_inner());
     sort_with(args, schemes.as_deref())
 }
 
 /// `sort_arguments` with the app's schemes (`url_schemes`) given.
-#[cfg_attr(not(any(target_os = "windows", target_os = "linux")), allow(dead_code))]
+#[cfg(any(target_os = "windows", target_os = "linux"))]
 pub(crate) fn sort_with(args: &[String], schemes: Option<&[String]>) -> (Vec<String>, Vec<std::path::PathBuf>) {
     #[cfg(target_os = "linux")]
     {
@@ -172,7 +173,7 @@ pub(crate) fn sort_with(args: &[String], schemes: Option<&[String]>) -> (Vec<Str
 
 /// The links and files among this process's launch arguments (Windows passes a link to the
 /// process it starts for it as an argument, Linux a link or a file's URI).
-#[cfg_attr(not(any(target_os = "windows", target_os = "linux")), allow(dead_code))]
+#[cfg(any(target_os = "windows", target_os = "linux"))]
 pub(crate) fn launch_arguments() -> (Vec<String>, Vec<std::path::PathBuf>) {
     sort_arguments(&std::env::args().skip(1).collect::<Vec<_>>())
 }
@@ -244,6 +245,7 @@ mod handoff {
     pub(super) const TOKEN_ARG: &str = "--rune-activation-token=";
     /// How long a handed-on activation token is kept for a window to use; compositors let them
     /// lapse soon after.
+    #[cfg(target_os = "linux")]
     const TOKEN_FOR: Duration = Duration::from_secs(20);
     /// How many acted-on launch ids the running process remembers.
     const IDS_KEPT: usize = 64;
@@ -286,7 +288,7 @@ mod handoff {
     }
 
     /// A message's body as the launch's arguments; none when it isn't UTF-8.
-    #[cfg_attr(target_os = "windows", allow(dead_code))]
+    #[cfg(target_os = "linux")]
     pub(super) fn arguments(body: &[u8]) -> Option<Vec<String>> {
         Some(std::str::from_utf8(body).ok()?.split('\0').filter(|a| !a.is_empty()).map(str::to_owned).collect())
     }
@@ -321,11 +323,11 @@ mod handoff {
         pub(super) fn keep(&mut self, token: Option<String>, now: Instant) {
             if let Some(token) = token.filter(|t| !t.is_empty()) { self.0 = Some((now, token)); }
         }
-        #[cfg_attr(not(target_os = "linux"), allow(dead_code))]
+        #[cfg(target_os = "linux")]
         pub(super) fn waiting(&self, now: Instant) -> bool {
             self.0.as_ref().is_some_and(|(at, _)| now.saturating_duration_since(*at) < TOKEN_FOR)
         }
-        #[cfg_attr(not(target_os = "linux"), allow(dead_code))]
+        #[cfg(target_os = "linux")]
         pub(super) fn take(&mut self, now: Instant) -> Option<String> {
             self.0.take().filter(|(at, _)| now.saturating_duration_since(*at) < TOKEN_FOR).map(|(_, t)| t)
         }
@@ -351,7 +353,7 @@ mod handoff {
     }
 
     /// Whether the loop has started (`on_relaunch`), whether or not it has ended since (`exited`).
-    #[cfg_attr(not(all(target_os = "linux", feature = "dbus")), allow(dead_code))]
+    #[cfg(all(target_os = "linux", feature = "dbus"))]
     pub(super) fn loop_started() -> bool {
         let started = RELAUNCH.lock().unwrap_or_else(|e| e.into_inner()).is_some();
         started || WAITING.lock().unwrap_or_else(|e| e.into_inner()).exited

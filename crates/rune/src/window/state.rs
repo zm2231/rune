@@ -30,6 +30,7 @@ pub(crate) use rest::{Rest, RestEffect, RestEvent};
 pub(in crate::window) use reveal::{Found, Reveal, RevealEffect};
 #[cfg(not(target_arch = "wasm32"))]
 pub(crate) use sight::Cover;
+#[cfg(any(feature = "tooling", debug_assertions))]
 pub(crate) use sight::Sight;
 #[cfg(not(target_arch = "wasm32"))]
 pub(in crate::window) use wake::{WakeFacts, WakeWork};

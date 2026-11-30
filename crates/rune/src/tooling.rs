@@ -183,6 +183,7 @@ mod args;
 mod crop;
 #[path = "tooling/eased_input.rs"]
 mod eased_input;
+#[cfg(any(feature = "tooling", debug_assertions))]
 pub(crate) use eased_input::step_resize;
 #[path = "tooling/flags.rs"]
 mod flags;
@@ -693,7 +694,6 @@ pub(crate) mod interaction;
 pub(crate) mod perf_warn;
 pub(crate) mod record;
 // Only headless runs use it; a release build without `tooling` keeps the module but not its callers.
-#[cfg_attr(not(any(feature = "tooling", debug_assertions)), allow(dead_code, unused_imports))]
 pub(crate) mod virtual_desktop;
 #[cfg(test)]
 pub(crate) mod test_alloc;

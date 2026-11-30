@@ -248,7 +248,9 @@ impl Composite {
 /// One window's texture, its shadow masks and what binds them.
 pub(crate) struct Slot {
     pub(super) px: (u32, u32),
+    #[cfg(any(feature = "tooling", debug_assertions))]
     pub(super) view: wgpu::TextureView,
+    #[cfg(any(feature = "tooling", debug_assertions))]
     pub(super) srgb_blend_view: wgpu::TextureView,
     _texture: wgpu::Texture,
     /// Ping-pong masks: texture, view, and a bind group that reads it.
@@ -270,6 +272,7 @@ impl Slot {
             format: OFFSCREEN_FORMAT_LINEAR, usage, view_formats: &[non_srgb],
         });
         let view = texture.create_view(&Default::default());
+        #[cfg(any(feature = "tooling", debug_assertions))]
         let srgb_blend_view = texture.create_view(&wgpu::TextureViewDescriptor {
             format: Some(non_srgb),
             ..Default::default()
@@ -284,7 +287,19 @@ impl Slot {
             (t, v, b)
         });
         let window = bind(device, &comp.layout, &uniform, &view, &comp.sampler);
-        Slot { px, view, srgb_blend_view, _texture: texture, masks, mask, pad, uniform, window }
+        Slot {
+            px,
+            #[cfg(any(feature = "tooling", debug_assertions))]
+            view,
+            #[cfg(any(feature = "tooling", debug_assertions))]
+            srgb_blend_view,
+            _texture: texture,
+            masks,
+            mask,
+            pad,
+            uniform,
+            window,
+        }
     }
 
     pub(super) fn write(&self, queue: &wgpu::Queue, uniform: Uniform) {

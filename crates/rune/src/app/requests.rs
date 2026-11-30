@@ -290,6 +290,7 @@ impl<S> Shared<S> {
     /// Runs the queued updates with `run`, then takes the other requests, so a window an update
     /// opens (or shows, focuses, places, quits) applies in this turn. Updates the updates queue
     /// wait for the next turn, which their wake brings.
+    #[cfg(any(feature = "tooling", debug_assertions, target_os = "ios"))]
     pub(crate) fn drain(&self, mut run: impl FnMut(Update<S>)) -> WindowRequests {
         for f in self.take_updates() { run(f); }
         self.core.take_window()

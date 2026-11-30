@@ -54,6 +54,7 @@ impl WindowHandle {
     }
 
     /// A headless run never binds a host; it takes the queued requests instead.
+    #[cfg(any(feature = "tooling", debug_assertions, target_os = "ios"))]
     pub(crate) fn take_headless(&self) -> Vec<WakeEvent> {
         let queued = match &mut *self.native.route.lock().unwrap() {
             Route::Unbound { queued } => std::mem::take(queued),
@@ -63,6 +64,7 @@ impl WindowHandle {
         queued.into_iter().map(|request| request(0)).collect()
     }
 
+    #[cfg(any(feature = "tooling", debug_assertions))]
     pub(crate) fn headless_pending(&self) -> bool {
         matches!(&*self.native.route.lock().unwrap(), Route::Unbound { queued } if !queued.is_empty())
     }

@@ -56,6 +56,7 @@ pub(crate) enum Gate {
     QuietTimer,
     /// Multi-window tooling host whose runtime step already ran before compositing visible
     /// windows in z-order.
+    #[cfg_attr(not(any(feature = "tooling", debug_assertions)), allow(dead_code))]
     PreStepped(StepInfo),
 }
 

@@ -16,12 +16,16 @@ use crate::tooling::{Args, Ev, Kind, Pos, Shot, Timeline, Trace, die};
 
 mod composite;
 pub(crate) mod displays;
+mod member;
 #[cfg(test)]
 mod tests;
+#[cfg(any(feature = "tooling", debug_assertions))]
 mod window;
 
 use composite::{Composite, DOWN, KEY_SHADOW, SHADOW, Slot, Uniform, pixels};
-pub(crate) use window::{Changes, Member, Window};
+pub(crate) use member::{Changes, Member};
+#[cfg(any(feature = "tooling", debug_assertions))]
+pub(crate) use window::Window;
 
 /// Bound on rounds of windows asking things of each other within one frame.
 const PASSES: usize = 8;

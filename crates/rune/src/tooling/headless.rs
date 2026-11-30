@@ -14,6 +14,7 @@ mod app;
 #[path = "headless/frame.rs"]
 mod frame;
 use app::{HeadlessApp, TypedHeadlessApp};
+#[cfg(any(feature = "tooling", debug_assertions))]
 pub(in crate::tooling) use frame::{step_window_frame, take_window_frame};
 use frame::{FrameShot, HeadlessFrame, HeadlessLoop};
 

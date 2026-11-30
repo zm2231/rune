@@ -1276,8 +1276,8 @@ Staying fast afterwards is "Fast apps" (`site/src/FastApps.tsx`) and "Smooth scr
   the process's start (`t=`, as launch marks are) and from each show (`+`): when its GPU is made,
   the frames it presents cloaked, when the GPU finishes them, when the compositor takes
   one (with DWM's frame count), the uncloak and its reason, and the first presents after it;
-  `rune-frame` lines log every window's presents (whole, or how many rectangles), when the GPU
-  finishes each, each wait for the compositor to take a window's last frame, and when a new
+  `rune-frame` lines log every window's presents (whole, or how many rectangles) and every
+  overlay's, when the GPU finishes each, each wait for the compositor to take a window's last frame, and when a new
   window's first frame is seen finished and the window is ready. `rune-gpu` lines log every
   adapter DXGI lists (description, vendor and device ids, subsystem id, flags, whether its software
   flag is set), the adapter each window's device is on as wgpu describes it (opened on the GPU, or

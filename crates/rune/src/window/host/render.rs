@@ -561,13 +561,8 @@ pub(super) fn submit_and_present_window(
             l.first_frame.gpu_done();
             gpu.queue.on_submitted_work_done(|| crate::marks::mark("frame.first.gpu_done"));
         }
-    } else if !l.first_frame.ready()
-        && rune_gpu::health::poll(&gpu.device, wgpu::PollType::wait_indefinitely()).is_ok()
-        && !gpu.is_lost() {
-        l.first_frame.gpu_done();
-        crate::marks::mark("frame.first.gpu_done");
-        #[cfg(target_os = "windows")]
-        crate::platform::win32::unidle_d3d_threads_soon();
+    } else if !l.first_frame.ready() && !gpu.is_lost() {
+        l.first_frame.presented(crate::time::now(), &gpu.queue, &l.first_finished);
     }
     #[cfg(target_os = "windows")]
     if !gpu.is_lost() {

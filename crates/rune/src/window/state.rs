@@ -23,7 +23,7 @@ pub(in crate::window) mod sight;
 pub(in crate::window) mod wake;
 
 #[cfg(not(any(target_arch = "wasm32", target_os = "ios")))]
-pub(in crate::window) use first_frame::FirstFrame;
+pub(in crate::window) use first_frame::{FinishedFlag, FirstFrame};
 #[cfg(any(not(any(target_arch = "wasm32", target_os = "ios")), feature = "tooling", debug_assertions))]
 pub(crate) use life::Life;
 pub(crate) use minimize::{Minimize, MinimizeEvent};

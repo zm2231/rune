@@ -93,6 +93,7 @@ impl AnyHost for Host {
             .chain(resize_sync)
             .chain(win.and_then(|w| w.first_frame.deadline().map(|(retry, _)| retry)))
             .chain(win.and_then(|w| w.first_frame.ready_deadline()))
+            .chain(win.and_then(|w| w.first_frame.check_at()))
             .chain(win.and_then(Win::cloak_deadline))
             .chain(win.and_then(|w| w.backoff.deadline()))
             .chain(win.filter(|_| shown.is_none()).and_then(|w| w.hidden_pace.deadline()))
@@ -378,6 +379,7 @@ impl Host {
             w.covered_draw = w.covered_draw.step(CoveredDrawEvent::Due);
             w.request_redraw();
         }
+        self.check_first_frame(crate::time::now());
         if let Some(w) = &mut self.win && let Some((retry, until)) = w.first_frame.deadline() && retry <= crate::time::now() {
             if until <= crate::time::now() {
                 let notified = w.first_frame.notified();

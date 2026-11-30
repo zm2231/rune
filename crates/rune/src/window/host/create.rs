@@ -527,6 +527,7 @@ impl Host {
             a11y,
             native,
             first_frame: FirstFrame::opened(crate::time::now()),
+            first_finished: Default::default(),
             surface: Some(surface),
             config,
             surface_ok: true,

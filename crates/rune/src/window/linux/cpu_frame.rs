@@ -200,6 +200,7 @@ impl Host {
             a11y,
             native: Native { mode: SurfaceMode::Cpu { cpu, job }, ..Default::default() },
             first_frame: FirstFrame::opened(crate::time::now()),
+            first_finished: Default::default(),
             surface: None,
             config,
             surface_ok: true,

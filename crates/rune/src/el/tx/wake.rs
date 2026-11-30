@@ -40,9 +40,9 @@ impl Tx {
     }
 
     /// [`Tx::wake_after`] for the timer `key` names: asking again with the same key replaces
-    /// its pending deadline instead of adding one, so only the latest fires. A key is any
-    /// hashable value (a name, an enum, a row's id) and belongs to the window; keyed and
-    /// unkeyed wakes never replace each other. Once a keyed timer fired, asking with its key
+    /// its pending deadline instead of adding one, so only the latest fires. A key is a name
+    /// (`"autosave"`, `format!("row-{id}")`) and belongs to the window; keyed and unkeyed
+    /// wakes never replace each other. Once a keyed timer fired, asking with its key
     /// arms it again. A poll may ask on every run or only when it arms the timer: a deadline
     /// stays pending until it fires or the same key asks again.
     ///
@@ -65,10 +65,10 @@ impl Tx {
     /// }
     /// ```
     #[cfg_attr(feature = "frame-profile", track_caller)]
-    pub fn wake_after_for(&mut self, key: impl std::hash::Hash, duration: std::time::Duration) {
+    pub fn wake_after_for(&mut self, key: impl Into<String>, duration: std::time::Duration) {
         #[cfg(feature = "frame-profile")]
         crate::frame::live_log::waker(std::panic::Location::caller(), duration);
-        self.wakes.push(crate::runtime::Wake::after(duration).keyed(key));
+        self.wakes.push(crate::runtime::Wake::after(duration).keyed(key.into()));
     }
 
     /// Ask for `poll` to run again for work queued in state.
@@ -145,10 +145,10 @@ impl Tx {
     /// }
     /// ```
     #[cfg_attr(feature = "frame-profile", track_caller)]
-    pub fn wake_at_for(&mut self, key: impl std::hash::Hash, due: f64) {
+    pub fn wake_at_for(&mut self, key: impl Into<String>, due: f64) {
         #[cfg(feature = "frame-profile")]
         crate::frame::live_log::waker(std::panic::Location::caller(), std::time::Duration::try_from_secs_f64((due - self.clock).max(0.0)).unwrap_or(std::time::Duration::MAX));
         let due = if due.is_nan() { self.clock } else { due };
-        self.wakes.push(crate::runtime::Wake::at(due).keyed(key));
+        self.wakes.push(crate::runtime::Wake::at(due).keyed(key.into()));
     }
 }

@@ -121,8 +121,14 @@ impl Host {
     /// it ends (`first_frame_ready`). A frame whose device was lost or replaced is given up, and
     /// the window draws again to present one on the device it has.
     pub(in crate::window) fn check_first_frame(&mut self, now: Instant) {
+        if self.win.as_ref().and_then(|w| w.first_frame.check_at()).is_some_and(|at| at <= now) { self.ask_first_frame(now); }
+    }
+
+    /// Asks now, whenever the check is due: the GPU's own callback said it finished
+    /// (`WakeEvent::FirstFrameDone`).
+    pub(in crate::window) fn ask_first_frame(&mut self, now: Instant) {
         let Some(w) = &mut self.win else { return };
-        if !w.first_frame.check_at().is_some_and(|at| at <= now) { return; }
+        if w.first_frame.check_at().is_none() { return; }
         let gpu = self.gpu.as_ref().map(|(gpu, _)| gpu)
             .filter(|gpu| !gpu.is_lost() && rune_gpu::health::poll(&gpu.device, wgpu::PollType::Poll).is_ok() && !gpu.is_lost());
         let landed = match gpu {

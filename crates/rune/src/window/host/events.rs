@@ -182,7 +182,7 @@ impl Host {
         }
         // The display tick a timer's frame waits for draws that frame.
         if !matches!(event, WakeEvent::DisplayTick(_)) && let Some(w) = &mut self.win { w.timer_frame.no_longer_quiet(); }
-        if let Some(w) = &mut self.win { match event { WakeEvent::DisplayTick(_) | WakeEvent::FrameSlot(_) => {} WakeEvent::App(_) => w.loop_frame.woke(), _ => w.loop_frame.touched() } }
+        if let Some(w) = &mut self.win { match event { WakeEvent::DisplayTick(_) | WakeEvent::FrameSlot(_) | WakeEvent::FirstFrameDone(_) => {} WakeEvent::App(_) => w.loop_frame.woke(), _ => w.loop_frame.touched() } }
         match event {
             WakeEvent::App(_) => {
                 self.app_woken.store(false, Ordering::Relaxed);
@@ -223,6 +223,7 @@ impl Host {
                 self.shell(event_loop);
             }
             WakeEvent::A11y(_) => self.a11y_receive(event_loop),
+            WakeEvent::FirstFrameDone(_) => self.ask_first_frame(crate::time::now()),
             #[cfg(target_os = "windows")]
             WakeEvent::FrameSlot(_) => {
                 // The frame that waited for room in the swap chain draws now, after the input

@@ -5,6 +5,7 @@ use super::create::evict_stale_gpu_pool;
 use super::lifecycle::should_park_released_gpu;
 use super::render::FrameIdleWait;
 use crate::render::Gpu;
+use crate::render::gpu::pool::GpuPool;
 
 #[test]
 fn should_park_released_gpu_requires_healthy_live_sibling_and_matching_pool() {
@@ -47,21 +48,21 @@ fn reconcile_parked_hosts_tracks_live_siblings_invalid_hosts_and_pool_rotation()
         Some(Box::new(FakeHost { parked: Some((Arc::clone(&live_gpu), false)) })),
         Some(Box::new(FakeHost { parked: Some((Arc::clone(&live_gpu), false)) })),
     ];
-    assert_eq!(reconcile_parked_hosts(&mut hosts, Some(gpu_id), info, drop_parked), 0);
+    assert_eq!(reconcile_parked_hosts(&mut hosts, |id| id == gpu_id, info, drop_parked), 0);
     assert!(hosts[0].as_ref().unwrap().parked.is_some());
     assert!(hosts[1].as_ref().unwrap().parked.is_some());
 
     // 2. Marking one parked host invalid (e.g. local terminal latch) drops ONLY that host;
     //    the healthy parked sibling stays parked while `live_gpu` is still alive.
     hosts[0].as_mut().unwrap().parked.as_mut().unwrap().1 = true;
-    assert_eq!(reconcile_parked_hosts(&mut hosts, Some(gpu_id), info, drop_parked), 1);
+    assert_eq!(reconcile_parked_hosts(&mut hosts, |id| id == gpu_id, info, drop_parked), 1);
     assert!(hosts[0].as_ref().unwrap().parked.is_none());
     assert!(hosts[1].as_ref().unwrap().parked.is_some(), "healthy sibling stays parked while live owner exists");
 
     // 3. Re-park host 0, then drop the last live sibling: BOTH parked hosts must drop so the GPU frees.
     hosts[0].as_mut().unwrap().parked = Some((Arc::clone(&live_gpu), false));
     drop(live_gpu);
-    assert_eq!(reconcile_parked_hosts(&mut hosts, Some(gpu_id), info, drop_parked), 2);
+    assert_eq!(reconcile_parked_hosts(&mut hosts, |id| id == gpu_id, info, drop_parked), 2);
     assert!(hosts[0].as_ref().unwrap().parked.is_none());
     assert!(hosts[1].as_ref().unwrap().parked.is_none());
     assert!(weak_gpu.upgrade().is_none(), "GPU must be freed once the last live sibling closes");
@@ -71,11 +72,11 @@ fn reconcile_parked_hosts_tracks_live_siblings_invalid_hosts_and_pool_rotation()
     let new_gpu = Arc::new(3u32);
     let new_id = Arc::as_ptr(&new_gpu) as usize;
     let mut rotated = vec![Some(Box::new(FakeHost { parked: Some((Arc::clone(&old_gpu), false)) }))];
-    assert_eq!(reconcile_parked_hosts(&mut rotated, Some(new_id), info, drop_parked), 1);
+    assert_eq!(reconcile_parked_hosts(&mut rotated, |id| id == new_id, info, drop_parked), 1);
     assert!(rotated[0].as_ref().unwrap().parked.is_none(), "pool rotation must evict stale parked GPU");
 
     rotated[0].as_mut().unwrap().parked = Some((Arc::clone(&old_gpu), false));
-    assert_eq!(reconcile_parked_hosts(&mut rotated, None, info, drop_parked), 1);
+    assert_eq!(reconcile_parked_hosts(&mut rotated, |_| false, info, drop_parked), 1);
     assert!(rotated[0].as_ref().unwrap().parked.is_none(), "cleared pool must evict parked GPU");
 }
 
@@ -132,31 +133,27 @@ fn evict_stale_gpu_pool_clears_matching_and_lost_entries_and_preserves_healthy_r
             .expect("new display wgpu device"),
     );
 
-    // 1. Pool upgrades to the evicted old_gpu (even before mark_lost): must be cleared.
-    let pool = RefCell::new(Arc::downgrade(&old_gpu));
-    assert!(evict_stale_gpu_pool(&pool, Some(&old_gpu)));
-    assert!(pool.borrow().upgrade().is_none(), "evicting old_gpu must clear matching gpu_pool");
+    // 1. Evicting old_gpu forgets it.
+    let pool = RefCell::new(GpuPool::default());
+    pool.borrow_mut().add(&old_gpu);
+    evict_stale_gpu_pool(&pool, Some(&old_gpu));
+    assert!(!pool.borrow().holds(&old_gpu), "evicting old_gpu must make gpu_pool forget it");
 
-    // 2. Pool already rotated to healthy new_gpu: evicting old_gpu must leave new_gpu intact.
-    *pool.borrow_mut() = Arc::downgrade(&new_gpu);
-    assert!(!evict_stale_gpu_pool(&pool, Some(&old_gpu)));
-    assert!(
-        pool.borrow().upgrade().is_some_and(|g| Arc::ptr_eq(&g, &new_gpu)),
-        "healthy replacement in gpu_pool must not be cleared when evicting an older GPU",
-    );
+    // 2. A healthy device another window draws with stays when an older one is evicted.
+    pool.borrow_mut().add(&old_gpu);
+    pool.borrow_mut().add(&new_gpu);
+    evict_stale_gpu_pool(&pool, Some(&old_gpu));
+    assert!(!pool.borrow().holds(&old_gpu));
+    assert!(pool.borrow().holds(&new_gpu), "healthy device in gpu_pool must stay when evicting an older GPU");
 
-    // 3. Pool holds a lost GPU with old_gpu == None: must be cleared.
+    // 3. With no old_gpu, a lost device goes and a healthy one stays.
+    pool.borrow_mut().add(&old_gpu);
     old_gpu.device.destroy();
     rune_gpu::health::poll(&old_gpu.device, wgpu::PollType::Poll).ok();
     assert!(old_gpu.is_lost());
-    *pool.borrow_mut() = Arc::downgrade(&old_gpu);
-    assert!(evict_stale_gpu_pool(&pool, None));
-    assert!(pool.borrow().upgrade().is_none(), "lost gpu_pool entry must be cleared");
-
-    // 4. Pool holds healthy new_gpu with old_gpu == None: preserved.
-    *pool.borrow_mut() = Arc::downgrade(&new_gpu);
-    assert!(!evict_stale_gpu_pool(&pool, None));
-    assert!(pool.borrow().upgrade().is_some_and(|g| Arc::ptr_eq(&g, &new_gpu)));
+    evict_stale_gpu_pool(&pool, None);
+    assert!(!pool.borrow().holds(&old_gpu), "lost gpu_pool entry must be forgotten");
+    assert!(pool.borrow().holds(&new_gpu));
 }
 
 #[cfg(not(any(target_os = "macos", target_arch = "wasm32")))]

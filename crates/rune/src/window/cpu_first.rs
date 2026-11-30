@@ -303,8 +303,7 @@ pub(in crate::window) fn opens_on_cpu(host: &crate::window::host::Host) -> bool 
     let pool_gpu = host
         .gpu_pool
         .borrow()
-        .upgrade()
-        .filter(|gpu| !gpu.is_lost())
+        .live()
         .map(|gpu| gpu.adapter.get_info().device_type);
     host.effective_cpu_first().opens_on_cpu_with_pool(
         crate::gpu::pick::env_policy(),

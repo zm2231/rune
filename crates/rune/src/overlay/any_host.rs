@@ -653,7 +653,7 @@ impl PendingOverlay for OverlayHost {
     fn set_app_wake_gate(&mut self, gate: crate::window::WakeGate) {
         self.core.app_woken = Some(gate);
     }
-    fn connect(&mut self, wake: Waker, frame_wake: Waker, slot_wake: Waker, gpu: Rc<RefCell<Weak<Gpu>>>) {
+    fn connect(&mut self, wake: Waker, frame_wake: Waker, slot_wake: Waker, gpu: Rc<RefCell<crate::render::gpu::pool::GpuPool>>) {
         self.core.connect(&mut *self.app, wake, frame_wake, slot_wake, gpu);
     }
     fn inherit_font_smoothing(&mut self, mode: crate::FontSmoothing) {

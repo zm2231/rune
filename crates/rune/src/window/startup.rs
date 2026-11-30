@@ -28,12 +28,12 @@ pub(super) fn collect_startup_errors(
 }
 
 /// Drops parked `(Arc<Gpu>, Renderer)` holds across `hosts` whenever a parked device is lost or
-/// terminal-latched, `gpu_pool` is empty or rotated to another `Gpu`, or no non-parked live owner
+/// terminal-latched, `gpu_pool` no longer offers it (`pooled`, by `Gpu` address), or no non-parked live owner
 /// remains (`strong_count <= parked_count_for(gpu_id)`).
 #[cfg(not(any(target_os = "macos", target_arch = "wasm32")))]
 pub(in crate::window) fn reconcile_parked_hosts<H: ?Sized>(
     hosts: &mut [Option<Box<H>>],
-    pool_gpu_id: Option<usize>,
+    pooled: impl Fn(usize) -> bool,
     info: impl Fn(&H) -> Option<ParkedGpuInfo>,
     mut drop_parked: impl FnMut(&mut H),
 ) -> usize {
@@ -56,7 +56,7 @@ pub(in crate::window) fn reconcile_parked_hosts<H: ?Sized>(
             let Some((_, count)) = parked_counts.iter_mut().find(|(id, _)| *id == p.gpu_id) else {
                 continue;
             };
-            let pool_rotated = pool_gpu_id != Some(p.gpu_id);
+            let pool_rotated = !pooled(p.gpu_id);
             let no_live_owners = p.strong_count <= *count;
             if p.invalid || pool_rotated || no_live_owners {
                 drop_parked(host);
@@ -107,7 +107,7 @@ pub(super) struct Windows {
     pub(super) proxy: EventLoopProxy<WakeEvent>,
     pub(super) hosts: Vec<Option<Box<dyn AnyHost>>>,
     // Weak pool preserves release_gpu_when_closed when the last GPU owner closes.
-    pub(super) gpu: Rc<RefCell<Weak<Gpu>>>,
+    pub(super) gpu: Rc<RefCell<crate::render::gpu::pool::GpuPool>>,
     /// True once any loop-keeping host has created a native window.
     pub(super) any_shown: bool,
     /// First startup window creation error when no loop-keeping host stays alive or ever showed.
@@ -342,15 +342,10 @@ impl Windows {
     /// rotated or cleared, or no live non-parked owner still holds that `Gpu`.
     #[cfg(not(target_os = "macos"))]
     pub(super) fn reconcile_parked_gpus(&mut self) {
-        let pool_gpu_id = self
-            .gpu
-            .borrow()
-            .upgrade()
-            .filter(|gpu| !gpu.is_lost())
-            .map(|gpu| Arc::as_ptr(&gpu) as usize);
+        let pool = self.gpu.borrow();
         reconcile_parked_hosts(
             &mut self.hosts,
-            pool_gpu_id,
+            |id| pool.find(|gpu| Arc::as_ptr(gpu) as usize == id).is_some(),
             |h| h.parked_gpu_info(),
             |h| h.drop_parked_gpu(),
         );
@@ -382,7 +377,7 @@ impl Windows {
 pub(crate) struct Start<'a> {
     pub(super) proxy: EventLoopProxy<WakeEvent>,
     pub(super) slot: usize,
-    pub(super) gpu: Rc<RefCell<Weak<Gpu>>>,
+    pub(super) gpu: Rc<RefCell<crate::render::gpu::pool::GpuPool>>,
     pub(super) wayland: bool,
     /// Whether this window records `--native` traces.
     pub(super) traced: bool,

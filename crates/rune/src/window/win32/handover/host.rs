@@ -175,7 +175,7 @@ impl Host {
             let target_format = crate::window::blend_target(config.format, self.app.rt().srgb_blend());
             rebuild_renderer_core(&gpu.device, &mut renderer, target_format, self.app.rt_mut());
         }
-        *self.gpu_pool.borrow_mut() = Arc::downgrade(&gpu);
+        self.gpu_pool.borrow_mut().add(&gpu);
         crate::render::surface_gpu(&gpu);
         let size = w.window.inner_size();
         let SurfaceMode::Cpu { cpu, .. } = std::mem::replace(&mut w.native.mode, SurfaceMode::Gpu) else { unreachable!() };

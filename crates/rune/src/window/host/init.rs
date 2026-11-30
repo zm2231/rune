@@ -4,7 +4,7 @@ use std::cell::RefCell;
 use std::rc::Rc;
 #[cfg(target_os = "windows")]
 use std::sync::atomic::Ordering;
-use std::sync::{Arc, Weak};
+use std::sync::Arc;
 
 use winit::event_loop::EventLoopProxy;
 use winit::keyboard::ModifiersState;
@@ -42,7 +42,7 @@ impl HostWaker {
         cx: crate::window::Start<'_>,
         standard_menus: bool,
         extract_startup_token: bool,
-    ) -> (Self, WindowHandle, usize, Rc<RefCell<Weak<Gpu>>>, bool) {
+    ) -> (Self, WindowHandle, usize, Rc<RefCell<crate::render::gpu::pool::GpuPool>>, bool) {
         crate::video::enable_playback();
         cx.overlays.append(overlays);
         let native_handle = handle.unwrap_or_else(|| WindowHandle::new(key));
@@ -123,7 +123,7 @@ pub(super) struct HostInit {
     pub(super) menus: crate::native_menu::MenuGuard,
     pub(super) slot: usize,
     pub(super) initial_gpu: Option<Arc<Gpu>>,
-    pub(super) gpu_pool: Rc<RefCell<Weak<Gpu>>>,
+    pub(super) gpu_pool: Rc<RefCell<crate::render::gpu::pool::GpuPool>>,
     pub(super) wayland: bool,
     pub(super) keeps_loop: bool,
     pub(super) incoming: crate::open_url::incoming::Listeners,

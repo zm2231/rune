@@ -2,7 +2,7 @@
 
 use std::cell::RefCell;
 use std::rc::Rc;
-use std::sync::{Arc, Weak};
+use std::sync::Arc;
 
 use winit::keyboard::ModifiersState;
 
@@ -167,7 +167,7 @@ pub(in crate::window) struct Host {
     #[cfg(not(any(target_os = "macos", target_arch = "wasm32")))]
     pub(in crate::window) parked_gpu: Option<(Arc<Gpu>, Renderer)>,
     pub(in crate::window) initial_gpu: Option<Arc<Gpu>>,
-    pub(in crate::window) gpu_pool: Rc<RefCell<Weak<Gpu>>>,
+    pub(in crate::window) gpu_pool: Rc<RefCell<crate::render::gpu::pool::GpuPool>>,
     /// A window has shown before: the next one opens settled.
     pub(in crate::window) shown: bool,
     /// Why the first window couldn't be created when this host won't stay alive without one.
@@ -275,14 +275,9 @@ impl Host {
         self.parked_gpu.is_some()
     }
 
-    /// Whether `self.gpu_pool` currently upgrades to the same live `Gpu` instance.
+    /// Whether `self.gpu_pool` still offers `gpu`: it holds it and it isn't lost.
     #[cfg(not(any(target_os = "macos", target_arch = "wasm32")))]
-    pub(in crate::window) fn gpu_pool_matches(&self, gpu: &Arc<Gpu>) -> bool {
-        self.gpu_pool
-            .borrow()
-            .upgrade()
-            .is_some_and(|pooled| !pooled.is_lost() && Arc::ptr_eq(&pooled, gpu))
-    }
+    pub(in crate::window) fn gpu_pool_matches(&self, gpu: &Arc<Gpu>) -> bool { self.gpu_pool.borrow().holds(gpu) }
 
     /// Drops `self.parked_gpu` if the device is lost, the host is terminal-latched, `gpu_pool`
     /// rotated or cleared, or no live sibling still holds the shared `Gpu`.

@@ -1,7 +1,7 @@
 use std::cell::RefCell;
 use std::rc::Rc;
 use std::sync::atomic::{AtomicUsize, Ordering};
-use std::sync::{Arc, Mutex, Weak};
+use std::sync::{Arc, Mutex};
 
 use super::*;
 use crate::overlay::{OverlayHost, PendingOverlay};
@@ -158,7 +158,7 @@ fn prepare_session_lock_app_wake_snapshots_requests_and_preserves_later_wakes() 
         layer_wake,
         Arc::new(|| {}),
         Arc::new(|| {}),
-        Rc::new(RefCell::new(Weak::new())),
+        Rc::new(RefCell::new(crate::render::gpu::pool::GpuPool::default())),
     );
     layer_handle.show();
     assert!(layer_gate.is_pending());
@@ -183,7 +183,7 @@ fn prepare_session_lock_app_wake_snapshots_requests_and_preserves_later_wakes() 
         lock_wake,
         Arc::new(|| {}),
         Arc::new(|| {}),
-        Rc::new(RefCell::new(Weak::new())),
+        Rc::new(RefCell::new(crate::render::gpu::pool::GpuPool::default())),
     );
     // `connect()` posted the initial wake, so `WakeGate` is already pending (coalesced wake).
     let wakes_before = lock_wakes.load(Ordering::Relaxed);

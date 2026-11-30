@@ -114,7 +114,7 @@ impl OverlayCore {
         }
     }
 
-    pub(in crate::overlay) fn connect(&mut self, app: &mut dyn OverlayApp, wake: Waker, _frame_wake: Waker, _slot_wake: Waker, gpu: Rc<RefCell<Weak<Gpu>>>) {
+    pub(in crate::overlay) fn connect(&mut self, app: &mut dyn OverlayApp, wake: Waker, _frame_wake: Waker, _slot_wake: Waker, gpu: Rc<RefCell<crate::render::gpu::pool::GpuPool>>) {
         #[cfg(target_os = "macos")]
         { self.frame_wake = Some(_frame_wake); }
         #[cfg(target_os = "windows")]

@@ -1,4 +1,5 @@
 use super::*;
+use crate::render::Gpu;
 
 /// A GPU-free wgpu instance.
 #[cfg(all(target_os = "linux", feature = "test-gpu-noop"))]

@@ -25,8 +25,6 @@ use crate::app::WindowRequest;
 #[cfg(all(test, target_os = "linux", feature = "test-gpu-noop"))]
 use crate::frame::surface_stats::SurfaceMeter;
 use crate::frame::surface_stats::SurfaceStats;
-#[cfg(not(target_arch = "wasm32"))]
-use crate::render::Gpu;
 #[cfg(test)]
 use crate::runtime::Runtime;
 use crate::runtime::{AppDriver, RuntimeCore};

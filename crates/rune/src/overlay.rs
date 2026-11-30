@@ -27,8 +27,6 @@ use std::cell::RefCell;
 #[cfg(not(target_arch = "wasm32"))]
 use std::rc::Rc;
 use std::sync::atomic::{AtomicBool, AtomicU8, Ordering};
-#[cfg(not(target_arch = "wasm32"))]
-use std::sync::Weak;
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 #[cfg(not(target_arch = "wasm32"))]
@@ -202,7 +200,7 @@ pub(crate) struct Placement {
 #[cfg(not(target_arch = "wasm32"))]
 pub(crate) trait PendingOverlay: AnyHost {
     fn set_app_wake_gate(&mut self, gate: crate::window::WakeGate);
-    fn connect(&mut self, wake: Waker, frame_wake: Waker, slot_wake: Waker, gpu: Rc<RefCell<Weak<Gpu>>>);
+    fn connect(&mut self, wake: Waker, frame_wake: Waker, slot_wake: Waker, gpu: Rc<RefCell<crate::render::gpu::pool::GpuPool>>);
     fn inherit_font_smoothing(&mut self, mode: crate::FontSmoothing);
     fn inherit_wheel_glide(&mut self, on: bool);
     fn inherit_wheel_curve(&mut self, curve: crate::WheelCurve);
@@ -367,7 +365,7 @@ pub(in crate::overlay) struct OverlayCore {
     ime: crate::input::host_events::ImeSync,
     renderer: Option<Renderer>,
     gpu: Option<Arc<Gpu>>,
-    gpu_pool: Rc<RefCell<Weak<Gpu>>>,
+    gpu_pool: Rc<RefCell<crate::render::gpu::pool::GpuPool>>,
     rest: crate::window::Rest,
     retire: Retire,
     dark: bool,

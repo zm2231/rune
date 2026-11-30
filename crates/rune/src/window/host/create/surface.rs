@@ -154,7 +154,7 @@ impl Host {
             w.reset_launch_display();
             w.note_surface_configured();
         }
-        *self.gpu_pool.borrow_mut() = Arc::downgrade(&gpu);
+        self.gpu_pool.borrow_mut().add(&gpu);
         crate::render::surface_gpu(&gpu);
         // A Terminal window watches the new device as it did the old one (the CPU-first handover
         // switches a window to the GPU through here too).
@@ -367,24 +367,14 @@ pub(in crate::window::host) fn set_window_alpha(
     let _ = gpu;
 }
 
-/// Clears `gpu_pool` if it still upgrades to the evicted `old_gpu` or to any GPU already marked
-/// lost, without dropping a healthy replacement GPU another window already installed.
-pub(in crate::window) fn evict_stale_gpu_pool(
-    gpu_pool: &std::cell::RefCell<Weak<Gpu>>,
-    old_gpu: Option<&Arc<Gpu>>,
-) -> bool {
-    let should_clear = {
-        let pool = gpu_pool.borrow();
-        match (old_gpu, pool.upgrade()) {
-            (Some(old), Some(pooled)) => Arc::ptr_eq(&pooled, old) || pooled.is_lost(),
-            (None, Some(pooled)) => pooled.is_lost(),
-            (_, None) => false,
-        }
-    };
-    if should_clear {
-        *gpu_pool.borrow_mut() = Weak::default();
+/// Makes `gpu_pool` forget the evicted `old_gpu` and any device already lost, keeping the
+/// healthy devices other windows still draw with.
+pub(in crate::window) fn evict_stale_gpu_pool(gpu_pool: &std::cell::RefCell<crate::render::gpu::pool::GpuPool>, old_gpu: Option<&Arc<Gpu>>) {
+    let mut pool = gpu_pool.borrow_mut();
+    match old_gpu {
+        Some(old) => pool.forget(old),
+        None => pool.forget_lost(),
     }
-    should_clear
 }
 
 /// Installs a freshly made device as the window's GPU, attaching the window's terminal latch to it

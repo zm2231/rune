@@ -1,7 +1,7 @@
 //! Creating the native window: its attributes, frame, surface and GPU, accessibility adapter
 //! and platform pieces, and the first frame it comes on screen with.
 
-use std::sync::{Arc, Weak, atomic::Ordering};
+use std::sync::{Arc, atomic::Ordering};
 
 use winit::event_loop::ActiveEventLoop;
 use winit::window::Window;

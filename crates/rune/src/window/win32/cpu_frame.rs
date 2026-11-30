@@ -133,9 +133,10 @@ fn painter_threads() -> usize {
 ///
 /// Under `CpuFirst::Auto` + `Policy::Automatic`, a live `DeviceType::Cpu` (WARP) device in
 /// `gpu_pool` (created by a transparent window or overlay) does not pull a second opaque window
-/// onto WARP. Under `CpuFirst::Auto` with a pinned adapter, a live software device in the pool
-/// doesn't make a second opaque window wait for its renderer either: the window opens on the CPU
-/// and builds its renderer on that device off the UI thread (`handover_device`). Hardware pool
+/// onto WARP. Under `CpuFirst::Auto` with a pinned adapter, or with no hardware adapter at all, a
+/// live software device in the pool doesn't make a second opaque window wait for its renderer
+/// either: the window opens on the CPU and builds its renderer on that device off the UI thread
+/// (`handover_device`). Hardware pool
 /// GPUs, transparent windows, overlays, `CpuFirst::Off` and `CpuFirst::Only` open as the mode
 /// says.
 pub(super) const fn win32_opens_on_cpu(

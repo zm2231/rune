@@ -6,7 +6,7 @@
 //! The native Metal backend (`gpu/metal/device.rs`) reports both failed command buffers and
 //! `Device::destroy` through `set_device_lost_callback`, setting `is_lost`.
 
-use super::{Gpu, Renderer};
+use crate::render::{Gpu, Renderer};
 use std::sync::{Arc, Mutex, atomic::{AtomicBool, Ordering}};
 
 /// The distinct messages `Gpu::made` has printed, bounded: an error inside the frame would
@@ -21,7 +21,7 @@ const PRINTED: usize = 16;
 /// callbacks against the same state after an embedded engine replaces them, without storing a
 /// `wgpu::Device` or `Arc<Gpu>` inside `Renderer`.
 #[cfg(not(target_arch = "wasm32"))]
-type TerminalLatches = Arc<Mutex<Vec<Arc<super::loss_latch::GpuLossLatch>>>>;
+type TerminalLatches = Arc<Mutex<Vec<Arc<crate::render::loss_latch::GpuLossLatch>>>>;
 
 #[derive(Clone)]
 pub(crate) struct GpuCallbacks {
@@ -93,7 +93,7 @@ impl GpuCallbacks {
     pub(crate) fn attach_terminal_latch(
         &self,
         device: &wgpu::Device,
-        latch: Arc<super::loss_latch::GpuLossLatch>,
+        latch: Arc<crate::render::loss_latch::GpuLossLatch>,
     ) {
         {
             let mut list = self.terminal.lock().unwrap_or_else(|e| e.into_inner());
@@ -112,7 +112,7 @@ impl GpuCallbacks {
     /// or park of one window/overlay never suppresses `DeviceLostReason::Destroyed` on sibling
     /// `Terminal` owners still sharing the same `Gpu`.
     #[cfg(not(any(target_arch = "wasm32", target_os = "ios")))]
-    pub(crate) fn detach_terminal_latch(&self, latch: &Arc<super::loss_latch::GpuLossLatch>) {
+    pub(crate) fn detach_terminal_latch(&self, latch: &Arc<crate::render::loss_latch::GpuLossLatch>) {
         let mut list = self.terminal.lock().unwrap_or_else(|e| e.into_inner());
         if let Some(pos) = list.iter().position(|existing| Arc::ptr_eq(existing, latch)) {
             list.swap_remove(pos);
@@ -145,7 +145,7 @@ impl GpuCallbacks {
         let latches = self.terminal.lock().unwrap_or_else(|e| e.into_inner()).clone();
         for latch in latches {
             let _ = latch.record_failure(
-                super::loss_latch::GpuFailureKind::DeviceRemoved,
+                crate::render::loss_latch::GpuFailureKind::DeviceRemoved,
                 "the GPU device was removed (D3D12)",
             );
         }
@@ -325,7 +325,7 @@ impl Gpu {
 
     /// Attaches a `GpuLossPolicy::Terminal` latch onto this GPU's shared `GpuCallbacks`.
     #[cfg(not(any(target_arch = "wasm32", target_os = "ios")))]
-    pub(crate) fn attach_terminal_latch(&self, latch: Arc<super::loss_latch::GpuLossLatch>) {
+    pub(crate) fn attach_terminal_latch(&self, latch: Arc<crate::render::loss_latch::GpuLossLatch>) {
         self.callbacks.attach_terminal_latch(&self.device, latch);
     }
 
@@ -348,7 +348,7 @@ impl Gpu {
 
     /// Removes one registration of `latch` from this GPU's shared callbacks.
     #[cfg(not(any(target_arch = "wasm32", target_os = "ios")))]
-    pub(crate) fn detach_terminal_latch(&self, latch: &Arc<super::loss_latch::GpuLossLatch>) {
+    pub(crate) fn detach_terminal_latch(&self, latch: &Arc<crate::render::loss_latch::GpuLossLatch>) {
         self.callbacks.detach_terminal_latch(latch);
     }
 
@@ -359,7 +359,7 @@ impl Gpu {
     #[cfg(not(any(target_arch = "wasm32", target_os = "ios")))]
     pub(crate) fn prepare_clean_drop_for(
         &self,
-        latch: &Arc<super::loss_latch::GpuLossLatch>,
+        latch: &Arc<crate::render::loss_latch::GpuLossLatch>,
         is_last_arc: bool,
     ) {
         self.callbacks.detach_terminal_latch(latch);
@@ -440,7 +440,7 @@ fn install_uncaptured_terminal(
         };
         for latch in latches {
             let _ = latch.record_failure(
-                super::loss_latch::GpuFailureKind::UncapturedError,
+                crate::render::loss_latch::GpuFailureKind::UncapturedError,
                 format!("uncaptured GPU error: {message}"),
             );
         }
@@ -497,5 +497,5 @@ fn should_log_uncaptured() -> bool {
 }
 
 #[cfg(all(test, not(target_arch = "wasm32")))]
-#[path = "gpu_loss_tests.rs"]
+#[path = "loss_tests.rs"]
 mod tests;

@@ -179,7 +179,7 @@ pub(super) fn run_drag_frame<S: DragSeam>(
 
     let submitted = crate::time::now();
     crate::window::frame_presented();
-    crate::render::gpu_events::presented();
+    crate::render::gpu::events::presented();
     renderer.warm_effects(&gpu.device);
     #[cfg(feature = "frame-profile")]
     profile.build_frame_core(consumers.app.rt_mut(), consumers.damage.seen, animating, None, None);

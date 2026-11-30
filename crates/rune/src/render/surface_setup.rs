@@ -10,7 +10,7 @@ use super::Gpu;
 #[cfg(not(any(target_arch = "wasm32", target_os = "ios")))]
 use super::Renderer;
 #[cfg(not(any(target_arch = "wasm32", target_os = "ios")))]
-use super::{gpu_events, prewarm};
+use super::{gpu::events, prewarm};
 
 /// Failure from configuring or setting up a surface on a candidate GPU (`Gpu::for_surface_setup`).
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -178,7 +178,7 @@ impl Gpu {
         let instance = Self::instance_for(wanted);
         let surface = make_surface(&instance)
             .map_err(|message| SurfaceSetupError { kind: Failure::SurfaceCreate, message })?;
-        gpu_events::starting();
+        events::starting();
         let (gpu, surface, value) = Self::try_software_setup_on(
             instance,
             surface,
@@ -300,7 +300,7 @@ impl Gpu {
                                 let first_candidate = Self::candidate_info(0, &early.adapter, Some(&surface));
                                 let instance = early.instance.clone();
                                 drop((surface, early));
-                                gpu_events::starting();
+                                events::starting();
                                 let mut fresh_setup = |gpu: &Gpu, surface: &wgpu::Surface<'w>| setup(gpu, surface, None);
                                 let can_widen = Self::is_direct_driver_instance(&instance);
                                 let mut widen = |reason: &str| can_widen.then(|| Self::widen_to_unlimited_instance(reason));
@@ -337,7 +337,7 @@ impl Gpu {
                 (instance, surface)
             }
         };
-        gpu_events::starting();
+        events::starting();
         let can_widen = Self::is_direct_driver_instance(&instance);
         let policy_override = (!allow_fallback).then_some(crate::gpu::fallback::Policy::Pinned);
         let (gpu, surface, value) = Self::try_setup_on_with_widen(

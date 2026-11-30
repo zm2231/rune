@@ -12,8 +12,8 @@ mod dxbc;
 mod effect_warm;
 mod fill;
 mod first_use;
+pub(crate) mod gpu;
 pub(crate) mod loss_latch;
-mod gpu_loss;
 mod instance;
 mod layers;
 mod metallib;
@@ -50,7 +50,6 @@ mod windfoil_metallib;
 
 #[cfg(not(target_arch = "wasm32"))]
 pub(crate) mod csd_corners;
-pub(crate) mod gpu_events;
 pub(crate) mod layer_blur;
 pub(crate) mod surface_alpha;
 #[cfg(not(target_arch = "wasm32"))]
@@ -378,7 +377,7 @@ pub struct Renderer {
     /// Unique to this renderer, so to the device it was made on (`Frame::device_key`).
     device_key: crate::compose::DeviceKey,
     /// Host GPU instance, adapter, and callback state attached once per renderer setup.
-    gpu_host: Option<gpu_loss::GpuHost>,
+    gpu_host: Option<gpu::loss::GpuHost>,
     /// The device's largest 2D texture, read once: in a browser each `Device::limits` reads every
     /// limit from JavaScript (about 35 µs), which a frame's layers used to pay.
     max_texture_dim: u32,

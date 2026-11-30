@@ -671,7 +671,7 @@ impl Renderer {
 
     #[cfg(not(target_arch = "wasm32"))]
     pub(crate) fn warm_effects(&mut self, device: &wgpu::Device) {
-        if self.gpu_host.as_ref().is_some_and(super::gpu_loss::GpuHost::is_lost_or_terminal_failed) {
+        if self.gpu_host.as_ref().is_some_and(super::gpu::loss::GpuHost::is_lost_or_terminal_failed) {
             return;
         }
         let wanted = self.effect_warm.wanted;

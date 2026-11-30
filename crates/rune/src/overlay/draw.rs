@@ -518,7 +518,7 @@ impl FrameHost for OverlayFrame<'_> {
             Ok(()) => {
                 self.core.note_frame_texture_released(self.app);
                 frame::record_presented(self.prewarm);
-                crate::render::gpu_events::presented();
+                crate::render::gpu::events::presented();
                 return crate::time::now();
             }
             Err(back) => back,
@@ -551,7 +551,7 @@ impl FrameHost for OverlayFrame<'_> {
         #[cfg(target_os = "windows")]
         live.slot.presented_on(&gpu.queue);
         frame::record_presented(self.prewarm);
-        crate::render::gpu_events::presented();
+        crate::render::gpu::events::presented();
         if !self.prewarm && !gpu.is_lost() {
             renderer.warm_effects(&gpu.device);
         }

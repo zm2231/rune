@@ -293,7 +293,7 @@ impl LayerHostCore {
         let renderer = self.renderer.as_mut().expect("a frame remakes the renderer before it draws");
         renderer.submit(&gpu.queue, prepared.encoder);
         gpu.queue.present(prepared.frame);
-        crate::render::gpu_events::presented();
+        crate::render::gpu::events::presented();
         if !gpu.is_lost() {
             renderer.warm_effects(&gpu.device);
         }

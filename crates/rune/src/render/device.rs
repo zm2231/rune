@@ -3,7 +3,7 @@
 use std::sync::atomic::{AtomicBool, Ordering};
 
 #[cfg(all(test, target_os = "macos"))]
-use super::{Renderer, gpu_events};
+use super::{Renderer, gpu::events};
 use super::prewarm;
 
 pub struct Gpu {
@@ -14,8 +14,8 @@ pub struct Gpu {
     /// Cached adapter backend so per-frame checks avoid `adapter.get_info()` heap allocations.
     #[cfg(not(any(target_arch = "wasm32", target_os = "ios")))]
     pub(super) backend: wgpu::Backend,
-    /// Shared device-lost and uncaptured-error callback state (`gpu_loss`).
-    pub(super) callbacks: super::gpu_loss::GpuCallbacks,
+    /// Shared device-lost and uncaptured-error callback state (`gpu::loss`).
+    pub(super) callbacks: super::gpu::loss::GpuCallbacks,
     /// D3D12 removes a device before wgpu hears of it (`Gpu::is_lost`).
     pub(super) removal: rune_gpu::health::Removal,
 }
@@ -588,7 +588,7 @@ impl Gpu {
         let Some((early, renderer)) = early.filter(|(gpu, _)| !gpu.is_lost() && crate::gpu::backend::serves(&gpu.device, wanted)) else {
             let instance = Self::instance_for(wanted);
             let surface = surface(&instance)?;
-            gpu_events::starting();
+            events::starting();
             return Ok((Self::try_for(instance, Some(&surface), wanted, translucent)?, surface, None));
         };
         let surface = surface(&early.instance)?;
@@ -598,7 +598,7 @@ impl Gpu {
         }
         let instance = early.instance.clone();
         drop((renderer, early));
-        gpu_events::starting();
+        events::starting();
         Ok((Self::try_for(instance, Some(&surface), wanted, translucent)?, surface, None))
     }
 

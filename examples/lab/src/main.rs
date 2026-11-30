@@ -219,7 +219,13 @@ fn main() {
     let started = rune::time::now();
     let mut app = rune::App::new(spec("Rune Lab")).compositor(gfx::LabGfx::default()).modifier_keys();
     if let Some(set) = rune::env::var("LAB_SECOND").and_then(|name| SCENES.iter().find(|(n, _)| *n == name).map(|(_, f)| *f)) {
-        let second = rune::App::new(spec("Rune Lab 2"))
+        let at = |name: &str| rune::env::var(name).and_then(|v| std::time::Duration::try_from_secs_f64(v.parse().ok()?).ok());
+        let first = match (at("LAB_RESHOW_AT"), at("LAB_REOPEN_AT")) {
+            (Some(after), _) => Reshow::Hide(started + after, Gone::Hidden),
+            (None, Some(after)) => Reshow::Hide(started + after, Gone::Closed),
+            (None, None) => Reshow::Idle,
+        };
+        let mut second = rune::App::new(spec("Rune Lab 2"))
             .init(move || {
                 let mut s = Lab::new();
                 set(&mut s);
@@ -227,14 +233,9 @@ fn main() {
             })
             .compositor(gfx::LabGfx::default())
             .modifier_keys();
+        if matches!(first, Reshow::Hide(_, Gone::Closed)) { second = second.release_gpu_when_closed(); }
         let (_, window) = app.window(rune::WindowSpec::from_app("second", second));
         reshow::set_second(window);
-        let at = |name: &str| rune::env::var(name).and_then(|v| std::time::Duration::try_from_secs_f64(v.parse().ok()?).ok());
-        let first = match (at("LAB_RESHOW_AT"), at("LAB_REOPEN_AT")) {
-            (Some(after), _) => Reshow::Hide(started + after, Gone::Hidden),
-            (None, Some(after)) => Reshow::Hide(started + after, Gone::Closed),
-            (None, None) => Reshow::Idle,
-        };
         app = app.init(move || Lab { reshow: first, ..Lab::new() });
     }
     app.run();

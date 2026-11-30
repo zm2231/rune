@@ -143,23 +143,26 @@ impl Host {
 
     /// When the window's check is due at `now`, asks without waiting whether the GPU finished the
     /// frame the window waits on (`FirstFrame::check_at`); the same turn lands a finished one as
-    /// it ends (`first_frame_ready`).
+    /// it ends (`first_frame_ready`). A frame whose device was lost or replaced is given up, and
+    /// the window draws again to present one on the device it has.
     pub(in crate::window) fn check_first_frame(&mut self, now: Instant) {
         let Some(w) = &mut self.win else { return };
         if !w.first_frame.check_at().is_some_and(|at| at <= now) { return; }
-        let Some((gpu, _)) = self.gpu.as_ref().filter(|(gpu, _)| !gpu.is_lost()) else {
-            w.first_frame.lost();
-            return;
+        let gpu = self.gpu.as_ref().map(|(gpu, _)| gpu)
+            .filter(|gpu| !gpu.is_lost() && rune_gpu::health::poll(&gpu.device, wgpu::PollType::Poll).is_ok() && !gpu.is_lost());
+        let landed = match gpu {
+            Some(gpu) => w.first_frame.check(gpu, &w.first_finished, now),
+            None => {
+                w.first_frame.lost();
+                false
+            }
         };
-        let polled = rune_gpu::health::poll(&gpu.device, wgpu::PollType::Poll);
-        if polled.is_err() || gpu.is_lost() {
-            w.first_frame.lost();
-            return;
-        }
-        if w.first_frame.check(&w.first_finished, now) {
+        if landed {
             crate::marks::mark("frame.first.gpu_done");
             #[cfg(target_os = "windows")]
             crate::platform::win32::unidle_d3d_threads_soon();
+        } else if w.first_frame.check_at().is_none() {
+            w.request_redraw();
         }
     }
 

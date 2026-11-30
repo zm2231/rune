@@ -80,6 +80,10 @@ mod input;
 pub(crate) use input::app_ime::{KeyboardEdit, KeyboardTarget};
 #[cfg(any(target_os = "ios", test))]
 pub(crate) use input::field_menu::EditAction;
+#[cfg(not(target_arch = "wasm32"))]
+mod interaction;
+#[cfg(target_arch = "wasm32")]
+#[path = "runtime/interaction_off.rs"]
 mod interaction;
 mod key_index;
 pub(crate) mod layout_read;

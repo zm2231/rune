@@ -23,21 +23,7 @@
 //! other guests, so a frame stalled on a busy host can read as `cpu`.
 
 mod cause;
-#[cfg(not(target_arch = "wasm32"))]
 mod export;
-#[cfg(target_arch = "wasm32")]
-mod export {
-    use super::*;
-    // On wasm32 the stub builds these and sends nothing, so their fields are never read.
-    #[allow(dead_code)]
-    pub(crate) enum Message {
-        Slow(Box<Slow>),
-        Frame(Box<SlowFrame>),
-        Rollup { rolls: Vec<rollup::Roll>, from: Instant, to: Instant },
-    }
-    pub(crate) fn send(_: Message) -> bool { false }
-    pub(crate) fn flush(_: Duration) {}
-}
 mod frame;
 pub(crate) mod gate;
 mod names;
@@ -67,7 +53,6 @@ const ROLLUP_EVERY: Duration = Duration::from_secs(60);
 const SLOW_PER_SECOND: u32 = 10;
 
 /// The `update` span's attribute for each [`Phase`].
-#[cfg(not(target_arch = "wasm32"))]
 pub(crate) const PHASE_NAMES: [&str; PHASES] = ["rune.view_ms", "rune.commit_ms", "rune.layout_ms", "rune.text_ms", "rune.paint_ms", "rune.apply_ms", "rune.flatten_ms", "rune.place_ms", "rune.focus_ms"];
 
 thread_local! {
@@ -125,8 +110,6 @@ pub(crate) struct Note {
 }
 
 /// A slow interaction, as sent.
-// Fields are serialized by tooling::interaction::export on non-wasm32 targets.
-#[cfg_attr(target_arch = "wasm32", allow(dead_code))]
 pub(crate) struct Slow {
     pub route: Arc<str>,
     pub control: Arc<str>,
@@ -151,8 +134,6 @@ pub(crate) struct Slow {
 }
 
 /// A slow frame no input caused, as sent.
-// Fields are serialized by tooling::interaction::export on non-wasm32 targets.
-#[cfg_attr(target_arch = "wasm32", allow(dead_code))]
 pub(crate) struct SlowFrame {
     pub start: Instant,
     pub built: Instant,

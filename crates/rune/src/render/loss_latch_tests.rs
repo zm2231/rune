@@ -240,3 +240,24 @@ fn frame_teardown_state_defers_teardown_until_surface_texture_is_released() {
     assert!(!should_present_after_submit(true, true));
 }
 
+
+#[test]
+fn a_wake_added_while_the_latch_trips_runs_exactly_once() {
+    use std::sync::Barrier;
+    for _ in 0..20_000 {
+        let latch = GpuLossLatch::new();
+        let runs = Arc::new(AtomicUsize::new(0));
+        let start = Arc::new(Barrier::new(2));
+        let adder = {
+            let (latch, runs, start) = (Arc::clone(&latch), Arc::clone(&runs), Arc::clone(&start));
+            std::thread::spawn(move || {
+                start.wait();
+                latch.add_wake(Arc::new(move |_| { runs.fetch_add(1, Ordering::SeqCst); }));
+            })
+        };
+        start.wait();
+        latch.record_failure(GpuFailureKind::InitFailed, "lost");
+        adder.join().unwrap();
+        assert_eq!(runs.load(Ordering::SeqCst), 1);
+    }
+}

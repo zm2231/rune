@@ -55,7 +55,15 @@ pub(crate) fn run_starts() { RUN.get_or_init(crate::time::now); }
 #[cfg(not(target_os = "ios"))]
 pub(crate) fn ready() { settle(Outcome::Ready) }
 
-#[cfg(not(target_os = "ios"))]
+#[cfg(all(not(target_os = "ios"), not(test)))]
+pub(crate) fn failed(reason: &str) {
+    let owned = reason.to_owned();
+    let spawned = std::thread::Builder::new().name("rune ready signal".into())
+        .spawn(move || settle(Outcome::Failed(&owned)));
+    if spawned.is_err() { settle(Outcome::Failed(reason)); }
+}
+
+#[cfg(all(not(target_os = "ios"), test))]
 pub(crate) fn failed(reason: &str) { settle(Outcome::Failed(reason)) }
 
 #[cfg(all(not(target_os = "ios"), not(test)))]
@@ -112,9 +120,9 @@ pub(crate) fn clear() {
 
 #[cfg(all(not(target_os = "ios"), test))]
 pub(crate) fn clear() {
-    let _ = TEST_PROCESS.try_with(|process| {
+    TEST_PROCESS.try_with(|process| {
         if let Ok(mut process) = process.try_borrow_mut() { clear_in(&mut process.0); }
-    });
+    }).unwrap_or_default();
 }
 
 #[cfg(not(target_os = "ios"))]

@@ -362,11 +362,13 @@ impl GpuLossLatch {
     /// (publishes `SharedCore::window_error` and sends `WakeEvent::App`, or wakes owned overlays).
     /// If the latch is already failed when registered, invokes `wake` immediately once.
     pub(crate) fn add_wake(&self, wake: WakeHook) {
-        if let Some(reason) = self.reason() {
-            wake(&reason);
-            return;
-        }
-        self.wakes.lock().unwrap_or_else(|e| e.into_inner()).push(wake);
+        let reason = {
+            let mut wakes = self.wakes.lock().unwrap_or_else(|e| e.into_inner());
+            let reason = self.reason();
+            if reason.is_none() { wakes.push(wake.clone()); }
+            reason
+        };
+        if let Some(reason) = reason { wake(&reason); }
     }
 
     /// Lock-free fast check: true once any terminal failure has latched.

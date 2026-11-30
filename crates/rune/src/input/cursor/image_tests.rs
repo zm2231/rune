@@ -48,6 +48,7 @@ fn images_are_equal_by_bytes_and_hot_spot() {
     assert_eq!(format!("{a:?}"), "CursorImage { png_bytes: 8, hot: [1.0, 2.0] }");
 }
 
+#[cfg(not(target_arch = "wasm32"))]
 #[test]
 fn the_cache_decodes_each_image_once_per_scale() {
     let image = CursorImage::png(png(32, 32), [4.0, 4.0]);
@@ -65,6 +66,7 @@ fn the_cache_decodes_each_image_once_per_scale() {
     assert_eq!(cache.cached(image, 2.0), Some(Some(32)));
 }
 
+#[cfg(not(target_arch = "wasm32"))]
 #[test]
 fn the_cache_is_bounded_and_keeps_the_newest() {
     let mut cache = ImageCursors::<usize>::new();
@@ -79,6 +81,7 @@ fn the_cache_is_bounded_and_keeps_the_newest() {
     assert!(cache.bytes <= MAX_BYTES);
 }
 
+#[cfg(not(target_arch = "wasm32"))]
 #[test]
 fn the_hot_spot_is_clamped_into_the_image() {
     let bytes = png(32, 20);
@@ -90,6 +93,7 @@ fn the_hot_spot_is_clamped_into_the_image() {
     assert_eq!(hot([16.0, 10.0], 1.0), [15, 9], "the far edge is just outside a 16×10 px image");
 }
 
+#[cfg(not(target_arch = "wasm32"))]
 #[test]
 fn decoding_scales_to_the_display_and_keeps_edges_clean() {
     let d = decode(CursorImage::png(png(32, 20), [0.0, 0.0]), 1.0).unwrap();
@@ -100,6 +104,7 @@ fn decoding_scales_to_the_display_and_keeps_edges_clean() {
     assert_eq!((d.width, d.height), (48, 30));
 }
 
+#[cfg(not(target_arch = "wasm32"))]
 #[test]
 fn a_bad_png_falls_back_to_the_arrow_once() {
     static NOT_PNG: &[u8] = b"not a png";
@@ -185,6 +190,7 @@ fn macos_resize_cursors_resolve_distinct_nscursors() {
 
 /// Chromium's Windows pictures for the shapes Windows has no system cursor for: each decodes at
 /// its own size, draws something, and keeps its hot spot; every other shape stays the system's.
+#[cfg(not(target_arch = "wasm32"))]
 #[test]
 fn the_windows_pictures_decode_with_their_hot_spots() {
     let pictures = [

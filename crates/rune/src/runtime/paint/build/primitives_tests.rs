@@ -1,11 +1,16 @@
 use crate::color::hex;
 use crate::el::Shadow;
 use crate::render::cpu_boot::{self, Scene, Target};
+#[cfg(not(target_arch = "wasm32"))]
 use crate::render::{Gpu, Offscreen, Renderer};
-use crate::{Cx, El, Env, Pixels, Runtime, SurfaceFit, col, el, row, rule};
+use crate::{Cx, El, Env, Runtime, col, el, rule};
+#[cfg(not(target_arch = "wasm32"))]
+use crate::{Pixels, SurfaceFit, row};
 
+#[cfg(not(target_arch = "wasm32"))]
 const FORMAT: wgpu::TextureFormat = wgpu::TextureFormat::Rgba8Unorm;
 
+#[cfg(not(target_arch = "wasm32"))]
 fn render_gpu<S: 'static>(rt: &mut Runtime<S>, w: u32, h: u32) -> Option<Vec<u8>> {
     let gpu = Gpu::test_headless()?;
     let mut renderer = Renderer::new(&gpu.device, FORMAT);
@@ -37,6 +42,7 @@ fn all_same_pixel(px: &[u8]) -> Option<(usize, [u8; 4], [u8; 4])> {
     None
 }
 
+#[cfg(not(target_arch = "wasm32"))]
 #[test]
 fn zero_height_or_width_filled_elements_paint_nothing_at_fractional_offsets() {
     fn view(_: &(), _: &mut Cx<()>) -> El {
@@ -116,6 +122,7 @@ fn zero_area_guard_keeps_children_rules_outlines_and_spread_shadows() {
     assert!(rt.instances.iter().all(|i| i.rect[2] > 0.0 && i.rect[3] > 0.0));
 }
 
+#[cfg(not(target_arch = "wasm32"))]
 #[test]
 fn zero_area_images_emit_nothing_and_paint_nothing() {
     fn view(px: &Pixels, _: &mut Cx<Pixels>) -> El {
@@ -666,6 +673,7 @@ fn hover_and_press_replacements_compose_with_overlays_live_colors_focus_ring_and
     assert_ne!(sig_prs, sig_hov, ".cache() invalidates on instant press_fill");
 }
 
+#[cfg(not(target_arch = "wasm32"))]
 #[test]
 fn hover_and_press_replacement_renders_exact_pixels_on_cpu_and_gpu() {
     use crate::color::Color;

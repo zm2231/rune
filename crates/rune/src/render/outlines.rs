@@ -6,7 +6,7 @@ use rune_staging::Staging;
 
 use super::*;
 
-#[cfg(test)]
+#[cfg(all(test, not(target_arch = "wasm32")))]
 #[path = "texture_limit_tests.rs"]
 mod texture_limit_tests;
 

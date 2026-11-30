@@ -1,6 +1,8 @@
 //! `El::scroll_edge_fade`: each edge fades only while content is hidden under it, at strength
 //! hidden / 15 pt. `El::scroll_margin`: revealed rows stop clear of the fade.
-use rune::render::{Gpu, OFFSCREEN_FORMAT, Offscreen, Renderer, unpack_fade};
+use rune::render::unpack_fade;
+#[cfg(not(target_arch = "wasm32"))]
+use rune::render::{Gpu, OFFSCREEN_FORMAT, Offscreen, Renderer};
 use rune::{Color, Cx, El, Env, GrowthSpec, Runtime, ScrollSpec, col, el};
 
 const SCALE: f32 = 2.0;
@@ -103,6 +105,7 @@ fn keyboard_selection_stops_clear_of_the_fade() {
     assert_eq!(edges(&rt).0[0], 0.0, "so the top edge is hard and the selection unfaded");
 }
 
+#[cfg(not(target_arch = "wasm32"))]
 #[test]
 fn edge_pixels_fade_by_the_hidden_extent() {
     let Some(gpu) = Gpu::test_headless() else { return };

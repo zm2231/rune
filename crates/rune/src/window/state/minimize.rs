@@ -49,7 +49,7 @@ pub(crate) enum MinimizeEffect {
 
 impl Minimize {
     /// Whether an ask waits at all, held or not.
-    #[cfg(test)]
+    #[cfg(all(test, not(target_arch = "wasm32")))]
     pub(crate) fn latched(self) -> bool { !matches!(self, Minimize::None) }
 
     /// What waits for a shell now, dev's `minimize_request`. An ask a hidden poll holds is out

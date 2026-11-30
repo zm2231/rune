@@ -1,4 +1,5 @@
 use super::*;
+#[cfg(not(target_arch = "wasm32"))]
 #[test]
 fn options_default_to_add_to_recent_true_and_builder_toggles_it() {
     let default_opts = FileDialogOptions::default();
@@ -191,6 +192,7 @@ fn closing_or_hiding_cancels_open_and_queued_file_dialogs() {
     );
 }
 
+#[cfg(not(target_arch = "wasm32"))]
 #[test]
 fn scripted_files_preserve_order_unicode_paths_and_cancellation() {
     let first = vec![PathBuf::from("/fixture/录音.csv"), PathBuf::from("/fixture/two.csv")];

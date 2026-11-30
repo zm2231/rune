@@ -57,6 +57,7 @@ fn a_covered_window_builds_nothing_until_it_uncovers() {
 
 /// Queued input still runs its handlers while covered (a key into a covered window that's
 /// still key), which takes a frame without drawing.
+#[cfg(not(target_arch = "wasm32"))]
 #[test]
 fn a_covered_window_still_hears_queued_input() {
     let mut rt = Runtime::new(Chat::default(), view, (200.0, 50.0), Env { system_dark: true, scale: 1.0 });
@@ -101,6 +102,7 @@ fn a_covered_window_lands_its_motion_when_it_uncovers() {
 /// derives it from the window's sight and whether it's minimised; each change wakes the poll
 /// once, though a covered window draws no frames, and a step that changes nothing (minimised
 /// while already occluded) wakes nothing.
+#[cfg(not(target_arch = "wasm32"))]
 #[test]
 fn a_poll_hears_each_visibility_change_once() {
     use super::sight::{Cover, Sight};

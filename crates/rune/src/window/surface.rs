@@ -76,7 +76,7 @@ pub(in crate::window) use redraw::{Redraw, RedrawEffect, RedrawEvent};
 #[cfg(not(target_arch = "wasm32"))]
 pub(in crate::window) use win::{SurfaceRetries, SurfaceStep, SURFACE_TRIES, Win};
 
-#[cfg(test)]
+#[cfg(all(test, not(target_arch = "wasm32")))]
 #[path = "surface/backoff_tests.rs"]
 mod backoff_tests;
 #[cfg(all(test, target_os = "macos"))]

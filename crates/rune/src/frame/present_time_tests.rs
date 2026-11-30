@@ -11,6 +11,7 @@ fn written(out: &[u8]) -> Vec<serde_json::Value> {
     String::from_utf8_lossy(out).lines().map(|l| serde_json::from_str(l).unwrap()).collect()
 }
 
+#[cfg(not(target_arch = "wasm32"))]
 #[test]
 fn lines_wait_for_their_present_time_and_keep_their_order() {
     let start = crate::time::now();

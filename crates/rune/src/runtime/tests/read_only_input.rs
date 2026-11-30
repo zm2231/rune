@@ -3,10 +3,9 @@
 
 use accesskit::{Action as Ak, ActionData, TextPosition, TextSelection};
 
-use crate::{
-    Block, ClipboardContent, Color, Cx, El, Env, Ime, Key, KeyEvent, Mods, PopupEntry, Runtime,
-    TextEdit, TextStyle, col, row, text_input,
-};
+use crate::{Block, Cx, El, Env, Key, KeyEvent, Mods, PopupEntry, Runtime, TextEdit, TextStyle, col, row, text_input};
+#[cfg(not(target_arch = "wasm32"))]
+use crate::{ClipboardContent, Color, Ime};
 
 fn style() -> TextStyle {
     TextStyle::new(14.0, 400.0).lh(20.0)
@@ -16,14 +15,17 @@ fn plain(key: Key) -> KeyEvent {
     KeyEvent { key, mods: Mods::default() }
 }
 
+#[cfg(not(target_arch = "wasm32"))]
 fn shift(key: Key) -> KeyEvent {
     KeyEvent { key, mods: Mods { shift: true, ..Mods::default() } }
 }
 
+#[cfg(not(target_arch = "wasm32"))]
 fn cmd(c: char) -> KeyEvent {
     KeyEvent { key: Key::Command(c), mods: Mods { cmd: true, ctrl: !crate::edit::MAC_KEYS, ..Mods::default() } }
 }
 
+#[cfg(not(target_arch = "wasm32"))]
 fn cmd_shift(c: char) -> KeyEvent {
     KeyEvent { key: Key::Command(c), mods: Mods { cmd: true, ctrl: !crate::edit::MAC_KEYS, shift: true, ..Mods::default() } }
 }
@@ -39,6 +41,7 @@ fn caret_of<S: 'static>(rt: &Runtime<S>, key: &str) -> Option<[f32; 4]> {
     rt.elements().into_iter().find(|e| e.key.as_deref() == Some(key)).and_then(|e| e.caret)
 }
 
+#[cfg(not(target_arch = "wasm32"))]
 #[test]
 fn read_only_field_has_caret_navigation_selection_and_copy_while_refusing_edits_and_ime() {
     struct State {

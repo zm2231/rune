@@ -1,6 +1,11 @@
 use super::{DirectCommit, KeyDown, should_direct_commit};
+#[cfg(not(target_arch = "wasm32"))]
 use crate::edit::Ime;
-use crate::input::host_events::{KeyInput, ime_core, keyboard_core};
+#[cfg(not(target_arch = "wasm32"))]
+use crate::input::host_events::ime_core;
+#[cfg(not(target_arch = "wasm32"))]
+use crate::input::host_events::{KeyInput, keyboard_core};
+#[cfg(not(target_arch = "wasm32"))]
 use crate::{Cx, El, Env, Key, KeyEvent, Mods, PhysicalKeyCode, Runtime, TextEdit, TextStyle, text_input};
 
 fn key(chars: Option<&str>) -> KeyDown {
@@ -107,6 +112,7 @@ fn direct_commit_scopes_to_active_view_and_clears_on_end() {
     dc.end();
 }
 
+#[cfg(not(target_arch = "wasm32"))]
 #[test]
 fn direct_commit_inserts_fullwidth_punctuation_into_focused_text_input() {
     #[derive(Default)]

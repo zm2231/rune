@@ -3,6 +3,7 @@ use std::sync::Arc;
 use super::*;
 use crate::window::host::app::TypedWindowApp;
 
+#[cfg(not(target_arch = "wasm32"))]
 fn sample(physical_size: (u32, u32), scale_factor: f64, has_output: bool) -> WindowGeometry {
     sample_state(physical_size, scale_factor, has_output, false, false)
 }
@@ -17,6 +18,7 @@ fn sample_state(
     WindowGeometry { physical_size, scale_factor, has_output, maximized, full_screen }
 }
 
+#[cfg(not(target_arch = "wasm32"))]
 #[test]
 fn creation_always_reports_and_idle_reports_only_changes() {
     let mut watch = GeometryWatch::default();
@@ -34,6 +36,7 @@ fn creation_always_reports_and_idle_reports_only_changes() {
     assert_eq!(watch.observe(scaled, false), None);
 }
 
+#[cfg(not(target_arch = "wasm32"))]
 #[test]
 fn the_hook_is_opt_in_and_a_window_spec_keeps_it() {
     let app = crate::App::new(crate::AppSpec::new("geometry", (20.0, 20.0), || (), |_, _| crate::el()));
@@ -45,6 +48,7 @@ fn the_hook_is_opt_in_and_a_window_spec_keeps_it() {
     assert!(spec.app.on_window_geometry.is_some());
 }
 
+#[cfg(not(target_arch = "wasm32"))]
 #[test]
 fn app_without_hook_performs_zero_native_queries() {
     let mut watch = GeometryWatch::default();
@@ -83,6 +87,7 @@ fn app_without_hook_performs_zero_native_queries() {
     assert_eq!(queries, 2);
 }
 
+#[cfg(not(target_arch = "wasm32"))]
 #[test]
 fn wayland_output_removal_re_entry_and_multi_output_transitions() {
     let mut watch = GeometryWatch::default();

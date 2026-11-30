@@ -673,6 +673,6 @@ mod mac {
     }
 }
 
-#[cfg(test)]
+#[cfg(all(test, not(target_arch = "wasm32")))]
 #[path = "incoming_tests.rs"]
 mod tests;

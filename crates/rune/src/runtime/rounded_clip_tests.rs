@@ -1,6 +1,9 @@
 use super::*;
+#[cfg(not(target_arch = "wasm32"))]
 use super::tests::pixels;
-use crate::{Color, Cx, El, Env, Live, Runtime, el};
+use crate::{Color, Cx, El, Env, Runtime, el};
+#[cfg(not(target_arch = "wasm32"))]
+use crate::Live;
 
 #[test]
 fn packed_clip_radii_boundaries_and_fade_lanes_do_not_collide() {
@@ -43,6 +46,7 @@ fn rounded_clip_follows_paint_radii_unless_explicitly_overridden() {
     }
 }
 
+#[cfg(not(target_arch = "wasm32"))]
 #[test]
 fn per_corner_video_clip_matches_the_primitive_mask() {
     use crate::native_surface::{ByteFrame, ColorInfo, Format, NativeSurface, SurfaceFit};
@@ -97,6 +101,7 @@ fn raised_children_keep_the_ancestors_per_corner_clip() {
 }
 
 // Circle-corner coverage oracle, independent of the shader's rounded-box distance expression.
+#[cfg(not(target_arch = "wasm32"))]
 fn mask(x: f32, y: f32, rect: [f32; 4], radius: f32) -> f32 {
     let cx = x.clamp(rect[0] + radius, rect[2] - radius);
     let cy = y.clamp(rect[1] + radius, rect[3] - radius);
@@ -105,6 +110,7 @@ fn mask(x: f32, y: f32, rect: [f32; 4], radius: f32) -> f32 {
         * (y - rect[1] + 0.5).clamp(0.0, 1.0) * (rect[3] - y + 0.5).clamp(0.0, 1.0)
 }
 
+#[cfg(not(target_arch = "wasm32"))]
 #[test]
 fn rounded_clip_direct_nested_and_rectangular_intersections() {
     fn view(mode: &u8, _: &mut Cx<u8>) -> El {
@@ -140,6 +146,7 @@ fn rounded_clip_direct_nested_and_rectangular_intersections() {
     }
 }
 
+#[cfg(not(target_arch = "wasm32"))]
 #[test]
 fn rounded_clip_blurred_exiting_chip_stays_inside_capsule() {
     type State = (bool, Live<[f32; 2]>);
@@ -198,6 +205,7 @@ fn rounded_clip_blurred_exiting_chip_stays_inside_capsule() {
     }
 }
 
+#[cfg(not(target_arch = "wasm32"))]
 #[test]
 fn rounded_clip_preserves_every_primitive_lane_and_feathers() {
     let Some(gpu) = Gpu::test_headless() else { return };
@@ -246,6 +254,7 @@ fn rounded_clip_preserves_every_primitive_lane_and_feathers() {
     }
 }
 
+#[cfg(not(target_arch = "wasm32"))]
 #[test]
 fn rounded_clip_native_video_inherits_capsule_without_a_layer() {
     use crate::native_surface::{ByteFrame, ColorInfo, Format, NativeSurface, SurfaceFit};
@@ -271,6 +280,7 @@ fn rounded_clip_native_video_inherits_capsule_without_a_layer() {
     } }
 }
 
+#[cfg(not(target_arch = "wasm32"))]
 #[test]
 fn rounded_clip_live_truncated_text_preserves_corner_centres() {
     type State = (bool, crate::LiveText, bool);
@@ -315,6 +325,7 @@ fn rounded_clip_live_truncated_text_preserves_corner_centres() {
     } }
 }
 
+#[cfg(not(target_arch = "wasm32"))]
 #[test]
 fn live_text_clear_of_rounded_corners_draws_without_a_layer() {
     type State = (bool, crate::LiveText);
@@ -372,6 +383,7 @@ fn rounded_clip_and_dissolve_follow_retained_presence() {
     assert!(rt.instances.iter().all(|i| i.params[1] != KIND_LAYER));
 }
 
+#[cfg(not(target_arch = "wasm32"))]
 #[test]
 fn rounded_clip_leaves_central_scroll_rectangles_on_the_direct_path() {
     type State = (bool, bool);
@@ -398,6 +410,7 @@ fn rounded_clip_leaves_central_scroll_rectangles_on_the_direct_path() {
     }
 }
 
+#[cfg(not(target_arch = "wasm32"))]
 #[test]
 fn rounded_clip_single_line_input_keeps_the_original_mask() {
     type State = (bool, crate::TextEdit);
@@ -431,6 +444,7 @@ fn rounded_clip_single_line_input_keeps_the_original_mask() {
     }
 }
 
+#[cfg(not(target_arch = "wasm32"))]
 #[test]
 fn per_corner_continuous_card_clips_image_child_and_nested_layers() {
     let Some(gpu) = Gpu::test_headless() else { return };

@@ -178,6 +178,7 @@ fn web_gate_skips_suspended_context_lost_terminal_and_moving_but_draws_handing_o
     assert!(matches!(web_frame_gate(false, WebDrawKind::Gpu, true), Gate::QuietTimer));
 }
 
+#[cfg(not(target_arch = "wasm32"))]
 #[test]
 fn web_acquire_and_miss_policies_distinguish_transient_from_fatal() {
     use crate::window::Missed;

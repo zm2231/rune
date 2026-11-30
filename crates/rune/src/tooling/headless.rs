@@ -222,7 +222,7 @@ pub(crate) fn list_windows_with_scene(windows: Vec<crate::AnyWindowSpec>, args: 
     Ok(())
 }
 
-#[cfg(test)]
+#[cfg(all(test, not(target_arch = "wasm32")))]
 pub(crate) fn headless_configured<S: 'static>(app: crate::app::App<S>, args: Args, transparent: bool) {
     let options = crate::WindowOptions { transparent, ..app.window_options.clone() };
     let scale = args.scale.unwrap_or(2.0);

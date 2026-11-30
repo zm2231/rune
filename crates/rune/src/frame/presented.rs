@@ -181,6 +181,7 @@ impl FramePresentReports {
     }
 
     /// Whether a callback is registered for this window.
+    #[cfg(not(target_arch = "wasm32"))]
     pub(crate) fn wanted(&self) -> bool { self.0.is_some() }
 
     /// Whether any submitted frames are still waiting for presentation feedback.

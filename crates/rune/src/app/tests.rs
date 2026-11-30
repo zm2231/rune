@@ -222,6 +222,7 @@ fn updates_commit_on_the_next_frame_and_carry_shell_requests() {
     assert_eq!(rt.shell_request.take(), Some(Shell::Quit), "quit outranks close");
 }
 
+#[cfg(not(target_arch = "wasm32"))]
 #[test]
 fn minimize_reaches_the_shell_from_handlers_updates_and_handles() {
     let mut rt = Runtime::new(0u32, |_: &u32, _: &mut Cx<u32>| el(), (100.0, 100.0), Env::default());

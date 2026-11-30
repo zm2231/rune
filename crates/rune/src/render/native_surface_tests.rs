@@ -1,3 +1,4 @@
+#[cfg(not(target_arch = "wasm32"))]
 use std::sync::Arc;
 
 use crate::el::{Align, El, el, row};
@@ -8,6 +9,7 @@ use crate::runtime::{Cx, Env, Runtime};
 
 const TOP_LEFT_1X: SurfacePlace = SurfacePlace { anchor: [Align::Start; 2], unscaled: true };
 
+#[cfg(not(target_arch = "wasm32"))]
 macro_rules! on_each_backend {
     ($wgpu:ident, $metal:ident, $body:ident) => {
         #[test]
@@ -47,11 +49,13 @@ fn the_element_carries_its_placement_to_the_draw() {
     }
 }
 
+#[cfg(not(target_arch = "wasm32"))]
 on_each_backend!(
     video_interleaves_with_renderer_springs_and_external_timing,
     video_interleaves_with_renderer_springs_and_external_timing_on_metal,
     video_interleaves_with_renderer_springs_and_external_timing_on
 );
+#[cfg(not(target_arch = "wasm32"))]
 fn video_interleaves_with_renderer_springs_and_external_timing_on(gpu: Gpu) {
     let surface = NativeSurface::new();
     surface
@@ -154,6 +158,7 @@ fn video_interleaves_with_renderer_springs_and_external_timing_on(gpu: Gpu) {
     }
 }
 
+#[cfg(not(target_arch = "wasm32"))]
 #[test]
 fn video_continuous_corners_match_uber_shader() {
     use crate::render::{Instance, KIND_RECT, NO_CLIP, pack_clip_radii};

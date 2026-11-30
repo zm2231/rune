@@ -1,8 +1,11 @@
 #![allow(unsafe_code)]
 
 use super::*;
-use crate::render::{Gpu, Instance, KIND_RECT, KIND_SHADOW, NO_CLIP, Offscreen, Renderer};
+use crate::render::{Instance, KIND_RECT, KIND_SHADOW};
+#[cfg(not(target_arch = "wasm32"))]
+use crate::render::{Gpu, NO_CLIP, Offscreen, Renderer};
 use crate::{Color, Cx, El, Env, Runtime, el};
+#[cfg(not(target_arch = "wasm32"))]
 use bytemuck::Zeroable;
 
 #[test]
@@ -282,6 +285,7 @@ fn headless_runtimes_never_host_native_views_and_build_identically() {
 }
 
 /// The shader leaves a shadow's hole clear and the rest as it was.
+#[cfg(not(target_arch = "wasm32"))]
 #[test]
 fn shadow_hole_clears_the_interior_on_the_gpu() {
     let Some(gpu) = Gpu::test_headless() else { return };
@@ -315,6 +319,7 @@ fn shadow_hole_clears_the_interior_on_the_gpu() {
 /// With `srgb_blend`, a 62% white frost over the material reaches the window as Core Animation
 /// would composite the same CALayer: 158 over black (linear blending gives 206), and
 /// premultiplied 158 over nothing for the window server to blend. The shadow's hole stays clear.
+#[cfg(not(target_arch = "wasm32"))]
 #[test]
 fn srgb_blend_frost_over_a_native_material_reads_as_core_animation() {
     fn frosted(frost: &u8, _: &mut Cx<u8>) -> El {
@@ -602,6 +607,7 @@ fn apps_read_the_frames_material_rects_without_native_views() {
 /// - rect matches the element's exact box (including spring overshoot);
 /// - remains listed every frame under `El::cache()` even while elided as a resident cache;
 /// - `announce` is a zero-work no-op when no hook is set.
+#[cfg(not(target_arch = "wasm32"))]
 #[test]
 fn on_materials_contract_animating_rest_exact_box_and_under_cache() {
     use std::{cell::RefCell, rc::Rc};

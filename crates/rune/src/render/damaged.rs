@@ -773,7 +773,7 @@ fn cull_runs(instances: &[Instance], units: &Units, rects: &[[i32; 4]], always: 
     (rects.iter().map(|r| [r[0] as u32, r[1] as u32, (r[2] - r[0]) as u32, (r[3] - r[1]) as u32]).collect(), std::sync::Arc::new(runs), layers)
 }
 
-#[cfg(test)]
+#[cfg(all(test, not(target_arch = "wasm32")))]
 #[path = "damaged_tests.rs"]
 mod tests;
 

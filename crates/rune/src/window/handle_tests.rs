@@ -24,6 +24,7 @@ fn hide_now_queues_the_hosts_hide() {
     assert!(matches!(handle.take_headless()[..], [WakeEvent::Window(0, WindowRequest::Hide)]));
 }
 
+#[cfg(not(target_arch = "wasm32"))]
 #[test]
 fn handle_queues_exclude_from_capture_requests_in_order() {
     let handle = WindowHandle::new("private");
@@ -36,6 +37,7 @@ fn handle_queues_exclude_from_capture_requests_in_order() {
     ));
 }
 
+#[cfg(not(target_arch = "wasm32"))]
 #[test]
 fn handle_queues_color_scheme_requests_in_order() {
     let handle = WindowHandle::new("settings");

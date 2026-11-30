@@ -2,6 +2,7 @@
 //! glibc `malloc`) is detected by Rune's runtime allocator probe so `malloc_trim(0)` is skipped
 //! by default at rest, and runs when explicitly opted in via `App::trim_c_heap_at_rest(true)`.
 #![allow(unsafe_code)]
+#![cfg(not(target_arch = "wasm32"))]
 
 #[cfg(all(target_os = "linux", target_env = "gnu"))]
 mod mmap_alloc {

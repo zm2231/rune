@@ -1,7 +1,12 @@
 use super::*;
-use crate::render::{Gpu, KIND_GLYPH, KIND_RECT, Offscreen, Renderer};
-use crate::{Color, Cx, El, Env, Runtime, col, el, row, text};
+use crate::render::{KIND_GLYPH, KIND_RECT};
+#[cfg(not(target_arch = "wasm32"))]
+use crate::render::{Gpu, Offscreen, Renderer};
+use crate::{Color, Cx, El, Env, Runtime, col, el, text};
+#[cfg(not(target_arch = "wasm32"))]
+use crate::row;
 
+#[cfg(not(target_arch = "wasm32"))]
 const FORMAT: wgpu::TextureFormat = wgpu::TextureFormat::Rgba8Unorm;
 
 fn snap(r: [f32; 4], motion: [f32; 4], rigid: [f32; 2]) -> [f32; 4] {
@@ -9,11 +14,13 @@ fn snap(r: [f32; 4], motion: [f32; 4], rigid: [f32; 2]) -> [f32; 4] {
 }
 
 /// The alpha channel of a headless 2× render of `view`, `w` × `h` points, row-major.
+#[cfg(not(target_arch = "wasm32"))]
 fn coverage<S: 'static>(state: S, view: fn(&S, &mut Cx<S>) -> El, w: u32, h: u32) -> Option<Vec<u8>> {
     Some(render(state, view, w, h, 2.0)?.chunks(4).map(|p| p[3]).collect())
 }
 
 /// A headless RGBA render of `view`, `w` × `h` points at `scale`, row-major.
+#[cfg(not(target_arch = "wasm32"))]
 fn render<S: 'static>(state: S, view: fn(&S, &mut Cx<S>) -> El, w: u32, h: u32, scale: f32) -> Option<Vec<u8>> {
     let gpu = Gpu::test_headless()?;
     let mut renderer = Renderer::new(&gpu.device, FORMAT);
@@ -77,6 +84,7 @@ fn gap_column(on: &bool, _: &mut Cx<bool>) -> El {
     col().gap(1.1).padding(0.3).pixel_snap(*on).children(rows)
 }
 
+#[cfg(not(target_arch = "wasm32"))]
 #[test]
 fn rows_with_a_fractional_gap_have_hard_edges() {
     for on in [true, false] {
@@ -110,6 +118,7 @@ fn layout_and_drawn_rects_stay_fractional() {
     }
 }
 
+#[cfg(not(target_arch = "wasm32"))]
 #[test]
 fn adjacent_boxes_meet_without_a_seam() {
     fn view(_: &(), _: &mut Cx<()>) -> El {
@@ -123,6 +132,7 @@ fn adjacent_boxes_meet_without_a_seam() {
     assert!(line.iter().all(|&v| v == 0 || v == 255), "{line:?}");
 }
 
+#[cfg(not(target_arch = "wasm32"))]
 #[test]
 fn hairline_border_is_one_crisp_pixel() {
     fn view(_: &(), _: &mut Cx<()>) -> El {
@@ -492,6 +502,7 @@ fn a_centred_knob_keeps_even_gaps_at_fractional_scales() {
     }
 }
 
+#[cfg(not(target_arch = "wasm32"))]
 #[test]
 fn a_centred_knob_draws_even_gaps_in_device_pixels_at_1_25x() {
     // Where an app's Small switch sat: the track 559.25 pt down is 699.0625 px, as 11.25 pt is.

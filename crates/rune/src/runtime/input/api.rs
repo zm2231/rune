@@ -149,7 +149,7 @@ impl<S: 'static> Runtime<S> {
     }
 
     #[inline(always)]
-    #[cfg(any(test, target_os = "ios"))]
+    #[cfg(any(all(test, not(target_arch = "wasm32")), target_os = "ios"))]
     pub(crate) fn set_pointer_lock_supported(&mut self, supported: bool) { self.core_mut().set_pointer_lock_supported(supported); }
     #[inline(always)]
     pub fn hit_regions(&self) -> &[[f32; 4]] { self.core().hit_regions() }

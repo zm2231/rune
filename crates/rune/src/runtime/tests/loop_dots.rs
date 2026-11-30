@@ -66,6 +66,7 @@ impl Host {
         self.clock.advance_core(core, &mut app, at, false).0
     }
 
+    #[cfg(not(target_arch = "wasm32"))]
     fn step(&mut self) -> Result<Vec<u32>, &'static str> {
         let at = self.next();
         let dt = at.saturating_duration_since(self.clock.last()).as_secs_f64();
@@ -103,6 +104,7 @@ fn a_dots_loop_paints_what_a_child_per_dot_paints() {
     }
 }
 
+#[cfg(not(target_arch = "wasm32"))]
 #[test]
 fn a_dots_loop_steps_without_a_paint_and_lands_where_a_frame_would() {
     let (mut framed, mut stepped) = (Host::new(Spin::default()), Host::new(Spin::default()));

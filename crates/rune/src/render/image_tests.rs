@@ -1,7 +1,9 @@
+#[cfg(not(target_arch = "wasm32"))]
 use std::sync::Arc;
 
 use crate::pixels::Pixels;
 
+#[cfg(not(target_arch = "wasm32"))]
 #[test]
 fn gpu_pages_interleave_with_video_and_retained_springs() {
     use crate::native_surface::{ByteFrame, ColorInfo, Format, NativeSurface, SurfaceFit};
@@ -49,6 +51,7 @@ fn gpu_pages_interleave_with_video_and_retained_springs() {
 }
 
 /// An emoji in a text element reaches the screen in colour, from the image atlas.
+#[cfg(not(target_arch = "wasm32"))]
 #[test]
 fn gpu_emoji_in_text_draws_in_colour() {
     use crate::render::{Gpu, OFFSCREEN_FORMAT, Offscreen, Renderer};
@@ -80,6 +83,7 @@ fn gpu_emoji_in_text_draws_in_colour() {
     assert!(coloured > 100, "only {coloured} coloured pixels");
 }
 
+#[cfg(not(target_arch = "wasm32"))]
 #[test]
 fn an_image_over_its_fill_fades_into_a_soft_edge_like_a_flat_fill() {
     use crate::color::hex;
@@ -117,6 +121,7 @@ fn an_image_over_its_fill_fades_into_a_soft_edge_like_a_flat_fill() {
     assert!(image.iter().zip(&flat).all(|(a, b)| a.abs_diff(*b) <= 1), "the image fades like the fill\nimage {image:?}\nflat  {flat:?}");
 }
 
+#[cfg(not(target_arch = "wasm32"))]
 #[test]
 fn gpu_static_mips_alpha_clip_and_page_order_match_pixels() {
     use crate::render::{Gpu, OFFSCREEN_FORMAT_LINEAR, Offscreen, Renderer};
@@ -185,6 +190,7 @@ fn gpu_static_mips_alpha_clip_and_page_order_match_pixels() {
     assert_eq!(rt.images.cpu_bytes(), 0, "GPU-uploaded pages retain no CPU page buffer");
 }
 
+#[cfg(not(target_arch = "wasm32"))]
 #[test]
 fn gpu_draws_pixels_texel_for_texel_and_follows_new_frames() {
     use crate::el::{El, el};
@@ -222,6 +228,7 @@ fn gpu_draws_pixels_texel_for_texel_and_follows_new_frames() {
     assert!(out.as_chunks::<4>().0.iter().all(|p| p.iter().zip([10u8, 20, 30, 255]).all(|(a, b)| a.abs_diff(b) <= 1)), "a new frame shows without re-running the view: {:?}", &out[..4]);
 }
 
+#[cfg(not(target_arch = "wasm32"))]
 #[test]
 fn gpu_shared_page_eviction_rest_shrink_and_reupload_draw_exact_pixels() {
     use crate::pixels::ImageAtlas;
@@ -282,6 +289,7 @@ fn gpu_shared_page_eviction_rest_shrink_and_reupload_draw_exact_pixels() {
     }
 }
 
+#[cfg(not(target_arch = "wasm32"))]
 #[test]
 fn gpu_pixels_fit_letterboxes_and_fill_crops() {
     use crate::el::{El, el};
@@ -354,6 +362,7 @@ fn clear_for_park_drops_image_textures_and_reuploads_cleanly() {
     }
 }
 
+#[cfg(not(target_arch = "wasm32"))]
 #[test]
 fn gpu_empty_middle_shelf_page_drops_texture_on_upload() {
     use crate::pixels::ImageAtlas;
@@ -437,6 +446,7 @@ fn gpu_empty_middle_shelf_page_drops_texture_on_upload() {
     }
 }
 
+#[cfg(not(target_arch = "wasm32"))]
 #[test]
 fn gpu_sub_texel_image_crop_samples_own_texel_not_atlas_neighbour() {
     use crate::pixels::ImageAtlas;
@@ -513,6 +523,7 @@ fn gpu_sub_texel_image_crop_samples_own_texel_not_atlas_neighbour() {
     }
 }
 
+#[cfg(not(target_arch = "wasm32"))]
 #[test]
 fn gpu_image_filter_nearest_keeps_crisp_blocks_and_mip_zero() {
     use crate::el::{El, el, row};
@@ -598,6 +609,7 @@ fn gpu_image_filter_nearest_keeps_crisp_blocks_and_mip_zero() {
     assert!(rt.images.has_slot(big.pixels(), 2));
 }
 
+#[cfg(not(target_arch = "wasm32"))]
 #[test]
 fn gpu_pixels_tint_recolors_alpha_mask_in_linear_and_srgb_blend() {
     use crate::color::Color;
@@ -745,6 +757,7 @@ fn memo_reuse_invalidates_when_pixels_tint_or_image_filter_changes() {
     assert_eq!(flags(&rt), 0);
 }
 
+#[cfg(not(target_arch = "wasm32"))]
 #[test]
 fn gpu_pixels_wrap_and_tile_modes_and_atlas_isolation() {
     use crate::color::Color;

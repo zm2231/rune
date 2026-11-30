@@ -1,5 +1,7 @@
 use super::*;
-use crate::render::{Gpu, Instance, KIND_RECT, LayerSpec, NO_CLIP, OFFSCREEN_FORMAT_LINEAR, Offscreen};
+use crate::render::{Instance, KIND_RECT, LayerSpec, NO_CLIP};
+#[cfg(not(target_arch = "wasm32"))]
+use crate::render::{Gpu, OFFSCREEN_FORMAT_LINEAR, Offscreen};
 use bytemuck::Zeroable;
 
 fn step(health: &mut Health, seq: &mut Seq, event: Event) -> Vec<Effect> {
@@ -61,6 +63,7 @@ fn group(spec: LayerSpec) -> Vec<Instance> {
 
 /// Draws three frames of `instances` with `feature`'s pipelines built broken, and checks that no
 /// frame set an invalid pipeline; the pixel at the group's centre.
+#[cfg(not(target_arch = "wasm32"))]
 fn draw_refusing(feature: Feature, instances: &[Instance]) -> Option<(Renderer, [u8; 4])> {
     let gpu = Gpu::test_headless_wgpu()?;
     let mut renderer = Renderer::new(&gpu.device, OFFSCREEN_FORMAT_LINEAR);
@@ -86,6 +89,7 @@ fn draw_refusing(feature: Feature, instances: &[Instance]) -> Option<(Renderer, 
 
 /// A half-faded group whose layer pipeline the device refused draws its contents straight into
 /// the frame, at full opacity, rather than leaving the frame blank.
+#[cfg(not(target_arch = "wasm32"))]
 #[test]
 fn a_refused_layer_pipeline_draws_the_group_in_its_parent() {
     let Some((renderer, pixel)) = draw_refusing(Feature::Isolation, &group(LayerSpec { opacity: 0.5, ..Default::default() })) else { return };
@@ -94,6 +98,7 @@ fn a_refused_layer_pipeline_draws_the_group_in_its_parent() {
     assert!(!renderer.extra.iter().any(|(f, _)| *f == FORMAT), "the refused pipeline isn't kept");
 }
 
+#[cfg(not(target_arch = "wasm32"))]
 #[test]
 fn a_refused_plus_lighter_pipeline_draws_source_over() {
     let Some((renderer, pixel)) = draw_refusing(Feature::PlusLighter, &group(LayerSpec { opacity: 0.5, blend: Blend::PlusLighter, ..Default::default() })) else { return };
@@ -102,6 +107,7 @@ fn a_refused_plus_lighter_pipeline_draws_source_over() {
     assert!(renderer.layers.additive.is_none());
 }
 
+#[cfg(not(target_arch = "wasm32"))]
 #[test]
 fn a_refused_blur_pipeline_draws_unblurred() {
     let Some((_, pixel)) = draw_refusing(Feature::LayerBlur, &group(LayerSpec { blur: 4.0, ..Default::default() })) else { return };
@@ -133,6 +139,7 @@ fn needed_layer_features_detects_visible_isolation_plus_lighter_and_blur_only() 
     assert_eq!(needed_layer_features(&clipped), (true, false, false));
 }
 
+#[cfg(not(target_arch = "wasm32"))]
 #[test]
 fn poll_breaker_checks_settles_async_answer_without_encoding_a_frame() {
     let Some(gpu) = Gpu::test_headless_wgpu() else { return };
@@ -150,6 +157,7 @@ fn poll_breaker_checks_settles_async_answer_without_encoding_a_frame() {
     assert!(!renderer.poll_breaker_checks(&gpu.device));
 }
 
+#[cfg(not(target_arch = "wasm32"))]
 #[test]
 fn precheck_layer_features_builds_needed_feature_without_encoding_a_frame() {
     let Some(gpu) = Gpu::test_headless_wgpu() else { return };

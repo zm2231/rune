@@ -239,7 +239,7 @@ pub(super) fn refuse_windfoil() -> bool {
 
 /// Tests: makes Classic uber shader creation compile invalid WGSL inside the error scope, so a
 /// real GPU rejects it instead of compiling the built-in shader.
-#[cfg(test)]
+#[cfg(all(test, not(target_arch = "wasm32")))]
 pub(crate) fn with_classic_shader_refused<R>(refuse: bool, f: impl FnOnce() -> R) -> R {
     struct Guard(bool);
     impl Drop for Guard {
@@ -253,7 +253,7 @@ pub(crate) fn with_classic_shader_refused<R>(refuse: bool, f: impl FnOnce() -> R
 
 /// Tests: forces both Windfoil and Classic uber shader creation to fail so `Renderer::try_new`
 /// exercises the full fallback-to-Classic and Classic-rejection path on any platform.
-#[cfg(test)]
+#[cfg(all(test, not(target_arch = "wasm32")))]
 pub(crate) fn with_uber_shaders_refused<R>(refuse: bool, f: impl FnOnce() -> R) -> R {
     struct Guard(bool, bool);
     impl Drop for Guard {

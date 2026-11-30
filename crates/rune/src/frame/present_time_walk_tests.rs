@@ -4,10 +4,12 @@
 //! which calls none of them; both must write the same bytes and answer `waiting` the same.
 
 use super::*;
+#[cfg(not(target_arch = "wasm32"))]
 use std::sync::Mutex;
 
 // The old code.
 
+#[cfg(not(target_arch = "wasm32"))]
 fn old_ms_since(start: Instant, at: Instant) -> f64 {
     let ms = match at.checked_duration_since(start) {
         Some(d) => d.as_secs_f64() * 1000.0,
@@ -16,10 +18,12 @@ fn old_ms_since(start: Instant, at: Instant) -> f64 {
     old_r3(ms)
 }
 
+#[cfg(not(target_arch = "wasm32"))]
 fn old_r3(v: f64) -> f64 {
     (v * 1000.0).round() / 1000.0
 }
 
+#[cfg(not(target_arch = "wasm32"))]
 struct OldPending {
     line: String,
     seq: Option<u64>,
@@ -28,6 +32,7 @@ struct OldPending {
     age: u32,
 }
 
+#[cfg(not(target_arch = "wasm32"))]
 struct Old {
     reports: Vec<Presented>,
     start: Instant,
@@ -36,11 +41,14 @@ struct Old {
     scratch: Vec<Presented>,
 }
 
+#[cfg(not(target_arch = "wasm32"))]
 impl Old {
+    #[cfg(not(target_arch = "wasm32"))]
     fn new(start: Instant) -> Self {
         Self { reports: Vec::new(), start, pending: VecDeque::new(), last_present: None, scratch: Vec::new() }
     }
 
+    #[cfg(not(target_arch = "wasm32"))]
     fn push(&mut self, line: String, seq: Option<u64>, continuous: bool, out: &mut impl std::io::Write) {
         for p in &mut self.pending { p.age += 1; }
         self.pending.push_back(OldPending { line, seq, present: None, continuous, age: 0 });
@@ -48,16 +56,19 @@ impl Old {
         self.write_ready(out, false);
     }
 
+    #[cfg(not(target_arch = "wasm32"))]
     fn waiting(&mut self) -> bool {
         self.poll();
         self.pending.iter().any(|p| p.seq.is_some() && p.present.is_none())
     }
 
+    #[cfg(not(target_arch = "wasm32"))]
     fn flush(&mut self, out: &mut impl std::io::Write) {
         self.poll();
         self.write_ready(out, true);
     }
 
+    #[cfg(not(target_arch = "wasm32"))]
     fn poll(&mut self) {
         self.scratch.append(&mut self.reports);
         for (seq, at) in self.scratch.drain(..) {
@@ -67,6 +78,7 @@ impl Old {
         }
     }
 
+    #[cfg(not(target_arch = "wasm32"))]
     fn write_ready(&mut self, out: &mut impl std::io::Write, all: bool) {
         while let Some(p) = self.pending.front() {
             if !(all || p.seq.is_none() || p.present.is_some() || p.age >= WAIT_FRAMES) { break; }
@@ -76,6 +88,7 @@ impl Old {
         }
     }
 
+    #[cfg(not(target_arch = "wasm32"))]
     fn finish(&mut self, p: OldPending) -> String {
         let mut line = p.line;
         if !p.continuous { self.last_present = None; }
@@ -100,13 +113,16 @@ impl Old {
 
 // The walk.
 
+#[cfg(not(target_arch = "wasm32"))]
 #[derive(Default)]
 struct Fake(Mutex<Vec<Presented>>);
 
+#[cfg(not(target_arch = "wasm32"))]
 impl Source for Fake {
     fn take(&self, out: &mut Vec<Presented>) { out.append(&mut self.0.lock().unwrap()); }
 }
 
+#[cfg(not(target_arch = "wasm32"))]
 #[derive(Clone, Copy, Debug)]
 enum Ev {
     Push { seq: Option<u64>, continuous: bool },
@@ -118,6 +134,7 @@ enum Ev {
     Expire,
 }
 
+#[cfg(not(target_arch = "wasm32"))]
 const ALPHABET: [Ev; 9] = [
     Ev::Push { seq: Some(1), continuous: true },
     Ev::Push { seq: Some(2), continuous: false },
@@ -130,6 +147,7 @@ const ALPHABET: [Ev; 9] = [
     Ev::Expire,
 ];
 
+#[cfg(not(target_arch = "wasm32"))]
 fn walk(events: &[Ev]) {
     let start = crate::time::now();
     let fake = Arc::new(Fake::default());
@@ -167,6 +185,7 @@ fn walk(events: &[Ev]) {
     assert_eq!(String::from_utf8_lossy(&new_out), String::from_utf8_lossy(&old_out), "flushed after {events:?}");
 }
 
+#[cfg(not(target_arch = "wasm32"))]
 #[test]
 fn every_sequence_of_frames_and_reports_writes_what_the_old_queue_wrote() {
     const LEN: u32 = 5;

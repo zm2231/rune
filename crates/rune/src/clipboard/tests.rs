@@ -265,6 +265,7 @@ fn windows_pack_dibv5_writes_bottom_up_bgra_with_v5_header() {
 /// A slow image encode must never overwrite newer clipboard content written either by another app
 /// (OS revision advanced during encode) or by a newer in-app write (generation superseded), while
 /// consecutive in-app writes that snapshotted the same initial revision still both land in order.
+#[cfg(not(target_arch = "wasm32"))]
 #[test]
 fn late_image_encode_never_overwrites_newer_external_or_in_app_clipboard_write() {
     #[derive(Clone, Default)]
@@ -468,6 +469,7 @@ fn memory_clipboard_revision_tracks_writes_clears_and_failures() {
     assert_eq!(m.text(), None);
 }
 
+#[cfg(not(target_arch = "wasm32"))]
 #[test]
 fn system_clipboard_revision_matches_platform_support() {
     let first = revision();

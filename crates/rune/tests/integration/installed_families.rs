@@ -3,10 +3,15 @@
 //! `Tx::set_font_families` to an installed system family.
 
 use rune::text::{InstalledFamily, installed_families};
-use rune::{Direction, El, Env, Runtime, TextStyle, col, row, text};
+#[cfg(not(any(target_arch = "wasm32", target_os = "android")))]
+use rune::{Direction, El, Runtime, TextStyle, col, row, text};
+#[cfg(not(any(target_arch = "wasm32", target_os = "android")))]
+use rune::Env;
 
+#[cfg(not(any(target_arch = "wasm32", target_os = "android")))]
 const STYLE: TextStyle = TextStyle::new(14.0, 400.0);
 
+#[cfg(not(any(target_arch = "wasm32", target_os = "android")))]
 fn view(_: &(), _: &mut rune::Cx<()>) -> El {
     col().children([
         row().child(text("iiiiiiiiii 0123456789").key("sans").font(STYLE)),
@@ -15,6 +20,7 @@ fn view(_: &(), _: &mut rune::Cx<()>) -> El {
     ])
 }
 
+#[cfg(not(any(target_arch = "wasm32", target_os = "android")))]
 fn width_of(rt: &Runtime<()>, key: &str) -> f32 {
     rt.elements()
         .iter()
@@ -23,6 +29,7 @@ fn width_of(rt: &Runtime<()>, key: &str) -> f32 {
         .target[2]
 }
 
+#[cfg(not(any(target_arch = "wasm32", target_os = "android")))]
 fn quote_css(name: &str) -> String {
     format!("\"{}\"", name.replace('\\', "\\\\").replace('"', "\\\""))
 }

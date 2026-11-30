@@ -5,6 +5,7 @@ fn transparent_png_unpremultiplies_in_linear_space() {
     assert_eq!(pixels, [255, 0, 0, 128, 0, 0, 0, 0, 12, 34, 56, 255]);
 }
 
+#[cfg(not(target_arch = "wasm32"))]
 #[test]
 fn headless_snap_after_uncaptured_frames_paces_and_writes_pixels() {
     if !crate::render::Gpu::test_adapter_available() { return; }
@@ -93,6 +94,7 @@ fn chrome_overlay_mirrors_traffic_lights_and_overlap_zone_in_rtl() {
     assert!(ltr_hits[0].0.contains("left-btn"), "expected left-btn overlap, got {ltr_hits:?}");
 }
 
+#[cfg(not(target_arch = "wasm32"))]
 #[test]
 fn headless_chrome_overlay_paints_nothing_over_borderless_window() {
     if !crate::render::Gpu::test_adapter_available() { return; }
@@ -131,6 +133,7 @@ fn headless_chrome_overlay_paints_nothing_over_borderless_window() {
     }
 }
 
+#[cfg(not(target_arch = "wasm32"))]
 #[test]
 fn headless_chrome_overlay_follows_dynamic_titlebar_changes() {
     if !crate::render::Gpu::test_adapter_available() { return; }
@@ -232,6 +235,7 @@ fn headless_chrome_overlay_follows_dynamic_titlebar_changes() {
     }
 }
 
+#[cfg(not(target_arch = "wasm32"))]
 #[test]
 fn headless_script_delivers_open_files_to_app_hook() {
     if !crate::render::Gpu::test_adapter_available() { return; }
@@ -264,6 +268,7 @@ fn headless_script_delivers_open_files_to_app_hook() {
     assert!(dump.contains("alpha.torrent,beta.torrent"), "expected opened files in tree dump: {dump}");
 }
 
+#[cfg(not(target_arch = "wasm32"))]
 #[test]
 fn headless_script_close_request_defers_shows_dialog_and_closes_on_confirm() {
     if !crate::render::Gpu::test_adapter_available() { return; }
@@ -304,6 +309,7 @@ fn headless_script_close_request_defers_shows_dialog_and_closes_on_confirm() {
     assert!(dump.contains("save-dialog:closes=0"), "expected deferred dialog with zero on_close calls in tree dump: {dump}");
 }
 
+#[cfg(not(target_arch = "wasm32"))]
 #[test]
 fn headless_script_quit_request_defers_and_shows_dialog_without_running_on_quit() {
     if !crate::render::Gpu::test_adapter_available() { return; }

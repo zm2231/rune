@@ -83,6 +83,7 @@ fn without_a_hook_nothing_is_timed_or_counted() {
     assert!(reports.0.is_none());
 }
 
+#[cfg(not(target_arch = "wasm32"))]
 #[test]
 fn a_window_spec_keeps_its_app_s_hook_until_it_sets_its_own() {
     fn spec() -> AppSpec<()> { AppSpec::new("test", (100.0, 100.0), || (), |_, _| crate::el()) }

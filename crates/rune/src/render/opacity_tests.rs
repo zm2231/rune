@@ -4,13 +4,11 @@
 //! effect marks, layer pivots, etc.) intact.
 
 use super::instance::OpacityFields;
-use super::{
-    Gpu, Instance, KIND_BACKDROP_BLUR, KIND_DASHED, KIND_EFFECT, KIND_GLYPH, KIND_GRADIENT,
-    KIND_IMAGE, KIND_INSET, KIND_LAYER, KIND_RADIAL, KIND_RECT, KIND_SEGMENT, KIND_SHADOW,
-    KIND_TRIANGLE, Kind, LayerSpec, NO_CLIP, OFFSCREEN_FORMAT, OFFSCREEN_FORMAT_LINEAR,
-    Offscreen, Renderer, cpu_boot, end_layer,
-};
+use super::{Instance, Kind, LayerSpec, NO_CLIP, end_layer};
+#[cfg(not(target_arch = "wasm32"))]
+use super::{Gpu, KIND_BACKDROP_BLUR, KIND_DASHED, KIND_EFFECT, KIND_GLYPH, KIND_GRADIENT, KIND_IMAGE, KIND_INSET, KIND_LAYER, KIND_RADIAL, KIND_RECT, KIND_SEGMENT, KIND_SHADOW, KIND_TRIANGLE, OFFSCREEN_FORMAT, OFFSCREEN_FORMAT_LINEAR, Offscreen, Renderer, cpu_boot};
 
+#[cfg(not(target_arch = "wasm32"))]
 #[test]
 fn faded_wrapped_and_tiled_images_keep_exact_placement_in_end_layer_springs_and_cpu_boot() {
     use crate::el::{El, el, row};
@@ -312,6 +310,7 @@ fn every_kind_declares_opacity_fields_and_end_layer_preserves_non_colour_payload
     assert_eq!(surfaces[0].clip, [4.0, 6.0, 156.0, 84.0]);
 }
 
+#[cfg(not(target_arch = "wasm32"))]
 #[test]
 fn springs_wgsl_opacity_rules_match_kind_opacity_fields_and_gpu_parity() {
     use crate::gpu::springs::{Node, Track, SHADER as SPRINGS_SHADER};

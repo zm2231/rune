@@ -304,6 +304,7 @@ fn a_newer_clone_s_holding_is_never_overwritten_by_an_older_board() {
 
 // r212: nothing is scheduled past the secret's own delay.
 
+#[cfg(not(target_arch = "wasm32"))]
 #[test]
 fn a_failed_clear_schedules_nothing_past_the_delay() {
     // No deadline: an unreadable clipboard gives up at once, and nothing polls.

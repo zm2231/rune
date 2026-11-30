@@ -1,7 +1,9 @@
 use super::*;
+#[cfg(not(target_arch = "wasm32"))]
 use super::tests::{near, pixels, rgba};
 use crate::{Color, Cx, El, Env, Live, Runtime, el};
 
+#[cfg(not(target_arch = "wasm32"))]
 #[test]
 fn cache_matches_uncached_at_rest_and_skips_rerasterize_on_ancestor_live_offset() {
     type State = (bool, Live<[f32; 2]>);
@@ -92,6 +94,7 @@ fn cache_matches_uncached_at_rest_and_skips_rerasterize_on_ancestor_live_offset(
     }
 }
 
+#[cfg(not(target_arch = "wasm32"))]
 #[test]
 fn cache_invalidates_on_state_and_hover_changes() {
     fn view(active: &bool, _: &mut Cx<bool>) -> El {
@@ -152,6 +155,7 @@ fn cache_invalidates_on_state_and_hover_changes() {
     assert_eq!(renderer.layer_stats().extra_passes, 0, "settled hover must hit cache");
 }
 
+#[cfg(not(target_arch = "wasm32"))]
 #[test]
 fn cache_draws_live_while_subtree_animates_and_recaches_when_settled() {
     fn view(moved: &bool, _: &mut Cx<bool>) -> El {
@@ -206,6 +210,7 @@ fn cache_draws_live_while_subtree_animates_and_recaches_when_settled() {
     assert_eq!(renderer.layer_stats().extra_passes, 0, "subsequent frame hits settled cache");
 }
 
+#[cfg(not(target_arch = "wasm32"))]
 #[test]
 fn cache_rerasterizes_at_new_resolution_after_ancestor_scale_settles() {
     fn view(scale: &Live<f32>, _: &mut Cx<Live<f32>>) -> El {
@@ -253,6 +258,7 @@ fn cache_rerasterizes_at_new_resolution_after_ancestor_scale_settles() {
     assert_eq!(renderer.layer_stats().extra_passes, 0);
 }
 
+#[cfg(not(target_arch = "wasm32"))]
 #[test]
 fn cache_lru_eviction_under_small_budget_evicts_oldest_and_recaches_cleanly() {
     fn scroll_view(offset: &Live<[f32; 2]>, _: &mut Cx<Live<[f32; 2]>>) -> El {
@@ -365,6 +371,7 @@ fn same_as_uncached<T: Clone + 'static>(state: T, view: fn(&(bool, T), &mut Cx<(
     Some(stats)
 }
 
+#[cfg(not(target_arch = "wasm32"))]
 #[test]
 fn cache_follows_press_paint_that_lands_without_a_view_run() {
     fn view(s: &(bool, ()), _: &mut Cx<(bool, ())>) -> El {
@@ -385,6 +392,7 @@ fn cache_follows_press_paint_that_lands_without_a_view_run() {
     assert_eq!(stats.last().unwrap().1.extra_passes, 0, "the released card hits its cache again");
 }
 
+#[cfg(not(target_arch = "wasm32"))]
 #[test]
 fn cache_follows_link_hover_moving_between_links_of_one_text() {
     fn view(s: &(bool, ()), _: &mut Cx<(bool, ())>) -> El {
@@ -405,6 +413,7 @@ fn cache_follows_link_hover_moving_between_links_of_one_text() {
     ]);
 }
 
+#[cfg(not(target_arch = "wasm32"))]
 #[test]
 fn cache_follows_an_outside_hover_group_fading_its_descendants() {
     fn view(s: &(bool, ()), _: &mut Cx<(bool, ())>) -> El {
@@ -420,6 +429,7 @@ fn cache_follows_an_outside_hover_group_fading_its_descendants() {
     ]);
 }
 
+#[cfg(not(target_arch = "wasm32"))]
 #[test]
 fn cache_with_fallback_material_skips_rerasterize_and_replays_translated_material_rect() {
     type State = (bool, Live<[f32; 2]>);
@@ -481,6 +491,7 @@ fn cache_with_fallback_material_skips_rerasterize_and_replays_translated_materia
     }
 }
 
+#[cfg(not(target_arch = "wasm32"))]
 #[test]
 fn cache_redraws_a_same_length_text_change() {
     fn view(s: &(bool, bool), _: &mut Cx<(bool, bool)>) -> El {
@@ -497,6 +508,7 @@ fn cache_redraws_a_same_length_text_change() {
     assert_eq!(passes.last(), Some(&0));
 }
 
+#[cfg(not(target_arch = "wasm32"))]
 #[test]
 fn cache_invalidates_the_cached_roots_blur() {
     fn view(s: &(bool, bool), _: &mut Cx<(bool, bool)>) -> El {
@@ -511,6 +523,7 @@ fn cache_invalidates_the_cached_roots_blur() {
     ]);
 }
 
+#[cfg(not(target_arch = "wasm32"))]
 #[test]
 fn clicks_land_inside_a_cached_card_after_a_pan() {
     type S = (u32, Live<[f32; 2]>);
@@ -548,6 +561,7 @@ fn clicks_land_inside_a_cached_card_after_a_pan() {
     assert_eq!([b.rect[0], b.rect[1]], [50.0, 30.0], "elements() reports the panned rect");
 }
 
+#[cfg(not(target_arch = "wasm32"))]
 #[test]
 fn cache_updates_same_size_image_pixels_after_the_first_raster() {
     fn view(image: &crate::Pixels, _: &mut Cx<crate::Pixels>) -> El {
@@ -568,6 +582,7 @@ fn cache_updates_same_size_image_pixels_after_the_first_raster() {
     }
 }
 
+#[cfg(not(target_arch = "wasm32"))]
 #[test]
 fn cached_card_stays_elided_during_sixty_live_only_wheel_frames() {
     type S = (u32, Live<[f32; 2]>);
@@ -612,6 +627,7 @@ fn cached_card_stays_elided_during_sixty_live_only_wheel_frames() {
     assert_eq!(rt.state.0, 1, "the click hits the cached child's moved position");
 }
 
+#[cfg(not(target_arch = "wasm32"))]
 #[test]
 fn cache_does_not_hide_a_radius_change_during_scale_settling() {
     type S = (bool, Live<f32>);
@@ -639,6 +655,7 @@ fn cache_does_not_hide_a_radius_change_during_scale_settling() {
     assert!(out[3] < 32, "the newly rounded corner must not show the stale square (alpha={})", out[3]);
 }
 
+#[cfg(not(target_arch = "wasm32"))]
 #[test]
 fn slow_pinch_composites_until_the_scale_holds_still() {
     fn view(scale: &Live<f32>, _: &mut Cx<Live<f32>>) -> El {
@@ -665,6 +682,7 @@ fn slow_pinch_composites_until_the_scale_holds_still() {
     assert_eq!(renderer.layer_stats().extra_passes, 1, "one raster once the pinch rests");
 }
 
+#[cfg(not(target_arch = "wasm32"))]
 #[test]
 fn over_budget_cache_falls_back_to_a_viewport_sized_target() {
     fn view(_: &(), _: &mut Cx<()>) -> El {
@@ -697,6 +715,7 @@ fn over_budget_cache_falls_back_to_a_viewport_sized_target() {
     }
 }
 
+#[cfg(not(target_arch = "wasm32"))]
 #[test]
 fn scale_commits_draw_live_without_repeated_cache_passes() {
     fn view(scale: &f32, _: &mut Cx<f32>) -> El {
@@ -724,6 +743,7 @@ fn scale_commits_draw_live_without_repeated_cache_passes() {
     assert_eq!(renderer.layer_stats().extra_passes, 1, "cache once the committed scale settles");
 }
 
+#[cfg(not(target_arch = "wasm32"))]
 #[test]
 fn glyph_atlas_survives_four_hundred_scales_and_renders_fresh_and_cached_text() {
     struct State {
@@ -801,6 +821,7 @@ fn glyph_atlas_survives_four_hundred_scales_and_renders_fresh_and_cached_text() 
     }
 }
 
+#[cfg(not(target_arch = "wasm32"))]
 #[test]
 fn single_frame_spanning_multiple_glyph_atlas_pages_draws_all_pages() {
     fn view(_: &(), _: &mut Cx<()>) -> El {
@@ -892,6 +913,7 @@ fn live_scale_zoom_sweep_buckets_during_motion_and_settles_crisp() {
     assert!(!rt.frame(1.0 / 120.0), "nothing keeps animating after live_scale settles");
 }
 
+#[cfg(not(target_arch = "wasm32"))]
 #[test]
 fn pill_styles_follow_captured_state_through_a_cached_subtree() {
     use std::cell::Cell;

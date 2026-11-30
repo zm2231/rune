@@ -8,7 +8,9 @@ mod alignment;
 mod android_main_forbid_unsafe;
 mod app_spec_compat;
 mod auto_grow;
+#[cfg(not(target_arch = "wasm32"))]
 mod backdrop_blur;
+#[cfg(not(target_arch = "wasm32"))]
 mod backdrop_blur_cost;
 mod batch_c;
 mod border_dash;
@@ -20,12 +22,15 @@ mod caret_follow;
 mod clip;
 mod cutout_circles;
 mod deco_api;
+#[cfg(not(target_arch = "wasm32"))]
 mod dim_browser;
 mod drag_cancel;
 mod drag_release;
 mod drawn_layout;
 mod drawn_rect;
+#[cfg(not(target_arch = "wasm32"))]
 mod effect_data;
+#[cfg(not(target_arch = "wasm32"))]
 mod effect_slot;
 mod emoji_family;
 mod enter_delay;
@@ -37,7 +42,9 @@ mod fly_text_scoped;
 mod font_families;
 mod font_swap;
 mod growth_whole;
+#[cfg(not(target_arch = "wasm32"))]
 mod headless_place;
+#[cfg(not(target_arch = "wasm32"))]
 mod headless_screen_layout;
 mod heap_trim_guards;
 mod help_tooltip;
@@ -64,8 +71,10 @@ mod measure_scope;
 mod motion_elements;
 mod motion_exports;
 mod motion_trace;
+#[cfg(not(target_arch = "wasm32"))]
 mod multi_state_windows;
 mod offset_raise;
+#[cfg(not(target_arch = "wasm32"))]
 mod offscreen_runtime;
 mod opacity_motion;
 mod pinned_scroll;
@@ -82,13 +91,18 @@ mod playground_table;
 mod playground_testing;
 mod playground_tree;
 mod pose_hit;
+#[cfg(not(target_arch = "wasm32"))]
 mod radial_srgb;
 mod reveal_insert;
 mod revive_settle;
 mod row_enter;
+#[cfg(not(target_arch = "wasm32"))]
 mod script_double_click;
+#[cfg(not(target_arch = "wasm32"))]
 mod script_links;
+#[cfg(not(target_arch = "wasm32"))]
 mod script_t0;
+#[cfg(not(target_arch = "wasm32"))]
 mod script_text_selection;
 mod scroll_anchor;
 mod scroll_edge_fade;
@@ -108,6 +122,7 @@ mod shape_compound;
 mod shape_fade;
 mod spellcheck;
 mod srgb_blend_runtime;
+#[cfg(not(target_arch = "wasm32"))]
 mod srgb_default;
 mod stick_fit;
 mod stick_resize;

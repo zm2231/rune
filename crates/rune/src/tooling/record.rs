@@ -394,6 +394,7 @@ mod tests {
         assert_eq!(success.finish().unwrap(), Some(PathBuf::from("test.mp4")));
     }
 
+    #[cfg(not(target_arch = "wasm32"))]
     #[test]
     fn pipelined_readbacks_match_serial_pixels_in_order_across_wraps() {
         let Some(gpu) = crate::render::Gpu::test_headless() else { return };
@@ -474,6 +475,7 @@ mod tests {
         assert_eq!(waited, [42]);
     }
 
+    #[cfg(not(target_arch = "wasm32"))]
     #[test]
     fn in_flight_paces_gpu_submissions_before_exceeding_depth() {
         use std::sync::atomic::AtomicUsize;

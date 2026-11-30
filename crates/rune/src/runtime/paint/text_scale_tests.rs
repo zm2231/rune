@@ -79,6 +79,7 @@ fn a_text_scale_step_between_loop_only_frames_paints_what_a_fresh_window_paints(
     }
 }
 
+#[cfg(not(target_arch = "wasm32"))]
 fn drawn(rt: &mut Runtime<App>, frames: usize, gpu: &crate::render::Gpu, renderer: &mut crate::render::Renderer, target: &crate::render::Offscreen) -> Vec<u8> {
     for _ in 0..frames {
         let clock = rt.frame.test_clock_mut().unwrap();
@@ -91,6 +92,7 @@ fn drawn(rt: &mut Runtime<App>, frames: usize, gpu: &crate::render::Gpu, rendere
     target.read(&gpu.device)
 }
 
+#[cfg(not(target_arch = "wasm32"))]
 #[test]
 fn a_renderer_kept_across_a_text_scale_step_draws_what_a_fresh_one_draws() {
     use crate::render::{Gpu, OFFSCREEN_FORMAT, Offscreen, Renderer};

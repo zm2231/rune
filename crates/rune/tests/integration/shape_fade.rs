@@ -2,9 +2,12 @@
 //! strokes cross or a polyline turns it is no darker than one stroke alone. At rest, and for a
 //! shape of one piece, it paints straight to the window as before.
 
-use rune::render::{Gpu, Instance, KIND_LAYER, OFFSCREEN_FORMAT, Offscreen, Renderer};
+use rune::render::{Instance, KIND_LAYER};
+#[cfg(not(target_arch = "wasm32"))]
+use rune::render::{Gpu, OFFSCREEN_FORMAT, Offscreen, Renderer};
 use rune::{Color, Cx, El, Env, Runtime, Shape, canvas, el};
 
+#[cfg(not(target_arch = "wasm32"))]
 const SIZE: (u32, u32) = (80, 80);
 
 type State = (Shape, f32);
@@ -24,6 +27,7 @@ fn layered(instances: &[Instance]) -> bool {
     instances.iter().any(|i| i.params[1] == KIND_LAYER)
 }
 
+#[cfg(not(target_arch = "wasm32"))]
 fn pixels(gpu: &Gpu, rt: &mut Runtime<State>) -> Vec<u8> {
     let mut renderer = Renderer::new(&gpu.device, OFFSCREEN_FORMAT);
     let target = Offscreen::new(&gpu.device, SIZE.0, SIZE.1);
@@ -35,6 +39,7 @@ fn pixels(gpu: &Gpu, rt: &mut Runtime<State>) -> Vec<u8> {
     target.read(&gpu.device)
 }
 
+#[cfg(not(target_arch = "wasm32"))]
 fn px(out: &[u8], x: usize, y: usize) -> [u8; 4] {
     out[(y * SIZE.0 as usize + x) * 4..][..4].try_into().unwrap()
 }
@@ -58,6 +63,7 @@ fn only_a_fading_shape_of_several_pieces_paints_through_a_layer() {
     assert!(!layered(&frame(line, 0.5).instances), "one segment can't overlap itself");
 }
 
+#[cfg(not(target_arch = "wasm32"))]
 #[test]
 fn where_faded_pieces_meet_is_no_darker_than_one() {
     let Some(gpu) = Gpu::test_headless() else { return };

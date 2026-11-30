@@ -320,6 +320,7 @@ fn virtual_desktop_window_follows_fit_content_height_and_resize_window() {
     assert_eq!(w.frame()[2..4], [360.0, 130.0], "Tx::resize_window_instant resizes virtual desktop window");
 }
 
+#[cfg(not(target_arch = "wasm32"))]
 #[test]
 fn bottom_anchored_fit_content_height_keeps_bottom_edge_fixed_across_spring_and_retarget() {
     use crate::{App, AppSpec, El, ResizeAnchor, WindowOptions, WindowSpec, col, el};

@@ -13,6 +13,7 @@ fn gesture_phase_maps_every_winit_touch_phase() {
     assert_eq!(gesture_phase(TouchPhase::Cancelled), GesturePhase::Ended);
 }
 
+#[cfg(not(target_arch = "wasm32"))]
 #[test]
 fn shared_wheel_translates_pixel_and_line_deltas_with_zoom_and_modifiers() {
     #[derive(Default)]
@@ -501,6 +502,7 @@ fn mouse_button_core_handles_macos_ctrl_click_left_down_mods_and_middle_buttons(
     assert_eq!(rt.state.middle, 1);
 }
 
+#[cfg(not(target_arch = "wasm32"))]
 #[test]
 fn hide_reset_cancels_drag_commits_ime_releases_keys_and_clears_host_state() {
     #[derive(Default)]
@@ -626,6 +628,7 @@ fn ime_sync_state_reset_preserves_mirror_diff_when_empty_field_blurs() {
     assert!(mirror.key.is_empty());
 }
 
+#[cfg(not(target_arch = "wasm32"))]
 #[test]
 fn ime_sync_skips_unchanged_cursor_area_and_resends_on_change_reset_or_reentry() {
     #[derive(Default)]
@@ -715,6 +718,7 @@ fn ime_sync_skips_unchanged_cursor_area_and_resends_on_change_reset_or_reentry()
     assert!(step.cursor_area.is_some());
 }
 
+#[cfg(not(target_arch = "wasm32"))]
 #[test]
 fn wheel_ctrl_shift_keeps_vertical_delta_for_pinch_and_on_wheel() {
     #[derive(Default)]
@@ -740,6 +744,7 @@ fn wheel_ctrl_shift_keeps_vertical_delta_for_pinch_and_on_wheel() {
     assert!(rt.state.wheels[0].dy < 0.0, "Ctrl+Shift+wheel preserves vertical dy");
 }
 
+#[cfg(not(target_arch = "wasm32"))]
 #[test]
 fn ime_sync_skips_unchanged_area_for_app_ime_cursor() {
     struct S { caret_x: f32 }
@@ -873,6 +878,7 @@ fn web_primary_up_activates_only_when_release_focuses_an_editable_field() {
     }
 }
 
+#[cfg(not(target_arch = "wasm32"))]
 #[test]
 fn ctrl_wheel_line_delta_uses_chrome_notch_step_and_keeps_pixel_delta_scale() {
     #[derive(Default)]

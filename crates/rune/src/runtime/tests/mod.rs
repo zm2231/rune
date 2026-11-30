@@ -30,6 +30,7 @@ mod line_widget;
 mod live_size_frac;
 mod live_velocity;
 mod loop_dots;
+#[cfg(not(target_arch = "wasm32"))]
 mod loop_slide_box;
 mod loop_sleep;
 mod loop_step_icons;
@@ -42,6 +43,7 @@ mod multi_caret;
 mod no_motion;
 mod on_any_press;
 mod on_button;
+#[cfg(not(target_arch = "wasm32"))]
 mod one_snap;
 mod picture_scale;
 mod pointer_drag;

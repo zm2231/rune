@@ -111,7 +111,7 @@ impl Uploads {
             || self.frame_writes.as_ref().is_some_and(Staging::has_oversized_in_flight)
     }
 
-    #[cfg(test)]
+    #[cfg(all(test, not(target_arch = "wasm32")))]
     pub(super) fn stats(&self) -> rune_staging::Stats {
         self.staging.as_ref().map(Staging::stats).unwrap_or_default()
     }
@@ -311,17 +311,17 @@ impl Renderer {
         dropped
     }
 
-    #[cfg(test)]
+    #[cfg(all(test, not(target_arch = "wasm32")))]
     pub(crate) fn has_images(&self) -> bool {
         self.images.iter().any(Option::is_some)
     }
 
-    #[cfg(test)]
+    #[cfg(all(test, not(target_arch = "wasm32")))]
     pub(crate) fn image_texture_count(&self) -> usize {
         self.images.iter().flatten().count()
     }
 
-    #[cfg(test)]
+    #[cfg(all(test, not(target_arch = "wasm32")))]
     pub(crate) fn image_texture_bytes(&self) -> u64 {
         self.images.iter().flatten().map(|(t, _)| {
             u64::from(t.width()) * u64::from(t.height())
@@ -772,5 +772,5 @@ impl Renderer {
 mod atlas_tests;
 #[cfg(test)]
 mod tests;
-#[cfg(test)]
+#[cfg(all(test, not(target_arch = "wasm32")))]
 mod atlas_bind_tests;

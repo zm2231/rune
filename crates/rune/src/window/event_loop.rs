@@ -76,7 +76,7 @@ fn event_loop_error(error: winit::error::EventLoopError) -> String {
 
 /// Formats an error returned by `event_loop.run_app`, preferring a captured Wayland display
 /// failure over winit's opaque `ExitFailure(code)`.
-#[cfg(any(test, not(target_arch = "wasm32")))]
+#[cfg(not(target_arch = "wasm32"))]
 fn format_run_error(error: winit::error::EventLoopError, display_error: Option<&str>) -> String {
     match (error, display_error) {
         (winit::error::EventLoopError::ExitFailure(_), Some(cause)) => {
@@ -89,7 +89,7 @@ fn format_run_error(error: winit::error::EventLoopError, display_error: Option<&
 /// Resolves `try_run`'s result once `event_loop.run_app` returns: re-raises a panic caught at
 /// the macOS callback boundary first, then surfaces a loop error or a startup window creation
 /// error when no initial window could be created.
-#[cfg(any(test, not(target_arch = "wasm32")))]
+#[cfg(not(target_arch = "wasm32"))]
 pub(crate) fn finish_run(
     result: Result<(), winit::error::EventLoopError>,
     display_error: Option<&str>,
@@ -362,12 +362,14 @@ impl Windows {
     }
 }
 
+#[cfg(not(target_arch = "wasm32"))]
 #[test]
 fn an_event_loop_that_cant_start_is_an_error_naming_the_event_loop() {
     let error = event_loop_error(winit::error::EventLoopError::RecreationAttempt);
     assert!(error.starts_with("event loop: ") && error.contains("recreated"), "{error}");
 }
 
+#[cfg(not(target_arch = "wasm32"))]
 #[test]
 fn run_exit_failure_reports_captured_display_error() {
     let proto = format_run_error(
@@ -394,6 +396,7 @@ fn run_exit_failure_reports_captured_display_error() {
     assert!(other.starts_with("run: ") && other.contains("recreated"), "{other}");
 }
 
+#[cfg(not(target_arch = "wasm32"))]
 #[test]
 fn finish_run_returns_startup_window_error_when_the_loop_exits_cleanly() {
     assert_eq!(finish_run(Ok(()), None, None, None), Ok(()));
@@ -412,6 +415,7 @@ fn finish_run_returns_startup_window_error_when_the_loop_exits_cleanly() {
     );
 }
 
+#[cfg(not(target_arch = "wasm32"))]
 #[test]
 fn finish_run_resumes_a_captured_panic_ahead_of_exit_status_and_startup_errors() {
     let err = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {

@@ -252,7 +252,7 @@ impl ThreadCpuMark {
 /// This thread's CPU clock now, raw; `None` where there is none or it can't be read. On Windows it
 /// also starts measuring the cycles' rate (no wait).
 pub fn thread_cpu_mark() -> Option<ThreadCpuMark> {
-    #[cfg(test)]
+    #[cfg(all(test, not(target_arch = "wasm32")))]
     if let Some(ns) = test_cpu::now() { return Some(ThreadCpuMark(ns)); }
     #[cfg(windows)]
     super::host_clock::cycles_per_ns();
@@ -265,7 +265,7 @@ pub fn thread_cpu_mark() -> Option<ThreadCpuMark> {
 /// Nanoseconds of this thread's CPU time since `mark` (taken on this thread); `None` until the
 /// rate is known (Windows, the first 20 ms) or when the clock can't be read.
 pub fn thread_cpu_since(mark: ThreadCpuMark) -> Option<f64> {
-    #[cfg(test)]
+    #[cfg(all(test, not(target_arch = "wasm32")))]
     if let Some(ns) = test_cpu::now() { return Some(ns.saturating_sub(mark.0) as f64); }
     #[cfg(any(unix, windows))]
     return super::host_clock::thread_cpu().and_then(|now| super::host_clock::cpu_ns(now.saturating_sub(mark.0)));
@@ -380,7 +380,7 @@ pub(crate) fn install_text_hook() {
 #[path = "profile_tests.rs"]
 mod tests;
 
-#[cfg(test)]
+#[cfg(all(test, not(target_arch = "wasm32")))]
 pub(crate) mod test_cpu {
     use std::cell::Cell;
     use std::time::Duration;

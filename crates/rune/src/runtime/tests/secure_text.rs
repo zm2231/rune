@@ -426,6 +426,7 @@ fn wrap_anywhere_wraps_unbroken_tokens_keeps_word_breaks_and_lowers_min_content_
     assert!(rich_layout.len() >= 4 && rich_layout.full_width() <= 160.5);
 }
 
+#[cfg(not(target_arch = "wasm32"))]
 #[test]
 fn secure_label_masks_reveals_conceals_and_never_leaks_plaintext() {
     use crate::{text, Transition};

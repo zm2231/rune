@@ -1,4 +1,5 @@
 use super::*;
+#[cfg(not(target_arch = "wasm32"))]
 use crate::render::{Gpu, OFFSCREEN_FORMAT, Renderer};
 
 #[test]
@@ -79,6 +80,7 @@ fn uber_check_state_machine_handles_async_ok_failure_and_stale_answers() {
     assert_eq!(check.failed_reason(), Some("GPUValidationError: invalid shader"));
 }
 
+#[cfg(not(target_arch = "wasm32"))]
 #[test]
 fn rejected_classic_shader_returns_error_without_uncaptured_gpu_error() {
     let Some(gpu) = Gpu::test_headless() else { return };
@@ -90,6 +92,7 @@ fn rejected_classic_shader_returns_error_without_uncaptured_gpu_error() {
     assert!(err.contains("rejected Rune's shader"), "unexpected error message: {err}");
 }
 
+#[cfg(not(target_arch = "wasm32"))]
 #[test]
 fn rejected_uber_shaders_return_classified_error_from_try_new() {
     let Some(gpu) = Gpu::test_headless() else { return };
@@ -101,6 +104,7 @@ fn rejected_uber_shaders_return_classified_error_from_try_new() {
     assert_eq!(err.kind, ShaderErrorKind::Rejected);
 }
 
+#[cfg(not(target_arch = "wasm32"))]
 #[test]
 fn try_set_format_rejects_unrenderable_format_without_poisoning_renderer() {
     let Some(gpu) = Gpu::test_headless_wgpu() else { return };

@@ -264,6 +264,7 @@ pub(crate) enum WaylandResizeEffect {
 #[cfg(not(target_arch = "wasm32"))]
 #[cfg_attr(not(any(test, all(unix, not(target_os = "macos"), not(target_os = "ios"), not(target_os = "android")))), allow(dead_code))]
 impl WaylandResize {
+    #[cfg(not(target_arch = "wasm32"))]
     pub(crate) fn step(&mut self, event: WaylandResizeEvent) -> Effects<WaylandResizeEffect> {
         match (*self, event) {
             (_, WaylandResizeEvent::Reset) => {
@@ -296,6 +297,7 @@ impl WaylandResize {
         }
     }
 
+    #[cfg(not(target_arch = "wasm32"))]
     #[inline]
     pub(crate) const fn is_pending(self) -> bool {
         matches!(self, Self::PendingConfigure { .. })

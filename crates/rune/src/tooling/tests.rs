@@ -193,6 +193,7 @@ fn mark_names_win_over_offsets_and_offsets_must_be_complete() {
     assert_eq!((timeline.snap_frame, timeline.start_frame), (60, 0), "the last flag wins");
 }
 
+#[cfg(not(target_arch = "wasm32"))]
 #[test]
 fn duration_and_out_select_headless_png_output_unless_native() {
     if !crate::render::Gpu::test_adapter_available() { return; }
@@ -223,6 +224,7 @@ fn duration_and_out_select_headless_png_output_unless_native() {
     std::fs::remove_dir_all(dir).unwrap();
 }
 
+#[cfg(not(target_arch = "wasm32"))]
 #[test]
 fn headless_runs_report_each_frame_to_on_frame_encoded() {
     if !crate::render::Gpu::test_adapter_available() { return; }
@@ -243,6 +245,7 @@ fn headless_runs_report_each_frame_to_on_frame_encoded() {
     }
 }
 
+#[cfg(not(target_arch = "wasm32"))]
 #[test]
 fn single_window_snapshots_honor_transparency_and_physical_size() {
     if !crate::render::Gpu::test_adapter_available() { return; }
@@ -273,6 +276,7 @@ fn single_window_snapshots_honor_transparency_and_physical_size() {
     std::fs::remove_dir_all(dir).unwrap();
 }
 
+#[cfg(not(target_arch = "wasm32"))]
 #[test]
 fn window_resizes_move_the_headless_viewport_on_the_virtual_clock() {
     if !crate::render::Gpu::test_adapter_available() { return; }
@@ -306,6 +310,7 @@ fn window_resizes_move_the_headless_viewport_on_the_virtual_clock() {
     std::fs::remove_dir_all(dir).unwrap();
 }
 
+#[cfg(not(target_arch = "wasm32"))]
 #[test]
 fn a_scripted_resize_steps_the_viewport_with_the_hand() {
     if !crate::render::Gpu::test_adapter_available() { return; }
@@ -330,6 +335,7 @@ fn a_scripted_resize_steps_the_viewport_with_the_hand() {
     std::fs::remove_dir_all(dir).unwrap();
 }
 
+#[cfg(not(target_arch = "wasm32"))]
 #[test]
 fn fit_content_height_follows_the_content() {
     if !crate::render::Gpu::test_adapter_available() { return; }
@@ -356,6 +362,7 @@ fn fit_content_height_follows_the_content() {
     std::fs::remove_dir_all(dir).unwrap();
 }
 
+#[cfg(not(target_arch = "wasm32"))]
 #[test]
 fn snapshots_leave_the_playground_out_unless_asked() {
     if !crate::render::Gpu::test_adapter_available() { return; }
@@ -379,6 +386,7 @@ fn snapshots_leave_the_playground_out_unless_asked() {
     std::fs::remove_dir_all(dir).unwrap();
 }
 
+#[cfg(not(target_arch = "wasm32"))]
 #[test]
 fn apps_read_the_headless_run_from_init() {
     if !crate::render::Gpu::test_adapter_available() { return; }
@@ -410,6 +418,7 @@ fn apps_read_the_headless_run_from_init() {
     assert!((run.end() - 47.0 / 30.0).abs() < 1e-9, "{}", run.end());
 }
 
+#[cfg(not(target_arch = "wasm32"))]
 #[test]
 fn video_streams_every_frame_into_ffmpeg() {
     if !crate::render::Gpu::test_adapter_available() { return; }
@@ -460,6 +469,7 @@ fn video_streams_every_frame_into_ffmpeg() {
     std::fs::remove_dir_all(&dir).unwrap();
 }
 
+#[cfg(not(target_arch = "wasm32"))]
 #[test]
 fn desktop_composites_each_window_at_its_frame_with_a_shadow() {
     if !crate::render::Gpu::test_adapter_available() { return; }
@@ -513,13 +523,19 @@ fn desktop_composites_each_window_at_its_frame_with_a_shadow() {
 }
 
 /// A `--desktop` window whose key handler does `act` to another window.
+#[cfg(not(target_arch = "wasm32"))]
 struct Pair { name: &'static str, color: crate::Color, other: Option<crate::AppHandle<Pair>>, act: fn(&crate::AppHandle<Pair>, &mut crate::Tx) }
 /// The windows `Pair`'s key handler ran in, in order.
+#[cfg(not(target_arch = "wasm32"))]
 static KEYED: std::sync::Mutex<Vec<&'static str>> = std::sync::Mutex::new(Vec::new());
+#[cfg(not(target_arch = "wasm32"))]
 const RED: crate::Color = crate::Color { r: 1.0, g: 0.0, b: 0.0, a: 1.0 };
+#[cfg(not(target_arch = "wasm32"))]
 const GREEN: crate::Color = crate::Color { r: 0.0, g: 1.0, b: 0.0, a: 1.0 };
+#[cfg(not(target_arch = "wasm32"))]
 const BLUE: crate::Color = crate::Color { r: 0.0, g: 0.0, b: 1.0, a: 1.0 };
 
+#[cfg(not(target_arch = "wasm32"))]
 fn pair(name: &'static str, color: crate::Color, other: Option<crate::AppHandle<Pair>>, act: fn(&crate::AppHandle<Pair>, &mut crate::Tx), options: crate::WindowOptions) -> (crate::WindowSpec<Pair>, crate::AppHandle<Pair>) {
     let spec = AppSpec {
         on_key: Some(|p: &mut Pair, _: &crate::KeyEvent, tx: &mut crate::Tx| {
@@ -536,6 +552,7 @@ fn pair(name: &'static str, color: crate::Color, other: Option<crate::AppHandle<
 }
 
 /// Runs `windows` over a grey 120x80-point backdrop at scale 2: the snap at `at`, and the run.
+#[cfg(not(target_arch = "wasm32"))]
 fn desktop_case(name: &str, script: &str, at: f64, extra: &[&str], windows: impl FnOnce() -> Vec<crate::AnyWindowSpec> + 'static) -> (::image::RgbaImage, &'static HeadlessRun) {
     let dir = std::env::temp_dir().join(format!("rune-desktop-{name}-{}", std::process::id()));
     std::fs::create_dir_all(&dir).unwrap();
@@ -555,13 +572,17 @@ fn desktop_case(name: &str, script: &str, at: f64, extra: &[&str], windows: impl
 }
 
 /// Window pixels at (20, 20) to (120, 80) of the output, and at (160, 40) to (220, 100).
+#[cfg(not(target_arch = "wasm32"))]
 fn left() -> crate::WindowOptions { crate::WindowOptions { position: Some((20, 20)), physical_size: Some((100, 60)), ..Default::default() } }
+#[cfg(not(target_arch = "wasm32"))]
 fn right() -> crate::WindowOptions { crate::WindowOptions { position: Some((160, 40)), physical_size: Some((60, 60)), ..Default::default() } }
+#[cfg(not(target_arch = "wasm32"))]
 fn focus_of(run: &HeadlessRun, t: f64, key: &str) -> (bool, bool) {
     let f = run.windows_at(t).into_iter().find(|f| f.key == key).unwrap();
     (f.visible, f.focused)
 }
 
+#[cfg(not(target_arch = "wasm32"))]
 #[test]
 fn desktop_frame_shows_what_a_handler_did_to_another_window_that_frame() {
     if !crate::render::Gpu::test_adapter_available() { return; }
@@ -583,6 +604,7 @@ fn desktop_frame_shows_what_a_handler_did_to_another_window_that_frame() {
     assert_eq!((focus_of(run, 0.1, "notes"), focus_of(run, 0.1, "launcher")), ((true, true), (false, false)));
 }
 
+#[cfg(not(target_arch = "wasm32"))]
 #[test]
 fn desktop_window_closing_itself_on_blur_closes_in_that_frame() {
     if !crate::render::Gpu::test_adapter_available() { return; }
@@ -610,6 +632,7 @@ fn desktop_window_closing_itself_on_blur_closes_in_that_frame() {
     assert!(p[2] > 245 && p[0] < 10, "c draws in that frame: {p:?}");
 }
 
+#[cfg(not(target_arch = "wasm32"))]
 #[test]
 fn desktop_click_on_the_backdrop_deactivates_the_app_until_it_refocuses() {
     if !crate::render::Gpu::test_adapter_available() { return; }
@@ -636,6 +659,7 @@ fn desktop_click_on_the_backdrop_deactivates_the_app_until_it_refocuses() {
     assert_eq!(*KEYED.lock().unwrap(), ["a"], "only the key after refocusing lands");
 }
 
+#[cfg(not(target_arch = "wasm32"))]
 #[test]
 fn desktop_click_through_window_never_takes_the_keyboard() {
     if !crate::render::Gpu::test_adapter_available() { return; }
@@ -653,18 +677,23 @@ fn desktop_click_through_window_never_takes_the_keyboard() {
 }
 
 /// The reopen hooks that ran: window, `has_visible_windows`.
+#[cfg(not(target_arch = "wasm32"))]
 static REOPENED: std::sync::Mutex<Vec<(&'static str, bool)>> = std::sync::Mutex::new(Vec::new());
 
 /// Reopen hooks for `closer`: each records the reopen.
+#[cfg(not(target_arch = "wasm32"))]
 fn record(p: &mut Pair, visible: bool, _: &mut crate::Tx) -> bool { REOPENED.lock().unwrap().push((p.name, visible)); false }
+#[cfg(not(target_arch = "wasm32"))]
 fn handle(p: &mut Pair, visible: bool, tx: &mut crate::Tx) -> bool { record(p, visible, tx); true }
 /// Opens the other window and leaves the rest to the default.
+#[cfg(not(target_arch = "wasm32"))]
 fn open_other(p: &mut Pair, visible: bool, tx: &mut crate::Tx) -> bool {
     if let Some(other) = &p.other { other.open(); }
     record(p, visible, tx)
 }
 
 /// A `keep_running` window that closes on any key, with `hook` as its `on_reopen`.
+#[cfg(not(target_arch = "wasm32"))]
 fn closer_with(name: &'static str, color: crate::Color, other: Option<crate::AppHandle<Pair>>,
     hook: fn(&mut Pair, bool, &mut crate::Tx) -> bool, options: crate::ConfiguredWindowOptions) -> (crate::AnyWindowSpec, crate::AppHandle<Pair>) {
     let spec = AppSpec {
@@ -678,11 +707,13 @@ fn closer_with(name: &'static str, color: crate::Color, other: Option<crate::App
 }
 
 /// `closer_with` that records reopens, handling them when `handles`.
+#[cfg(not(target_arch = "wasm32"))]
 fn closer(name: &'static str, color: crate::Color, handles: bool, options: crate::ConfiguredWindowOptions) -> crate::AnyWindowSpec {
     closer_with(name, color, None, if handles { handle } else { record }, options).0
 }
 
 /// Runs `windows` on a headless desktop with `script`, as `desktop_case` does.
+#[cfg(not(target_arch = "wasm32"))]
 fn reopen_case(script: &str, accessory: bool, windows: impl FnOnce() -> Vec<crate::AnyWindowSpec> + 'static) -> &'static HeadlessRun {
     REOPENED.lock().unwrap().clear();
     let dir = std::env::temp_dir().join(format!("rune-reopen-{}", std::process::id()));
@@ -699,6 +730,7 @@ fn reopen_case(script: &str, accessory: bool, windows: impl FnOnce() -> Vec<crat
     headless_run().unwrap()
 }
 
+#[cfg(not(target_arch = "wasm32"))]
 #[test]
 fn desktop_reopen_shows_the_window_closed_last_with_the_keyboard() {
     if !crate::render::Gpu::test_adapter_available() { return; }
@@ -714,6 +746,7 @@ fn desktop_reopen_shows_the_window_closed_last_with_the_keyboard() {
     assert!(run.events().iter().any(|e| matches!(e.event, ScriptEvent::Reopen)));
 }
 
+#[cfg(not(target_arch = "wasm32"))]
 #[test]
 fn desktop_reopen_with_a_window_showing_changes_nothing() {
     if !crate::render::Gpu::test_adapter_available() { return; }
@@ -725,6 +758,7 @@ fn desktop_reopen_with_a_window_showing_changes_nothing() {
     assert_eq!(*REOPENED.lock().unwrap(), [("a", true), ("b", true)]);
 }
 
+#[cfg(not(target_arch = "wasm32"))]
 #[test]
 fn desktop_reopen_default_sees_what_the_hooks_did() {
     if !crate::render::Gpu::test_adapter_available() { return; }
@@ -743,6 +777,7 @@ fn desktop_reopen_default_sees_what_the_hooks_did() {
     assert_eq!(*REOPENED.lock().unwrap(), [("a", false), ("b", false)]);
 }
 
+#[cfg(not(target_arch = "wasm32"))]
 #[test]
 fn desktop_reopen_hook_that_handles_it_skips_the_default() {
     if !crate::render::Gpu::test_adapter_available() { return; }
@@ -753,6 +788,7 @@ fn desktop_reopen_hook_that_handles_it_skips_the_default() {
     assert_eq!(*REOPENED.lock().unwrap(), [("a", false)]);
 }
 
+#[cfg(not(target_arch = "wasm32"))]
 #[test]
 fn desktop_reopen_never_brings_back_a_launcher_or_an_accessory_app_window() {
     if !crate::render::Gpu::test_adapter_available() { return; }
@@ -790,6 +826,7 @@ fn size_and_scale_must_be_positive() {
     for bad in ["0", "-2", "NaN", "inf", "x"] { assert!(parse_scale(bad).is_err(), "{bad}"); }
 }
 
+#[cfg(not(target_arch = "wasm32"))]
 #[test]
 fn keycaps_draw_over_frames_but_never_enter_the_tree() {
     if !crate::render::Gpu::test_adapter_available() { return; }
@@ -824,6 +861,7 @@ fn keycaps_draw_over_frames_but_never_enter_the_tree() {
     assert_eq!(args(&["--snap", "a.png"]).keys, None);
 }
 
+#[cfg(not(target_arch = "wasm32"))]
 #[test]
 fn script_chords_only_fire_global_handlers_even_when_the_window_is_key() {
     let script = parse_script(json!([{"t": 0.1, "type": "shortcut", "chord": "cmd+space"}, {"t": 0.2, "shortcut": "cmd+k"}]));
@@ -965,6 +1003,7 @@ fn the_window_title_starts_from_the_spec_and_follows_set_title() {
     assert_eq!(rt.host.window_title.take_change(), Some("Draft"));
 }
 
+#[cfg(not(target_arch = "wasm32"))]
 #[path = "playground_cli_tests.rs"]
 mod playground_cli;
 

@@ -120,6 +120,7 @@ fn rgba_encodes_png_and_rejects_a_wrong_length() {
     assert_eq!(DragImage::rgba(1, 1, &[0; 4]).unwrap().size(8.0, 8.0).points(), Some((8.0, 8.0)));
 }
 
+#[cfg(not(target_arch = "wasm32"))]
 #[test]
 fn snapshot_crop_clamps_to_the_frame_in_device_pixels() {
     assert_eq!(crop([10.0, 5.0, 20.0, 10.0], 2.0, (400, 300)), Some([20, 10, 40, 20]));
@@ -128,6 +129,7 @@ fn snapshot_crop_clamps_to_the_frame_in_device_pixels() {
     assert_eq!(crop([500.0, 0.0, 10.0, 10.0], 2.0, (400, 300)), None);
 }
 
+#[cfg(not(target_arch = "wasm32"))]
 #[test]
 fn readback_unpremultiplies_and_swaps_bgra() {
     let mut unorm = [0, 0, 128, 128, 10, 20, 30, 255, 50, 60, 70, 0];
@@ -284,6 +286,7 @@ fn drag_image_hotspot_places_frame_and_survives_backing() {
     assert_eq!(flat.frame(rect, press, (64.0, 64.0)), [38.0, 42.0, 48.0, 48.0]);
 }
 
+#[cfg(not(target_arch = "wasm32"))]
 #[test]
 fn snapshot_unpremultiplies_correctly_on_srgb_and_unorm_targets() {
     use crate::render::{Gpu, Instance, KIND_RECT, NO_CLIP, Renderer};

@@ -2,6 +2,7 @@
 
 use crate::color::Color;
 use crate::text::{FontSmoothing, Run, Span};
+#[cfg(not(target_arch = "wasm32"))]
 use crate::tok::TextStyle;
 
 #[test]
@@ -205,6 +206,7 @@ fn span_ring_without_background_is_empty_and_reveal_fades_the_chip() {
     assert_eq!(rt.instances.iter().find(|i| i.params[1] == KIND_RECT && i.params[0] == 1.0).unwrap().border[3], 1.0);
 }
 
+#[cfg(not(target_arch = "wasm32"))]
 #[test]
 fn span_ring_draws_inset_border_on_light_page_merges_runs_wraps_and_stays_on_hover() {
     use crate::render::{Gpu, KIND_RECT, OFFSCREEN_FORMAT_LINEAR, Offscreen, Renderer};

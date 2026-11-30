@@ -9,11 +9,15 @@
 use std::sync::Mutex;
 use std::sync::atomic::{AtomicBool, Ordering};
 
+#[cfg(any(test, target_os = "macos"))]
 use crate::machine::Effects;
-use super::{Loop, QuitReason};
+#[cfg(any(test, target_os = "macos"))]
+use super::Loop;
+use super::QuitReason;
 
 /// The reply decision scheduled for `replyToApplicationShouldTerminate:`.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[cfg(any(test, target_os = "macos"))]
 pub(crate) enum ReplyDecision {
     /// Reply YES and start quitting with the captured reason.
     Allow(QuitReason),
@@ -21,6 +25,7 @@ pub(crate) enum ReplyDecision {
     Defer,
 }
 
+#[cfg(any(test, target_os = "macos"))]
 impl ReplyDecision {
     pub(crate) const fn reason(self) -> Option<QuitReason> {
         match self {
@@ -38,12 +43,15 @@ pub(crate) enum RequestState {
     Idle,
     /// `applicationShouldTerminate:` returned `NSTerminateLater` and woke the event loop to
     /// consult live hosts' `App::on_quit_request` hooks.
+    #[cfg_attr(not(any(test, target_os = "macos")), allow(dead_code))]
     Asking { reason: QuitReason },
     /// A decision has been reached and one common-mode main-run-loop block is queued to send
     /// `replyToApplicationShouldTerminate:` once the loop is idle.
+    #[cfg(any(test, target_os = "macos"))]
     ReplyQueued { decision: ReplyDecision },
     /// The queued block fired while `Loop::Handling` was active; the outermost `Handling` drop
     /// will re-schedule the common-mode block once `LOOP` returns to `Loop::Idle`.
+    #[cfg(any(test, target_os = "macos"))]
     WaitingForIdle { decision: ReplyDecision },
 }
 
@@ -53,6 +61,7 @@ impl RequestState {
         match self {
             Self::Idle => None,
             Self::Asking { reason } => Some(reason),
+            #[cfg(any(test, target_os = "macos"))]
             Self::ReplyQueued { decision } | Self::WaitingForIdle { decision } => decision.reason(),
         }
     }
@@ -60,7 +69,7 @@ impl RequestState {
 
 /// Inputs to the quit-request state machine.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-#[cfg_attr(not(target_os = "macos"), allow(dead_code))]
+#[cfg(any(test, target_os = "macos"))]
 pub(crate) enum RequestEvent {
     /// AppKit invoked `applicationShouldTerminate:` with a synchronously captured reason.
     OsQuitRequested { has_hooks: bool, quitting: bool, reason: QuitReason },
@@ -79,7 +88,7 @@ pub(crate) enum RequestEvent {
 
 /// Side effects the caller carries out for one transition.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-#[cfg_attr(not(target_os = "macos"), allow(dead_code))]
+#[cfg(any(test, target_os = "macos"))]
 pub(crate) enum RequestEffect {
     /// Return `NSTerminateNow` immediately from `applicationShouldTerminate:`.
     ReturnNow,
@@ -96,7 +105,7 @@ pub(crate) enum RequestEffect {
 }
 
 /// The single transition function for OS quit requests.
-#[cfg_attr(not(target_os = "macos"), allow(dead_code))]
+#[cfg(any(test, target_os = "macos"))]
 pub(crate) fn step(state: &mut RequestState, event: RequestEvent) -> Effects<RequestEffect> {
     use ReplyDecision::{Allow, Defer};
     use RequestEffect::*;
@@ -175,7 +184,7 @@ pub(crate) fn set_has_hooks(any: bool) {
     HAS_HOOKS.store(any, Ordering::Release);
 }
 
-#[cfg_attr(not(target_os = "macos"), allow(dead_code))]
+#[cfg(target_os = "macos")]
 pub(crate) fn has_hooks() -> bool {
     HAS_HOOKS.load(Ordering::Acquire)
 }
@@ -192,7 +201,7 @@ pub(crate) fn pending_reason() -> Option<QuitReason> {
     REQUEST.lock().unwrap_or_else(|e| e.into_inner()).pending_reason()
 }
 
-#[cfg_attr(not(target_os = "macos"), allow(dead_code))]
+#[cfg(target_os = "macos")]
 pub(crate) fn send(event: RequestEvent) -> Effects<RequestEffect> {
     let mut state = REQUEST.lock().unwrap_or_else(|e| e.into_inner());
     step(&mut state, event)

@@ -14,7 +14,6 @@ use std::ffi::OsStr;
 use std::io::Write;
 use std::path::{Path, PathBuf};
 use std::sync::OnceLock;
-#[cfg(not(test))]
 use std::sync::Mutex;
 use std::time::Instant;
 
@@ -43,29 +42,24 @@ pub(crate) fn ready() { with_process(|written, dir| ready_in(written, dir)) }
 pub(crate) fn failed(reason: &str) {
     with_process(|written, _| if *written == Written::NotYet {
         *written = Written::Failing { reason: reason.to_owned(), ms: age_ms() };
+        on_exit();
     })
 }
 
 pub(crate) fn write_failed() { with_process(write_failed_in) }
 
-#[cfg(not(test))]
 static WRITTEN: Mutex<Written> = Mutex::new(Written::NotYet);
 
-#[cfg(not(test))]
+#[cfg(test)]
+static TEST_DIR: Mutex<Option<std::ffi::OsString>> = Mutex::new(None);
+
 fn with_process(settle: impl FnOnce(&mut Written, Option<&OsStr>)) {
     let mut written = WRITTEN.lock().unwrap_or_else(|e| e.into_inner());
-    settle(&mut written, std::env::var_os(VAR).as_deref());
-}
-
-#[cfg(test)]
-thread_local! {
-    static TEST_PROCESS: std::cell::RefCell<(Written, Option<std::ffi::OsString>)> =
-        const { std::cell::RefCell::new((Written::NotYet, None)) };
-}
-
-#[cfg(test)]
-fn with_process(settle: impl FnOnce(&mut Written, Option<&OsStr>)) {
-    TEST_PROCESS.with_borrow_mut(|(written, dir)| settle(written, dir.as_deref()));
+    #[cfg(test)]
+    let dir = TEST_DIR.lock().unwrap_or_else(|e| e.into_inner()).clone().or_else(|| std::env::var_os(VAR));
+    #[cfg(not(test))]
+    let dir = std::env::var_os(VAR);
+    settle(&mut written, dir.as_deref());
 }
 
 fn age_ms() -> u64 {
@@ -105,22 +99,7 @@ fn write(dir: Option<&OsStr>, ms: u64, error: Option<String>) -> Option<PathBuf>
 
 /// The process is ending, as the event loop returns and at exit: a ready file is removed, and a
 /// failure not yet written is written and kept.
-#[cfg(not(test))]
-pub(crate) fn ends() {
-    // At exit, another thread may hold the lock; leaving the file then is what a kill does.
-    let Ok(mut written) = WRITTEN.try_lock() else { return };
-    ends_in(&mut written, std::env::var_os(VAR).as_deref());
-}
-
-#[cfg(test)]
-pub(crate) fn ends() {
-    TEST_PROCESS.try_with(|process| {
-        if let Ok(mut process) = process.try_borrow_mut() {
-            let (written, dir) = &mut *process;
-            ends_in(written, dir.as_deref());
-        }
-    }).unwrap_or_default();
-}
+pub(crate) fn ends() { with_process(ends_in) }
 
 fn ends_in(written: &mut Written, dir: Option<&OsStr>) {
     write_failed_in(written, dir);
@@ -185,7 +164,7 @@ fn main_bundle_id() -> Option<String> {
     }
 }
 
-/// Removes the file when the process exits through `exit`, as AppKit's Quit does.
+/// Ends the readiness file when the process exits through `exit`, as AppKit's Quit does.
 #[allow(unsafe_code)]
 fn on_exit() {
     #[cfg(unix)]

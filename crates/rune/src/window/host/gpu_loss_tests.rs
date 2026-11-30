@@ -107,7 +107,7 @@ fn terminal_loss_publishes_first_reason_before_one_shot_wake_and_preserves_it() 
 fn terminal_loss_before_ready_writes_the_ready_file_as_failed() {
     use crate::platform::ready_signal::tests::{in_dir, read};
     let dir = std::env::temp_dir().join(format!("rune-terminal-ready-{}-{:?}", std::process::id(), std::thread::current().id()));
-    in_dir(&dir);
+    let _serial = in_dir(&dir);
     let mut tl = TerminalLoss::new(GpuLossPolicy::Terminal, None);
     connect(&mut tl, Arc::new(SharedCore::default()), Arc::new(|| {}));
     tl.latch().unwrap().record_failure(GpuFailureKind::InitFailed, "the GPU device was lost");

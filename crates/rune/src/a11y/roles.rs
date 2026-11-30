@@ -277,7 +277,7 @@ fn group(cx: &RoleCtx) -> Option<Role> {
 }
 
 /// Whether debug builds warn when a focusable element with this role has no accessible name.
-#[cfg_attr(not(debug_assertions), allow(dead_code))]
+#[cfg(debug_assertions)]
 pub(crate) fn warn_nameless(role: &str) -> bool {
     spec(role).is_some_and(|s| s.warn_nameless)
 }

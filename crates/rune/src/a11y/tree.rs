@@ -290,7 +290,7 @@ impl RuntimeCore {
     }
 
     /// What the last update changed that AccessKit doesn't announce.
-    #[cfg_attr(not(all(feature = "accessibility", target_os = "windows")), allow(dead_code))]
+    #[cfg(any(test, all(feature = "accessibility", target_os = "windows")))]
     pub(crate) fn a11y_changes(&self) -> Changes { self.host.a11y().map_or_else(Changes::default, |t| t.changes) }
 
     /// The update to send the adapter, when the tree is active and something it shows changed

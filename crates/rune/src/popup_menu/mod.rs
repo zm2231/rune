@@ -453,7 +453,6 @@ pub(crate) struct Show {
     pub at: (f32, f32),
     pub positioned: Option<String>,
     pub min_width: f32,
-    #[cfg_attr(not(any(target_os = "windows", target_os = "macos")), allow(dead_code))]
     pub element: Option<[f32; 4]>,
 }
 
@@ -481,14 +480,15 @@ impl Show {
 /// menu never opens (or stops tracking), and its answer is dropped.
 #[cfg(not(target_arch = "wasm32"))]
 #[derive(Default)]
-#[cfg_attr(not(any(target_os = "macos", target_os = "windows")), allow(dead_code))]
 pub(crate) enum Phase {
     #[default]
     Opening,
     /// Up. `tracking` is the platform's hold on the menu while its loop runs, to stop it.
+    #[cfg(any(test, target_os = "macos", target_os = "windows"))]
     Open { tracking: Option<host::Tracking> },
     /// Closed with `picked`. `pointer`: where the pointer was over the window as it closed, in
     /// window points, for a platform that sends no pointer move until the pointer moves again.
+    #[cfg(any(test, target_os = "macos", target_os = "windows"))]
     Resolved { picked: Option<String>, pointer: Option<(f32, f32)> },
     Cancelled,
 }
@@ -502,9 +502,9 @@ pub(crate) struct Session {
 
 // Only macOS and Windows open menus; elsewhere every request answers `None` before a session.
 #[cfg(not(target_arch = "wasm32"))]
-#[cfg_attr(not(any(target_os = "macos", target_os = "windows")), allow(dead_code))]
 impl Session {
     /// `Opening` → `Open`, as the menu comes up. False when it was cancelled first.
+    #[cfg(any(test, target_os = "macos", target_os = "windows"))]
     pub(crate) fn begin(&self) -> bool {
         let mut phase = self.phase.borrow_mut();
         if !matches!(*phase, Phase::Opening) { return false; }
@@ -513,12 +513,14 @@ impl Session {
     }
 
     /// The menu's tracking loop starts (`Some`) or returns (`None`).
+    #[cfg(any(test, target_os = "macos", target_os = "windows"))]
     pub(crate) fn tracking(&self, menu: Option<host::Tracking>) {
         if let Phase::Open { tracking } = &mut *self.phase.borrow_mut() { *tracking = menu; }
     }
 
     /// `Opening` or `Open` → `Resolved`: the menu closed with `picked`, the pointer at
     /// `pointer`. False, and the answer dropped, when it was cancelled first.
+    #[cfg(any(test, target_os = "macos", target_os = "windows"))]
     pub(crate) fn resolve(&self, picked: Option<String>, pointer: Option<(f32, f32)>) -> bool {
         let mut phase = self.phase.borrow_mut();
         if !matches!(*phase, Phase::Opening | Phase::Open { .. }) { return false; }
@@ -529,6 +531,7 @@ impl Session {
     /// Any phase → `Cancelled`. The menu to stop, when its loop was tracking.
     pub(crate) fn cancel(&self) -> Option<host::Tracking> {
         match self.phase.replace(Phase::Cancelled) {
+            #[cfg(any(test, target_os = "macos", target_os = "windows"))]
             Phase::Open { tracking } => tracking,
             _ => None,
         }
@@ -542,6 +545,7 @@ impl Session {
     fn take_answer(&self) -> Option<(Option<String>, Option<(f32, f32)>)> {
         let mut phase = self.phase.borrow_mut();
         match std::mem::replace(&mut *phase, Phase::Cancelled) {
+            #[cfg(any(test, target_os = "macos", target_os = "windows"))]
             Phase::Resolved { picked, pointer } => Some((picked, pointer)),
             other => {
                 *phase = other;

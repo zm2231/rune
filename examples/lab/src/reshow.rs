@@ -1,6 +1,8 @@
 //! Hiding the second window (`LAB_SECOND`) and showing it again a second later, to watch a
 //! re-shown window come back without a flash; or closing it and opening it again
-//! (`LAB_REOPEN_AT`), to watch a window made while another already draws with the GPU. The main
+//! (`LAB_REOPEN_AT`), to watch a window made while another already draws with the GPU: the second
+//! window releases its GPU when closed (`App::release_gpu_when_closed`), so the close destroys
+//! the native window and the open makes a new one. The main
 //! window's `poll` drives it on the UI thread, so the hide lands when it is due however slow
 //! frames are, and the second's wait starts from the hide that really happened.
 
@@ -23,7 +25,7 @@ pub fn set_second(window: WindowHandle) {
 pub enum Gone {
     /// Hidden: the same native window shows again.
     Hidden,
-    /// Closed: a new native window opens.
+    /// Closed and released: a new native window opens.
     Closed,
 }
 

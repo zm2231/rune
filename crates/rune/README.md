@@ -3777,7 +3777,7 @@ and its goldens are unchanged. `examples/lab` uses it to composite `rune-light` 
   without calling `Compositor::release_gpu`. Hard limits: commands already submitted to
   `queue.submit`/`present` cannot be recalled; on macOS, Rune's native Metal backend implements
   `set_device_lost_callback` while uncaptured errors require `App::gpu_backend(GpuBackend::Wgpu)`.
-  On Windows and Linux, `AppHandle::warm_gpu_with(features, prepare)` (no-op on macOS and
+  On Windows and Linux, `AppHandle::warm_gpu_with(features, prepare)` (no-op on macOS, iOS and
   `wasm32`) is the app-attributed form of `rune::warm_gpu_with`: under `GpuLossPolicy::Terminal`,
   it binds the initiating app's latch to warm-up creation, `prepare`, and the parked device,
   refuses warm-up once latched, propagates creation/preparation/parked-device failures to the app

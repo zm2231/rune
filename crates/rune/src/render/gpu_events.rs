@@ -32,7 +32,7 @@ pub fn on_gpu(f: impl Fn(GpuEvent) + Send + Sync + 'static) {
     HOOK.set(Box::new(f)).ok();
 }
 
-#[cfg(not(target_arch = "wasm32"))]
+#[cfg(not(any(target_arch = "wasm32", target_os = "ios")))]
 pub(crate) fn starting() {
     WAITING.store(true, Ordering::Release);
     if let Some(hook) = HOOK.get() { hook(GpuEvent::Starting); }
@@ -46,7 +46,7 @@ pub(crate) fn presented() {
     }
 }
 
-#[cfg(test)]
+#[cfg(all(test, not(target_os = "ios")))]
 mod tests {
     use super::*;
     use std::sync::Mutex;

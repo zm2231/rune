@@ -73,13 +73,13 @@ pub(crate) enum GpuFailureKind {
     /// `Device::set_device_lost_callback` fired (`Unknown` or `Destroyed` while armed).
     DeviceLost,
     /// D3D12 `ID3D12Device::GetDeviceRemovedReason` reported removal before wgpu's callback ran.
-    #[cfg(not(target_arch = "wasm32"))]
+    #[cfg(not(any(target_arch = "wasm32", target_os = "ios")))]
     DeviceRemoved,
     /// Uncaptured `wgpu::Error` (`Validation`, `OutOfMemory`, or `Internal`).
     #[cfg(not(target_arch = "wasm32"))]
     UncapturedError,
     /// Initial GPU/surface creation failed in `Host::try_create`.
-    #[cfg(not(target_arch = "wasm32"))]
+    #[cfg(not(any(target_arch = "wasm32", target_os = "ios")))]
     InitFailed,
     /// Same-device surface recreation or `configure_checked` failed unrecoverably.
     #[cfg(not(any(target_arch = "wasm32", target_os = "ios")))]
@@ -96,6 +96,7 @@ pub(crate) enum LatchState {
     /// Temporarily detached immediately before an intentional clean GPU drop
     /// (`release_gpu_when_closed` or normal quit) so wgpu's drop-triggered
     /// `DeviceLostReason::Destroyed` never falsely latches a healthy close/reopen.
+    #[cfg(not(target_os = "ios"))]
     Detached,
     /// Permanently latched on the first failure; never overwritten and never re-armed.
     Failed {
@@ -121,8 +122,10 @@ pub(crate) enum LatchEvent {
         message: String,
     },
     /// Host is intentionally dropping a healthy GPU device (`release_gpu_when_closed` or quit).
+    #[cfg(not(target_os = "ios"))]
     Detach,
     /// Host attached a fresh healthy GPU device after a clean detach.
+    #[cfg(not(target_os = "ios"))]
     Rearm,
 }
 
@@ -247,12 +250,16 @@ pub(crate) fn step(state: &mut LatchState, event: LatchEvent) -> Effects<LatchEf
         // Terminal state: first failure wins permanently; ignore every subsequent event.
         (LatchState::Failed { .. }, _) => Effects::none(),
         // Intentional clean release ignores drop-triggered Destroyed callbacks.
+        #[cfg(not(target_os = "ios"))]
         (LatchState::Detached, LatchEvent::DeviceLost { destroyed: true, .. }) => Effects::none(),
+        #[cfg(not(target_os = "ios"))]
         (LatchState::Detached, LatchEvent::Rearm) => {
             *state = LatchState::Armed;
             Effects::none()
         }
+        #[cfg(not(target_os = "ios"))]
         (LatchState::Detached, LatchEvent::Detach) => Effects::none(),
+        #[cfg(not(target_os = "ios"))]
         (LatchState::Detached, LatchEvent::DeviceLost { destroyed: false, message }) => {
             *state = LatchState::Failed {
                 kind: GpuFailureKind::DeviceLost,
@@ -260,6 +267,7 @@ pub(crate) fn step(state: &mut LatchState, event: LatchEvent) -> Effects<LatchEf
             };
             Effects::one(LatchEffect::Wake)
         }
+        #[cfg(not(target_os = "ios"))]
         (LatchState::Detached, LatchEvent::Failure { kind, message }) => {
             *state = LatchState::Failed {
                 kind,
@@ -267,10 +275,12 @@ pub(crate) fn step(state: &mut LatchState, event: LatchEvent) -> Effects<LatchEf
             };
             Effects::one(LatchEffect::Wake)
         }
+        #[cfg(not(target_os = "ios"))]
         (LatchState::Armed, LatchEvent::Detach) => {
             *state = LatchState::Detached;
             Effects::none()
         }
+        #[cfg(not(target_os = "ios"))]
         (LatchState::Armed, LatchEvent::Rearm) => Effects::none(),
         (LatchState::Armed, LatchEvent::DeviceLost { message, .. }) => {
             *state = LatchState::Failed {
@@ -296,10 +306,12 @@ pub(crate) fn truncate_reason(message: &str, kind: GpuFailureKind) -> String {
         return match kind {
             GpuFailureKind::DeviceLost => "the GPU device was lost".into(),
             #[cfg(not(target_arch = "wasm32"))]
+            #[cfg(not(any(target_arch = "wasm32", target_os = "ios")))]
             GpuFailureKind::DeviceRemoved => "the GPU device was removed".into(),
             #[cfg(not(target_arch = "wasm32"))]
             GpuFailureKind::UncapturedError => "an uncaptured GPU error occurred".into(),
             #[cfg(not(target_arch = "wasm32"))]
+            #[cfg(not(any(target_arch = "wasm32", target_os = "ios")))]
             GpuFailureKind::InitFailed => "GPU initialization failed".into(),
             #[cfg(not(any(target_arch = "wasm32", target_os = "ios")))]
             GpuFailureKind::SurfaceFailed => "GPU surface configuration failed".into(),
@@ -371,7 +383,7 @@ impl GpuLossLatch {
         let guard = self.state.lock().unwrap_or_else(|e| e.into_inner());
         match &*guard {
             LatchState::Failed { message, .. } => Some(message.clone()),
-            LatchState::Armed | LatchState::Detached => None,
+            _ => None,
         }
     }
 
@@ -384,7 +396,7 @@ impl GpuLossLatch {
         let guard = self.state.lock().unwrap_or_else(|e| e.into_inner());
         match &*guard {
             LatchState::Failed { kind, .. } => Some(*kind),
-            LatchState::Armed | LatchState::Detached => None,
+            _ => None,
         }
     }
 
@@ -407,11 +419,13 @@ impl GpuLossLatch {
     }
 
     /// Marks the active device intentionally detached before dropping it on clean close or quit.
+    #[cfg(not(target_os = "ios"))]
     pub(crate) fn detach(&self) {
         let _ = self.apply(LatchEvent::Detach);
     }
 
     /// Re-arms the latch after a fresh healthy device is attached following a clean detach.
+    #[cfg(not(target_os = "ios"))]
     pub(crate) fn rearm(&self) {
         let _ = self.apply(LatchEvent::Rearm);
     }
@@ -425,7 +439,7 @@ impl GpuLossLatch {
                     self.failed.store(true, Ordering::Release);
                     Some(message.clone())
                 }
-                LatchState::Armed | LatchState::Detached => None,
+                _ => None,
             };
             (effects, failed_reason)
         };
@@ -509,8 +523,8 @@ impl<S: 'static> crate::App<S> {
 }
 
 impl<S: 'static> crate::AppHandle<S> {
-    /// App-attributed form of [`crate::warm_gpu_with`] on Windows and Linux (no-op on macOS and
-    /// `wasm32`).
+    /// App-attributed form of [`crate::warm_gpu_with`] on Windows and Linux (no-op on macOS, iOS
+    /// and `wasm32`).
     ///
     /// Under [`GpuLossPolicy::Recover`] (the default), behaves like [`crate::warm_gpu_with`]:
     /// warms a GPU device on a background thread and runs `prepare` with the new or live
@@ -545,7 +559,7 @@ impl<S: 'static> crate::AppHandle<S> {
         features: wgpu::Features,
         prepare: impl FnOnce(&wgpu::Device) + Send + 'static,
     ) {
-        #[cfg(not(any(target_os = "macos", target_arch = "wasm32")))]
+        #[cfg(not(any(target_os = "macos", target_arch = "wasm32", target_os = "ios")))]
         {
             let owner = self.shared.core.gpu_loss_latch();
             if owner.as_ref().is_some_and(|l| l.is_failed()) {
@@ -553,7 +567,7 @@ impl<S: 'static> crate::AppHandle<S> {
             }
             crate::render::warmup::warm_gpu_with_owner(features, owner, Box::new(prepare));
         }
-        #[cfg(any(target_os = "macos", target_arch = "wasm32"))]
+        #[cfg(any(target_os = "macos", target_arch = "wasm32", target_os = "ios"))]
         let _ = (features, prepare);
     }
 }

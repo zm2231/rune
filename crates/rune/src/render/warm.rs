@@ -12,11 +12,9 @@
 use super::{
     Gpu, Renderer,
     loss_latch::{GpuFailureKind, GpuLossLatch},
-    warm_machine::{Clock, SlotHandle, SystemClock, WarmSlot},
+    warm_machine::{Clock, ShutdownOutcome, SlotHandle, SystemClock, WarmSlot},
     warmup::WarmRenderer,
 };
-#[cfg(not(target_os = "ios"))]
-use super::warm_machine::ShutdownOutcome;
 use std::sync::{Arc, Mutex, Weak};
 use std::time::Duration;
 
@@ -35,7 +33,6 @@ const FORMAT: wgpu::TextureFormat = wgpu::TextureFormat::Bgra8Unorm;
 /// [`GpuLossLatch`] for [`crate::AppHandle::warm_gpu_with`].
 pub(super) struct Warmed {
     pub(super) gpu: Option<Gpu>,
-    #[cfg_attr(target_os = "ios", allow(dead_code))]
     pub(super) renderer: Option<WarmRenderer>,
     pub(super) owner: Option<Arc<GpuLossLatch>>,
     /// Set to `true` only when `take_from_slot` unpacks this payload. Any other drop (clean
@@ -69,7 +66,6 @@ fn lock<T>(mutex: &Mutex<T>) -> std::sync::MutexGuard<'_, T> {
 }
 
 /// Some surface draws with `gpu`: a warm-up while it lives would make a second device.
-#[cfg(not(target_os = "ios"))]
 pub(crate) fn surface_gpu(gpu: &Arc<Gpu>) {
     *lock(&LIVE) = Arc::downgrade(gpu);
 }
@@ -382,7 +378,6 @@ fn make_owned(features: wgpu::Features, owner: Option<Arc<GpuLossLatch>>) -> Opt
 /// waiting, polls and trips its owner latch before returning `None` so the owning surface refuses
 /// fallback device creation. On healthy take, detaches the warm-up's latch registration before
 /// transferring ownership to the taking surface.
-#[cfg(not(target_os = "ios"))]
 pub(super) fn take_from_slot<C: Clock + 'static>(slot: &WarmSlot<Warmed, C>) -> Option<(Gpu, Renderer)> {
     let mut warmed = slot.take()?;
     warmed.claimed = true;
@@ -412,7 +407,6 @@ pub(super) fn take_from_slot<C: Clock + 'static>(slot: &WarmSlot<Warmed, C>) -> 
 
 /// What `warm` made, waiting for it if it's still making it. A device that died while it waited
 /// trips any owning `Terminal` latch and is dropped.
-#[cfg(not(target_os = "ios"))]
 pub(super) fn take() -> Option<(Gpu, Renderer)> {
     take_from_slot(&SLOT)
 }
@@ -427,21 +421,18 @@ pub(super) fn discard() {
 
 /// Non-blocking early cancellation called as soon as `Windows::exiting` starts so in-flight
 /// warm-up stops scheduling follow-up work while windows tear down.
-#[cfg(not(target_os = "ios"))]
 pub(super) fn cancel() {
     SLOT.cancel();
 }
 
 /// Exit-time shutdown: cancels any in-flight warm-up and waits up to `timeout` for every
 /// tracked worker thread to finish.
-#[cfg(not(target_os = "ios"))]
 pub(super) fn shutdown(timeout: Duration) -> ShutdownOutcome {
     SLOT.shutdown(timeout)
 }
 
 /// Re-opens the global warm slot after a clean exit shutdown (used when another `App::run`
 /// starts in the same process).
-#[cfg(not(target_os = "ios"))]
 pub(super) fn reopen() {
     SLOT.reopen();
 }

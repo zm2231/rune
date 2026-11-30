@@ -371,12 +371,13 @@ pub(crate) fn park_gpu(gpu: super::Gpu, renderer: super::Renderer) {
 /// it's still working; unclaimed, they go half a minute after the last call. Does nothing while a
 /// surface's device lives. `features` are the ones that surface's compositor asks for
 /// (`Compositor::features`); a device without them isn't taken. Windows and Linux; on macOS
-/// use `prewarm_gpu`. On Windows, the first call in a process also makes the DX12-or-Vulkan
-/// choice on its thread. Cheap to call often, from any thread.
+/// use `prewarm_gpu`, and on iOS `embed::prewarm`; elsewhere it does nothing. On Windows, the
+/// first call in a process also makes the DX12-or-Vulkan choice on its thread. Cheap to call
+/// often, from any thread.
 pub fn warm_gpu(features: wgpu::Features) {
-    #[cfg(not(any(target_os = "macos", target_arch = "wasm32")))]
+    #[cfg(not(any(target_os = "macos", target_arch = "wasm32", target_os = "ios")))]
     super::prewarm::warm(features, None);
-    #[cfg(any(target_os = "macos", target_arch = "wasm32"))]
+    #[cfg(any(target_os = "macos", target_arch = "wasm32", target_os = "ios"))]
     let _ = features;
 }
 
@@ -384,14 +385,14 @@ pub fn warm_gpu(features: wgpu::Features) {
 /// with: an app makes its own pipelines there, off the UI thread, for its compositor to find.
 /// On Windows, its first call in a process also makes the DX12-or-Vulkan choice on that thread.
 pub fn warm_gpu_with(features: wgpu::Features, prepare: impl FnOnce(&wgpu::Device) + Send + 'static) {
-    #[cfg(not(any(target_os = "macos", target_arch = "wasm32")))]
+    #[cfg(not(any(target_os = "macos", target_arch = "wasm32", target_os = "ios")))]
     super::prewarm::warm(features, Some(Box::new(prepare)));
-    #[cfg(any(target_os = "macos", target_arch = "wasm32"))]
+    #[cfg(any(target_os = "macos", target_arch = "wasm32", target_os = "ios"))]
     let _ = (features, prepare);
 }
 
 /// App-attributed form of [`warm_gpu_with`] used by [`crate::AppHandle::warm_gpu_with`].
-#[cfg(not(any(target_os = "macos", target_arch = "wasm32")))]
+#[cfg(not(any(target_os = "macos", target_arch = "wasm32", target_os = "ios")))]
 pub(crate) fn warm_gpu_with_owner(
     features: wgpu::Features,
     owner: Option<std::sync::Arc<super::loss_latch::GpuLossLatch>>,

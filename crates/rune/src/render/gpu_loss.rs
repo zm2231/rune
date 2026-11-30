@@ -89,7 +89,7 @@ impl GpuCallbacks {
     /// Uses multiset registration so multiple owners sharing one `Arc<GpuLossLatch>` (for example
     /// an app's main window and owned overlay on a pooled `Gpu`) each detach their own hold
     /// independently.
-    #[cfg(not(target_arch = "wasm32"))]
+    #[cfg(not(any(target_arch = "wasm32", target_os = "ios")))]
     pub(crate) fn attach_terminal_latch(
         &self,
         device: &wgpu::Device,
@@ -111,7 +111,7 @@ impl GpuCallbacks {
     /// Removes one registration of `latch` from this GPU's terminal-latch list so a clean release
     /// or park of one window/overlay never suppresses `DeviceLostReason::Destroyed` on sibling
     /// `Terminal` owners still sharing the same `Gpu`.
-    #[cfg(not(target_arch = "wasm32"))]
+    #[cfg(not(any(target_arch = "wasm32", target_os = "ios")))]
     pub(crate) fn detach_terminal_latch(&self, latch: &Arc<super::loss_latch::GpuLossLatch>) {
         let mut list = self.terminal.lock().unwrap_or_else(|e| e.into_inner());
         if let Some(pos) = list.iter().position(|existing| Arc::ptr_eq(existing, latch)) {
@@ -134,12 +134,12 @@ impl GpuCallbacks {
         self.lost.store(true, Ordering::Release);
     }
 
-    #[cfg(not(target_arch = "wasm32"))]
+    #[cfg(not(any(target_arch = "wasm32", target_os = "ios")))]
     pub(crate) fn mark_clean_drop(&self) {
         self.clean_drop.store(true, Ordering::Release);
     }
 
-    #[cfg(not(target_arch = "wasm32"))]
+    #[cfg(not(any(target_arch = "wasm32", target_os = "ios")))]
     pub(crate) fn notify_removed(&self) {
         self.lost.store(true, Ordering::Release);
         let latches = self.terminal.lock().unwrap_or_else(|e| e.into_inner()).clone();
@@ -324,13 +324,13 @@ impl Gpu {
     pub fn is_lost(&self) -> bool { self.callbacks.is_lost() || self.removal.removed() }
 
     /// Attaches a `GpuLossPolicy::Terminal` latch onto this GPU's shared `GpuCallbacks`.
-    #[cfg(not(target_arch = "wasm32"))]
+    #[cfg(not(any(target_arch = "wasm32", target_os = "ios")))]
     pub(crate) fn attach_terminal_latch(&self, latch: Arc<super::loss_latch::GpuLossLatch>) {
         self.callbacks.attach_terminal_latch(&self.device, latch);
     }
 
     /// Samples Windows D3D12 device removal and latches attached terminal latches immediately.
-    #[cfg(not(target_arch = "wasm32"))]
+    #[cfg(not(any(target_arch = "wasm32", target_os = "ios")))]
     pub(crate) fn sample_removal(&self) -> bool {
         if self.removal.removed() {
             self.callbacks.notify_removed();
@@ -347,7 +347,7 @@ impl Gpu {
     }
 
     /// Removes one registration of `latch` from this GPU's shared callbacks.
-    #[cfg(not(target_arch = "wasm32"))]
+    #[cfg(not(any(target_arch = "wasm32", target_os = "ios")))]
     pub(crate) fn detach_terminal_latch(&self, latch: &Arc<super::loss_latch::GpuLossLatch>) {
         self.callbacks.detach_terminal_latch(latch);
     }
@@ -356,7 +356,7 @@ impl Gpu {
     /// final `Arc` (`is_last_arc == true`), after detaching `latch` from this GPU's callbacks.
     /// When other owners still share this `Gpu`, removes only `latch` without setting the
     /// device-wide `clean_drop` flag so sibling `Terminal` windows still catch `Destroyed`.
-    #[cfg(not(target_arch = "wasm32"))]
+    #[cfg(not(any(target_arch = "wasm32", target_os = "ios")))]
     pub(crate) fn prepare_clean_drop_for(
         &self,
         latch: &Arc<super::loss_latch::GpuLossLatch>,

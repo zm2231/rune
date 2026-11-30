@@ -27,10 +27,10 @@ mod renderer_kind;
 mod pixel_check;
 #[cfg(target_os = "macos")]
 mod prewarm;
-#[cfg(not(any(target_os = "macos", target_arch = "wasm32")))]
+#[cfg(not(any(target_os = "macos", target_arch = "wasm32", target_os = "ios")))]
 #[path = "render/warm.rs"]
 mod prewarm;
-#[cfg(target_arch = "wasm32")]
+#[cfg(any(target_arch = "wasm32", target_os = "ios"))]
 mod prewarm {
     pub(super) fn start() {}
     pub(super) fn discard() {}
@@ -42,7 +42,7 @@ mod upload;
 mod variant;
 #[cfg(any(target_os = "linux", all(test, not(target_arch = "wasm32"))))]
 mod vulkan_icd;
-#[cfg(not(target_arch = "wasm32"))]
+#[cfg(not(any(target_arch = "wasm32", target_os = "ios")))]
 pub(crate) mod warm_machine;
 pub(crate) mod warmup;
 #[cfg(any(target_os = "macos", target_os = "ios"))]

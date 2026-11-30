@@ -9,9 +9,10 @@
 //! the wait gave up would queue more work than the GPU gets through, so every later frame, this
 //! window's and the others' on the device, would reach the screen later still.
 //!
-//! A signal names no frame: one for a frame drawn after a wait gave up can come after the next
-//! frame was presented. The compositor never takes a frame the GPU hasn't finished, so a signal
-//! while the owed frame is unfinished is an earlier frame's, and the owed frame keeps waiting.
+//! A signal names no frame, but each present is signalled once: a frame drawn after its wait gave
+//! up (late) is signalled later, after the next frame was presented, so the signals that come
+//! next are counted against late frames first. The compositor never takes a frame the GPU hasn't
+//! finished, so a signal while the owed frame is unfinished is an earlier frame's too.
 
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -47,9 +48,21 @@ impl Drawn {
 }
 
 /// One surface's swap chain, as its next frame sees it.
+#[derive(Debug)]
+pub(crate) struct Room<W> {
+    queue: Queue<W>,
+    /// Frames drawn after their wait gave up whose signal hasn't come: the next signals are
+    /// theirs, oldest first, before one can be the owed frame's.
+    late: u32,
+}
+
+impl<W> Default for Room<W> {
+    fn default() -> Self { Room { queue: Queue::Free, late: 0 } }
+}
+
 #[derive(Debug, Default)]
-pub(crate) enum Room<W> {
-    /// No frame of ours is queued (none yet, or the swap chain was made again).
+enum Queue<W> {
+    /// No frame of ours is owed (none yet, or the swap chain was made again).
     #[default]
     Free,
     /// A frame was presented, and the GPU says through `Drawn` when it finished it. The next one
@@ -86,36 +99,36 @@ pub(crate) enum Back {
 
 impl<W: Waited> Room<W> {
     /// Whether a wait for the object is registered.
-    pub(crate) fn waiting(&self) -> bool { matches!(self, Room::Waiting(..)) }
+    pub(crate) fn waiting(&self) -> bool { matches!(self.queue, Queue::Waiting(..)) }
 
     /// The frame about to draw takes the swap chain's room, or waits for it. `object` is the swap
     /// chain's, none once it has none. A free swap chain first drains counts no frame of ours is
-    /// owed (its first, a frame drawn after a wait gave up), which would let the next frame
-    /// through before the compositor took this one. A wait stays registered across an in-place
-    /// `ResizeBuffers`, whose kernel semaphore and count survive. `poll_gpu` drives the device's
-    /// callbacks without waiting, so `Drawn` is current when a signal is weighed.
+    /// owed (its first, a late frame's), which would let the next frame through before the
+    /// compositor took this one. A wait stays registered across an in-place `ResizeBuffers`,
+    /// whose kernel semaphore and count survive. `poll_gpu` drives the device's callbacks without
+    /// waiting, so `Drawn` is current when a signal is weighed.
     pub(crate) fn take<O: Waitable<Wait = W>>(&mut self, object: Option<&O>, poll_gpu: impl FnOnce()) -> Take {
         let Some(object) = object else {
-            *self = Room::Free;
+            self.reset();
             return Take::Draw;
         };
-        match std::mem::take(self) {
-            Room::Free => {
-                drain(object);
+        match std::mem::take(&mut self.queue) {
+            Queue::Free => {
+                self.drain(object);
                 Take::Draw
             }
-            Room::Waiting(wait, drawn) => {
-                *self = Room::Waiting(wait, drawn);
+            Queue::Waiting(wait, drawn) => {
+                self.queue = Queue::Waiting(wait, drawn);
                 Take::Later
             }
-            Room::Owed(drawn) => {
-                if object.poll() && finished(&drawn, poll_gpu) {
-                    drain(object);
+            Queue::Owed(drawn) => {
+                if self.owed_signalled(object, &drawn, poll_gpu) {
+                    self.drain(object);
                     return Take::Taken;
                 }
                 match object.wait() {
                     Some(wait) => {
-                        *self = Room::Waiting(wait, drawn);
+                        self.queue = Queue::Waiting(wait, drawn);
                         Take::Later
                     }
                     None => Take::Draw,
@@ -125,20 +138,26 @@ impl<W: Waited> Room<W> {
     }
 
     /// The registered wait came back. The caller polls the device first, so `Drawn` is current.
+    /// A signal the wait took that belongs to a late frame, or that came while the owed frame is
+    /// unfinished, leaves it owed.
     pub(crate) fn came_back(&mut self) -> Back {
-        match std::mem::take(self) {
-            Room::Waiting(wait, drawn) if wait.timed_out() && !drawn.done() => {
-                *self = Room::Owed(drawn);
+        match std::mem::take(&mut self.queue) {
+            Queue::Waiting(wait, drawn) if wait.timed_out() && !drawn.done() => {
+                self.queue = Queue::Owed(drawn);
                 Back::Again
             }
-            Room::Waiting(wait, _) if wait.timed_out() => Back::GaveUp,
-            Room::Waiting(_, drawn) if !drawn.done() => {
-                *self = Room::Owed(drawn);
+            Queue::Waiting(wait, _) if wait.timed_out() => {
+                self.late += 1;
+                Back::GaveUp
+            }
+            Queue::Waiting(_, drawn) if self.late > 0 || !drawn.done() => {
+                self.late = self.late.saturating_sub(1);
+                self.queue = Queue::Owed(drawn);
                 Back::Again
             }
-            Room::Waiting(..) => Back::Taken,
+            Queue::Waiting(..) => Back::Taken,
             other => {
-                *self = other;
+                self.queue = other;
                 Back::Stale
             }
         }
@@ -147,10 +166,11 @@ impl<W: Waited> Room<W> {
     /// Whether the compositor has taken the owed frame, asked without registering a wait; the
     /// next frame then draws at once. `poll_gpu` as for `take`.
     pub(crate) fn poll_taken<O: Waitable<Wait = W>>(&mut self, object: Option<&O>, poll_gpu: impl FnOnce()) -> bool {
-        let (Room::Owed(drawn), Some(object)) = (&*self, object) else { return false };
-        if !object.poll() || !finished(drawn, poll_gpu) { return false; }
-        drain(object);
-        *self = Room::Free;
+        let (Queue::Owed(drawn), Some(object)) = (&self.queue, object) else { return false };
+        let drawn = drawn.clone();
+        if !self.owed_signalled(object, &drawn, poll_gpu) { return false; }
+        self.drain(object);
+        self.queue = Queue::Free;
         true
     }
 
@@ -158,29 +178,43 @@ impl<W: Waited> Room<W> {
     #[must_use]
     pub(crate) fn presented(&mut self) -> Drawn {
         let drawn = Drawn::default();
-        *self = Room::Owed(drawn.clone());
+        self.queue = Queue::Owed(drawn.clone());
         drawn
     }
 
     /// The swap chain was configured in place (`ResizeBuffers`): on success it is the same swap
-    /// chain and keeps its object and count, so an owed frame stays owed; on failure the swap
-    /// chain is gone.
+    /// chain and keeps its object and count, so an owed frame stays owed, but presents it
+    /// discarded may never signal, so no late signal is expected; on failure the swap chain is
+    /// gone.
     pub(crate) fn reconfigured(&mut self, ok: bool) {
-        if !ok { self.reset(); }
+        if ok { self.late = 0; } else { self.reset(); }
     }
 
     /// The swap chain was replaced or dropped: nothing of ours is queued on it.
-    pub(crate) fn reset(&mut self) { *self = Room::Free; }
-}
+    pub(crate) fn reset(&mut self) { *self = Room::default(); }
 
-fn finished(drawn: &Drawn, poll_gpu: impl FnOnce()) -> bool {
-    if !drawn.done() { poll_gpu(); }
-    drawn.done()
-}
+    /// Takes the object's counts until one is the owed frame's: late frames' signals come first,
+    /// and one while the owed frame is unfinished is an earlier frame's.
+    fn owed_signalled<O: Waitable>(&mut self, object: &O, drawn: &Drawn, poll_gpu: impl FnOnce()) -> bool {
+        let mut poll_gpu = Some(poll_gpu);
+        for _ in 0..MAX_DRAIN {
+            if !object.poll() { return false; }
+            if self.late > 0 {
+                self.late -= 1;
+                continue;
+            }
+            if !drawn.done() && let Some(poll) = poll_gpu.take() { poll(); }
+            if drawn.done() { return true; }
+        }
+        false
+    }
 
-fn drain<O: Waitable>(object: &O) {
-    for _ in 0..MAX_DRAIN {
-        if !object.poll() { break; }
+    /// Counts no owed frame waits on: late frames' signals, or a new swap chain's own.
+    fn drain<O: Waitable>(&mut self, object: &O) {
+        for _ in 0..MAX_DRAIN {
+            if !object.poll() { break; }
+            self.late = self.late.saturating_sub(1);
+        }
     }
 }
 

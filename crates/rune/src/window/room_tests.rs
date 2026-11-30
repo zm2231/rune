@@ -120,3 +120,36 @@ fn a_late_signal_for_a_frame_drawn_after_a_wait_gave_up_is_not_the_next_frames()
     object.signal();
     assert_eq!(room.take(Some(&object), || {}), Take::Taken);
 }
+
+fn late_then_finished(object: &Object) -> Room<Wait> {
+    let mut room = Room::default();
+    room.presented().finish();
+    assert_eq!(room.take(Some(object), || {}), Take::Later);
+    object.timed_out.set(true);
+    assert_eq!(room.came_back(), Back::GaveUp);
+    assert_eq!(room.take(Some(object), || {}), Take::Draw, "nothing came yet to drain");
+    room.presented().finish();
+    object.timed_out.set(false);
+    room
+}
+
+#[test]
+fn a_late_signal_after_the_next_frame_finished_is_still_the_late_frames() {
+    let object = Object::default();
+    let mut room = late_then_finished(&object);
+    object.signal();
+    assert!(!room.poll_taken(Some(&object), || {}), "the late frame's signal");
+    object.signal();
+    assert!(room.poll_taken(Some(&object), || {}), "the next is the frame's own");
+
+    let mut room = late_then_finished(&object);
+    object.signal();
+    assert_eq!(room.take(Some(&object), || {}), Take::Later, "the late frame's signal");
+    assert_eq!(room.came_back(), Back::Taken, "the wait's signal is the frame's own");
+
+    let mut room = late_then_finished(&object);
+    assert_eq!(room.take(Some(&object), || {}), Take::Later);
+    assert_eq!(room.came_back(), Back::Again, "the late frame's signal, taken by the wait");
+    assert_eq!(room.take(Some(&object), || {}), Take::Later);
+    assert_eq!(room.came_back(), Back::Taken);
+}

@@ -1,7 +1,6 @@
 //! The window's controls over the app's titlebar: the macOS traffic lights, the Windows custom
 //! frame and Rune's own frame on Linux (`App::titlebar`), and what they take of it
 //! (`Cx::titlebar_inset`, `Cx::chrome_insets`, the caption buttons drawn over the view).
-#![cfg_attr(target_arch = "wasm32", allow(dead_code))]
 
 #[cfg(not(target_os = "macos"))]
 use winit::dpi::{LogicalSize, PhysicalSize};
@@ -13,6 +12,7 @@ use crate::window::surface::Win;
 
 #[cfg(any(test, all(unix, not(target_os = "macos"), not(target_os = "ios"), not(target_os = "android"))))]
 pub(in crate::window) mod float_on_open;
+#[cfg(any(test, target_os = "macos"))]
 pub(in crate::window) mod full_screen;
 #[cfg(any(test, all(unix, not(target_os = "macos"), not(target_os = "ios"), not(target_os = "android"))))]
 pub(in crate::window) mod linux_wm_state;
@@ -26,7 +26,7 @@ pub(in crate::window) use platform_sync::sync_platform_core;
 
 /// Native titlebar behaviour the framework owns: traffic-light placement, drag regions and the
 /// double-click action. Elsewhere only the portable parts apply.
-#[cfg_attr(not(any(test, target_os = "macos")), allow(dead_code))]
+#[cfg(any(test, target_os = "macos"))]
 pub(in crate::window) fn uses_drag_regions(chrome: Chrome, borderless: bool, panel: bool) -> bool {
     chrome.drag_regions && (borderless || chrome.full_size_content) && !panel
 }

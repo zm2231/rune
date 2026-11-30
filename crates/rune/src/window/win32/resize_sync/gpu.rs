@@ -413,9 +413,6 @@ pub(crate) struct SharedDragTarget {
     pub(crate) wgpu_texture: wgpu::Texture,
     pub(crate) view: wgpu::TextureView,
     pub(crate) d3d11_texture: ID3D11Texture2D,
-    /// Allocated capacity `(width, height)` in pixels (`>= frame_size`).
-    #[cfg(test)]
-    pub(crate) size: (u32, u32),
     pub(crate) format: wgpu::TextureFormat,
     #[cfg(test)]
     pub(super) dxgi_format: DXGI_FORMAT,
@@ -471,8 +468,6 @@ impl SharedDragTarget {
             wgpu_texture,
             view,
             d3d11_texture,
-            #[cfg(test)]
-            size,
             format,
             #[cfg(test)]
             dxgi_format,

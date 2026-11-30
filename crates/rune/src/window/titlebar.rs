@@ -125,7 +125,7 @@ impl TitlebarSet {
     /// Whether the window draws another titlebar for this set than it did for `before`, over
     /// the app's `base`. A view that sets the titlebar the window opened with changes nothing,
     /// and without `App::titlebar` nothing the view sets applies.
-    #[cfg_attr(not(any(test, target_os = "macos")), allow(dead_code))]
+    #[cfg(any(test, target_os = "macos"))]
     pub(crate) fn changes(self, before: TitlebarSet, base: Option<Titlebar>) -> bool {
         base.is_some_and(|base| self.over(base) != before.over(base))
     }
@@ -276,14 +276,15 @@ impl std::ops::Deref for Buttons {
 /// Where the pointer is with the caption buttons. The system answers presses on them as
 /// non-client hits, so the buttons see neither hover nor press as pointer events: the window
 /// procedure keeps this, and the buttons draw from it.
-#[cfg_attr(not(target_os = "windows"), allow(dead_code))]
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub(crate) enum CaptionState {
     #[default]
     Idle,
     /// Over `button` with no press.
+    #[cfg_attr(not(target_os = "windows"), allow(dead_code))]
     Hovered(CaptionButton),
     /// A press began on `button`; `over` while the pointer is still on it. Releasing there acts.
+    #[cfg_attr(not(target_os = "windows"), allow(dead_code))]
     Pressed { button: CaptionButton, over: bool },
 }
 
@@ -324,7 +325,7 @@ impl Caption {
     /// `layout`'s buttons, at the left when the layout puts them there (the right, in an app
     /// that reads right to left), the ones the compositor allows, and resize edges along the
     /// sides that are free while the window floats.
-    #[cfg_attr(not(all(unix, not(target_os = "macos"), not(target_os = "ios"), not(target_os = "android"))), allow(dead_code))]
+    #[cfg(any(test, all(unix, not(target_os = "macos"), not(target_os = "ios"), not(target_os = "android"))))]
     pub(crate) fn own_frame(height: f32, layout: linux::ButtonLayout, window: linux::WindowState) -> Self {
         let floats = window.resizable && !window.maximized && !window.full_screen;
         let free = |tiled: bool| floats && !tiled;
@@ -370,7 +371,7 @@ impl Caption {
     /// The buttons' rects, in [`Caption::buttons`]' order, in points from the window's top-left for
     /// a window `width` points wide at `scale`: each a whole number of pixels, flush with the right
     /// edge, or the left one mirrored (Close leftmost).
-    #[cfg_attr(not(target_os = "windows"), allow(dead_code))]
+    #[cfg(target_os = "windows")]
     pub(crate) fn rects(&self, width: f32, scale: f32) -> impl Iterator<Item = (CaptionButton, [f32; 4])> + use<> {
         let (w, h) = caption::size(self.height, scale);
         let buttons = self.buttons();
@@ -380,7 +381,7 @@ impl Caption {
 
     /// The enabled button at (x, y), in points from the window's top-left, in a window `width`
     /// points wide at `scale`.
-    #[cfg_attr(not(target_os = "windows"), allow(dead_code))]
+    #[cfg(target_os = "windows")]
     pub(crate) fn hit(&self, width: f32, scale: f32, (x, y): (f32, f32)) -> Option<CaptionButton> {
         self.rects(width, scale)
             .find(|(_, [rx, ry, rw, rh])| x >= *rx && x < rx + rw && y >= *ry && y < ry + rh)

@@ -103,7 +103,7 @@ impl ColorScheme {
 
     /// AppKit `NSAppearanceName` corresponding to this scheme, or `None` for `System`
     /// (passing `nil` to `setAppearance:` so AppKit inherits the enclosing or OS appearance).
-    #[cfg_attr(not(any(target_os = "macos", test)), allow(dead_code))]
+    #[cfg(any(test, target_os = "macos"))]
     pub(crate) const fn macos_appearance_name(self) -> Option<&'static str> {
         match self {
             ColorScheme::System => None,

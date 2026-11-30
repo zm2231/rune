@@ -173,7 +173,6 @@ impl WindowHandle {
         queued.into_iter().map(|request| request(0)).collect()
     }
 
-    #[cfg_attr(not(any(feature = "tooling", debug_assertions)), allow(dead_code))]
     pub(crate) fn headless_pending(&self) -> bool {
         matches!(&*crate::sync::lock_unpoisoned(&self.native.route), Route::Unbound { queued } if !queued.is_empty())
     }

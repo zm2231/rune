@@ -67,11 +67,9 @@ pub(in crate::window) struct Host {
     /// Centre the window on its screen at initial creation (`App::centered`).
     pub(in crate::window) centered: bool,
     pub(in crate::window) placement: Option<crate::windows::PlaceRequest>,
-    #[cfg_attr(not(target_os = "macos"), allow(dead_code))]
     pub(in crate::window) macos_window: crate::MacWindowOptions,
     #[cfg_attr(not(target_os = "windows"), allow(dead_code))]
     pub(in crate::window) windows_window: crate::WindowsWindowOptions,
-    #[cfg_attr(not(any(target_os = "windows", target_os = "macos")), allow(dead_code))]
     pub(in crate::window) exclude_from_capture: Option<bool>,
     /// Per-window native color scheme (`App::color_scheme`, `Tx::set_color_scheme`,
     /// `WindowHandle::set_color_scheme`), retained across native window recreation.
@@ -201,7 +199,6 @@ pub(in crate::window) struct Host {
     /// link asks the window server three times (about 2,000 µs).
     #[cfg(target_os = "macos")]
     pub(in crate::window) pacing_waits: bool,
-    #[cfg_attr(target_os = "macos", allow(dead_code))]
     pub(in crate::window) wayland: bool,
     /// The frame moving or jumping to where a handler asked (`stepping::FrameMove`).
     pub(in crate::window) frame_move: Option<stepping::FrameMove>,

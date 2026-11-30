@@ -3,19 +3,19 @@
 //! `panic_cannot_unwind`, and re-raises the original panic once `event_loop.run_app` returns.
 
 use std::any::Any;
+#[cfg(test)]
 use std::panic::{AssertUnwindSafe, catch_unwind};
 
-#[cfg_attr(target_arch = "wasm32", allow(dead_code))]
 pub(super) type PanicPayload = Box<dyn Any + Send + 'static>;
 
 /// Holds the first panic caught at an event-loop callback boundary until `run_app` returns.
-#[cfg_attr(not(any(test, target_os = "macos")), allow(dead_code))]
+#[cfg(any(test, target_os = "macos"))]
 #[derive(Default)]
 pub(super) struct PanicTrap {
     payload: Option<PanicPayload>,
 }
 
-#[cfg_attr(not(any(test, target_os = "macos")), allow(dead_code))]
+#[cfg(any(test, target_os = "macos"))]
 impl PanicTrap {
     /// Whether a panic has already been captured; later callbacks and `exiting` skip work.
     #[inline]
@@ -35,8 +35,8 @@ impl PanicTrap {
 
     /// Runs `f` unless a panic was already captured. If `f` panics, stores the first payload
     /// and invokes `on_panic` (typically `event_loop.exit()`).
-    #[cfg_attr(not(test), allow(dead_code))]
     #[inline]
+    #[cfg(test)]
     pub(super) fn guard(&mut self, on_panic: impl FnOnce(), f: impl FnOnce()) {
         if self.payload.is_some() {
             return;
@@ -56,7 +56,7 @@ impl PanicTrap {
 /// `NSModalPanelRunLoopMode`) where `event_loop.exit()` cannot return from `[NSApp run]` on its
 /// own without waiting for the tracking or modal loop to finish. `None` (during launch before the
 /// run loop starts) and `kCFRunLoopDefaultMode` can exit normally.
-#[cfg_attr(not(any(test, target_os = "macos")), allow(dead_code))]
+#[cfg(any(test, target_os = "macos"))]
 pub(super) fn is_nested_run_loop_mode(mode: Option<&str>) -> bool {
     matches!(mode, Some(mode) if mode != "kCFRunLoopDefaultMode")
 }

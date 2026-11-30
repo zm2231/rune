@@ -312,16 +312,9 @@ fn grow_capacity_reuses_within_bounds_and_clamps_to_max_dim() {
     assert_eq!(grow_capacity(Some(cap), (320, 200), 16_384, true), (320, 200));
 }
 
-#[allow(dead_code)]
-struct PresentedStep {
-    copy: (u32, u32),
-    cap: (u32, u32),
-    ready: u64,
-}
-
 #[derive(Default)]
 struct FakeSeam {
-    presents: Vec<PresentedStep>,
+    presents: usize,
     dcomp_detached: bool,
     valid_rects_active: bool,
     swap_chain_live: bool,
@@ -340,7 +333,7 @@ impl DragSeam for FakeSeam {
         self.swap_chain_live = true;
         let (pixels, release_value) = drag.readback_via_d3d11(target, copy_size, ready_value)?;
         self.last_pixels = pixels;
-        self.presents.push(PresentedStep { copy: copy_size, cap: target.size, ready: ready_value });
+        self.presents += 1;
         Ok(release_value)
     }
 

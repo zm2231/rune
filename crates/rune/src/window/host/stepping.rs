@@ -37,13 +37,13 @@ pub(in crate::window) enum FrameMove {
 
 impl FrameMove {
     /// The frame animating to a new size (macOS).
-    #[cfg_attr(not(target_os = "macos"), allow(dead_code))]
+    #[cfg(any(test, target_os = "macos"))]
     pub(in crate::window) fn animating(anim: crate::window::frame::FrameAnim, origin: [f32; 2]) -> Self {
         FrameMove::Moving { anim, origin }
     }
 
     /// The frame jumping to `size` at once (elsewhere), which its `Resized` announces.
-    #[cfg_attr(target_os = "macos", allow(dead_code))]
+    #[cfg(any(test, not(target_os = "macos")))]
     pub(in crate::window) fn jumped(size: (f32, f32)) -> Self { FrameMove::Jumped { size } }
 
     /// Whether the frame is animating to a new frame. A jump names the one `Resized` it causes,
@@ -100,7 +100,7 @@ pub(in crate::window) fn take_clamped_frame_request(
 /// resizes the surface via `resize_surface`, and updates the runtime viewport with
 /// `step_viewport` when the window asked for this size or `set_viewport` otherwise. Returns
 /// whether the surface or viewport changed.
-#[cfg_attr(target_os = "macos", allow(dead_code))]
+#[cfg(any(test, not(target_os = "macos")))]
 pub(in crate::window) fn apply_immediate_resize(
     rt: &mut crate::runtime::RuntimeCore,
     frame_move: &mut Option<FrameMove>,

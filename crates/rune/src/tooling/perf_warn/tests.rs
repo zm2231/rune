@@ -512,8 +512,6 @@ fn old_wake_at_deadlines_coming_due_on_frames_the_caller_draws_are_no_loop() {
     fn view(_: &Minute, _: &mut Cx<Minute>) -> El {
         col().size(200.0, 200.0).child(row().size(20.0, 20.0).fill(crate::Color::WHITE))
     }
-    // The poll wakes at the next minute of a wall clock that runs 30 ms for each 1/60 s frame,
-    // so each poll asks for an earlier `wake_at` and the old ones still come due after it.
     let mut rt = titled(Minute { wall: 50.0, armed: None }, view, "wall-minute", |m, clock, tx| {
         m.wall += 0.03;
         let due = clock + ((m.wall / 60.0).floor() * 60.0 + 60.0 - m.wall);
@@ -526,5 +524,28 @@ fn old_wake_at_deadlines_coming_due_on_frames_the_caller_draws_are_no_loop() {
         due
     }).count();
     assert!(due > 1000, "old deadlines come due on most frames: {due}");
+    let log = take_log();
+    assert_eq!(log.len(), 1, "no idle-loop warning, one naming the poll: {log:?}");
+    assert!(log[0].contains("poll moved its wake_at to a new time on every run"), "{}", log[0]);
+}
+
+#[test]
+fn a_poll_that_keeps_its_wake_at_or_asks_once_when_arming_stays_quiet() {
+    let _clock = FakeStallClock::new();
+    take_log();
+    let mut rt = titled(0u32, still, "fixed-due", |n, clock, tx| {
+        *n += 1;
+        tx.wake_at((clock / 0.5).floor() * 0.5 + 0.5);
+        false
+    });
+    for _ in 0..300 { rt.frame(1.0 / 60.0); }
+    let mut rt = titled(0u32, still, "armed-once", |armed, clock, tx| {
+        if clock >= f64::from(*armed) {
+            *armed = clock as u32 + 1;
+            tx.wake_at(f64::from(*armed));
+        }
+        false
+    });
+    for _ in 0..300 { rt.frame(1.0 / 60.0); }
     assert_eq!(take_log(), Vec::<String>::new());
 }

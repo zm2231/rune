@@ -1383,8 +1383,11 @@ Staying fast afterwards is "Fast apps" (`site/src/FastApps.tsx`) and "Smooth scr
   `$RUNE_READY_DIR/<bundle id>.<pid>` (the main bundle's identifier on macOS, else the executable's name) right
   after its first `on_ready` returns, and removes it when it exits normally. It's one line of JSON,
   `{"pid":123,"bundle_id":"com.example.app","ready_ms":412,"rune":"0.1.0"}`, with `ready_ms` counted from the
-  process's start; the directory is made 0700 if it's missing. A process killed outright leaves its file, so treat
-  one whose PID isn't running as stale. Without the variable nothing is written.
+  process's start; the directory is made 0700 if it's missing. A window under `GpuLossPolicy::Terminal` whose GPU
+  fails before then never runs `on_ready`, so the file says the process failed instead:
+  `{"pid":123,"bundle_id":"com.example.app","failed_ms":412,"error":"the GPU device was lost","rune":"0.1.0"}`.
+  Only the first of the two is written, so a launcher stops waiting at either and checks `error`. A process killed
+  outright leaves its file, so treat one whose PID isn't running as stale. Without the variable nothing is written.
 - **Keep the first second still.** Rune animates nothing then, so every frame is the app's. Land state that
   arrives right after launch (a system setting, a first network answer) with `tx.instant()`, or don't animate it.
   One settings window's launch fade drew about 85 frames in its first second instead of 4 to 8, and drawing back to

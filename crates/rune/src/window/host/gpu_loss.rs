@@ -94,6 +94,7 @@ impl TerminalLoss {
         let Some(latch) = &self.latch else { return };
         latch.add_wake(Arc::new(move |reason| {
             shared.set_window_error(Some(reason.to_owned()));
+            crate::platform::ready_signal::failed(reason);
             waker();
         }));
     }

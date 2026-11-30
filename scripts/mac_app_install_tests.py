@@ -207,6 +207,9 @@ with Bundle(live) as bundle:
             self.assertFalse(receipt_ready(directory, "com.example.demo", 123))
             receipt.write_text('{"pid": 123, "bundle_id": "com.example.demo"}')
             self.assertTrue(receipt_ready(directory, "com.example.demo", 123))
+            receipt.write_text('{"pid": 123, "bundle_id": "com.example.demo", "error": "the GPU device was lost"}')
+            with self.assertRaisesRegex(RuntimeError, "the GPU device was lost"):
+                receipt_ready(directory, "com.example.demo", 123)
 
     def test_missing_stage_does_not_remove_live_app(self):
         with tempfile.TemporaryDirectory() as tmp:

@@ -34,17 +34,11 @@ static RUN: OnceLock<Instant> = OnceLock::new();
 enum Written {
     /// Neither ready nor failed yet.
     NotYet,
+    Failing { reason: String, ms: u64 },
     /// Settled, with no file to show for it (no `RUNE_READY_DIR`, a failed write), or the file
     /// has been removed.
     NoFile,
     At(PathBuf),
-}
-
-#[cfg(not(target_os = "ios"))]
-#[derive(Clone, Copy, Debug)]
-enum Outcome<'a> {
-    Ready,
-    Failed(&'a str),
 }
 
 /// `run` starts the event loop.
@@ -53,26 +47,25 @@ pub(crate) fn run_starts() { RUN.get_or_init(crate::time::now); }
 
 /// A window's `on_ready` returned. Only the process's first outcome writes the file.
 #[cfg(not(target_os = "ios"))]
-pub(crate) fn ready() { settle(Outcome::Ready) }
+pub(crate) fn ready() { with_process(|written, dir| ready_in(written, dir)) }
 
-#[cfg(all(not(target_os = "ios"), not(test)))]
+#[cfg(not(target_os = "ios"))]
 pub(crate) fn failed(reason: &str) {
-    let owned = reason.to_owned();
-    let spawned = std::thread::Builder::new().name("rune ready signal".into())
-        .spawn(move || settle(Outcome::Failed(&owned)));
-    if spawned.is_err() { settle(Outcome::Failed(reason)); }
+    with_process(|written, _| if *written == Written::NotYet {
+        *written = Written::Failing { reason: reason.to_owned(), ms: age_ms() };
+    })
 }
 
-#[cfg(all(not(target_os = "ios"), test))]
-pub(crate) fn failed(reason: &str) { settle(Outcome::Failed(reason)) }
+#[cfg(not(target_os = "ios"))]
+pub(crate) fn write_failed() { with_process(write_failed_in) }
 
 #[cfg(all(not(target_os = "ios"), not(test)))]
 static WRITTEN: Mutex<Written> = Mutex::new(Written::NotYet);
 
 #[cfg(all(not(target_os = "ios"), not(test)))]
-fn settle(outcome: Outcome<'_>) {
+fn with_process(settle: impl FnOnce(&mut Written, Option<&OsStr>)) {
     let mut written = WRITTEN.lock().unwrap_or_else(|e| e.into_inner());
-    settle_in(&mut written, std::env::var_os(VAR).as_deref(), outcome);
+    settle(&mut written, std::env::var_os(VAR).as_deref());
 }
 
 #[cfg(all(not(target_os = "ios"), test))]
@@ -82,20 +75,32 @@ thread_local! {
 }
 
 #[cfg(all(not(target_os = "ios"), test))]
-fn settle(outcome: Outcome<'_>) {
-    TEST_PROCESS.with_borrow_mut(|(written, dir)| settle_in(written, dir.as_deref(), outcome));
+fn with_process(settle: impl FnOnce(&mut Written, Option<&OsStr>)) {
+    TEST_PROCESS.with_borrow_mut(|(written, dir)| settle(written, dir.as_deref()));
 }
 
 #[cfg(not(target_os = "ios"))]
-fn settle_in(written: &mut Written, dir: Option<&OsStr>, outcome: Outcome<'_>) {
+fn age_ms() -> u64 {
+    crate::tooling::perf_warn::launch::process_age().or_else(|| RUN.get().map(Instant::elapsed)).map_or(0, |age| age.as_millis() as u64)
+}
+
+#[cfg(not(target_os = "ios"))]
+fn ready_in(written: &mut Written, dir: Option<&OsStr>) {
     if *written != Written::NotYet { return; }
-    let Some(dir) = dir.filter(|dir| !dir.is_empty()) else { *written = Written::NoFile; return };
-    let ms = crate::tooling::perf_warn::launch::process_age().or_else(|| RUN.get().map(Instant::elapsed)).map_or(0, |age| age.as_millis() as u64);
-    let signal = Signal { pid: std::process::id(), bundle_id: bundle_id(), ms, error: match outcome {
-        Outcome::Ready => None,
-        Outcome::Failed(reason) => Some(reason.to_owned()),
-    } };
-    *written = match signal.write_in(Some(dir)) {
+    *written = write(dir, age_ms(), None);
+}
+
+#[cfg(not(target_os = "ios"))]
+fn write_failed_in(written: &mut Written, dir: Option<&OsStr>) {
+    let Written::Failing { reason, ms } = written else { return };
+    let (reason, ms) = (std::mem::take(reason), *ms);
+    *written = write(dir, ms, Some(reason));
+}
+
+#[cfg(not(target_os = "ios"))]
+fn write(dir: Option<&OsStr>, ms: u64, error: Option<String>) -> Written {
+    let signal = Signal { pid: std::process::id(), bundle_id: bundle_id(), ms, error };
+    match signal.write_in(dir) {
         Some(Ok(path)) => {
             on_exit();
             Written::At(path)
@@ -107,7 +112,7 @@ fn settle_in(written: &mut Written, dir: Option<&OsStr>, outcome: Outcome<'_>) {
             Written::NoFile
         }
         None => Written::NoFile,
-    };
+    }
 }
 
 /// Removes the file, if this process wrote one. Runs as the event loop returns and at exit.
@@ -127,10 +132,8 @@ pub(crate) fn clear() {
 
 #[cfg(not(target_os = "ios"))]
 fn clear_in(written: &mut Written) {
-    if let Written::At(path) = &*written {
-        std::fs::remove_file(path).ok();
-        *written = Written::NoFile;
-    }
+    if let Written::At(path) = &*written { std::fs::remove_file(path).ok(); }
+    if *written != Written::NotYet { *written = Written::NoFile; }
 }
 
 /// What the file says.

@@ -76,6 +76,8 @@ fn terminal_loss_before_ready_writes_the_ready_file_as_failed() {
     let tl = TerminalLoss::new(GpuLossPolicy::Terminal, None);
     tl.connect_wake(Arc::new(SharedCore::default()), Arc::new(|| {}));
     tl.latch().unwrap().record_failure(GpuFailureKind::InitFailed, "the GPU device was lost");
+    assert!(!dir.exists(), "the callback thread claims the outcome; the UI thread writes it");
+    crate::platform::ready_signal::write_failed();
     assert_eq!(read(&dir)["error"], "the GPU device was lost");
     crate::platform::ready_signal::clear();
     std::fs::remove_dir_all(&dir).ok();

@@ -5,7 +5,6 @@
 //!
 //! Kept outside `platform/web/` (which only builds on `wasm32`) so every transition,
 //! early-use outcome, and idle poll count runs in headless native tests.
-#![cfg_attr(not(test), allow(dead_code))]
 
 use std::time::Duration;
 use crate::machine::{Attempt, Effects, Seq};

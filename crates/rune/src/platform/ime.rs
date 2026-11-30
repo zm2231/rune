@@ -16,20 +16,19 @@ pub(crate) use windows::{sync, take_clauses, take_select};
 
 /// Text an input method inserted directly without marked text during the current key press,
 /// when the platform drops it and emits the raw key instead (macOS).
-#[cfg(not(target_os = "macos"))]
-#[cfg_attr(target_arch = "wasm32", allow(dead_code))]
+#[cfg(not(any(target_os = "macos", target_arch = "wasm32")))]
 pub(crate) fn take_direct_commit(_window: &winit::window::Window) -> Option<String> { None }
 
 /// macOS device-dependent modifier masks from IOKit's `IOLLEvent.h` (`NX_DEVICELALTKEYMASK` and
 /// `NX_DEVICERALTKEYMASK`), matching winit's `lalt_pressed` / `ralt_pressed`.
-#[cfg_attr(not(any(target_os = "macos", test)), allow(dead_code))]
+#[cfg(any(test, target_os = "macos"))]
 pub(crate) const NX_DEVICELALTKEYMASK: usize = 0x0000_0020;
-#[cfg_attr(not(any(target_os = "macos", test)), allow(dead_code))]
+#[cfg(any(test, target_os = "macos"))]
 pub(crate) const NX_DEVICERALTKEYMASK: usize = 0x0000_0040;
 
 /// Whether the active macOS `OptionAsAlt` mode treats the pressed Option key(s) in `flags_bits`
 /// (from `NSEvent::modifierFlags().bits()`) as Alt rather than layout-composed text.
-#[cfg_attr(not(any(target_os = "macos", test)), allow(dead_code))]
+#[cfg(any(test, target_os = "macos"))]
 pub(crate) fn option_as_alt_matches(
     mode: crate::OptionAsAlt,
     alt_pressed: bool,
@@ -47,8 +46,8 @@ pub(crate) fn option_as_alt_matches(
 }
 
 /// Key-down context captured while macOS `WinitView::keyDown:` runs `interpretKeyEvents:`.
+#[cfg(any(test, target_os = "macos"))]
 #[derive(Clone, Debug, PartialEq, Eq)]
-#[cfg_attr(not(any(target_os = "macos", test)), allow(dead_code))]
 pub(crate) struct KeyDown {
     pub(crate) view: usize,
     pub(crate) chars: Option<String>,
@@ -63,7 +62,7 @@ pub(crate) struct KeyDown {
 /// is text the input method substituted for the key (such as full-width CJK punctuation `，`
 /// for `,`) and should be committed as `Ime::Commit` instead of falling through as the raw
 /// `KeyboardInput`.
-#[cfg_attr(not(any(target_os = "macos", test)), allow(dead_code))]
+#[cfg(any(test, target_os = "macos"))]
 pub(crate) fn should_direct_commit(
     key_down: &KeyDown,
     has_marked_text: bool,
@@ -84,7 +83,7 @@ pub(crate) fn should_direct_commit(
     true
 }
 
-#[cfg_attr(not(any(target_os = "macos", test)), allow(dead_code))]
+#[cfg(any(test, target_os = "macos"))]
 struct ActiveKeyDown {
     key_down: KeyDown,
     commit: Option<String>,
@@ -93,13 +92,13 @@ struct ActiveKeyDown {
 /// Tracks active `keyDown:` calls on macOS so an `insertText:replacementRange:` without marked
 /// text that substitutes the key's characters is handed to the matching `KeyboardInput` press
 /// as `Ime::Commit` and never leaks across views or keypresses.
+#[cfg(any(test, target_os = "macos"))]
 #[derive(Default)]
-#[cfg_attr(not(any(target_os = "macos", test)), allow(dead_code))]
 pub(crate) struct DirectCommit {
     stack: Vec<ActiveKeyDown>,
 }
 
-#[cfg_attr(not(any(target_os = "macos", test)), allow(dead_code))]
+#[cfg(any(test, target_os = "macos"))]
 impl DirectCommit {
     pub(crate) const fn new() -> Self {
         Self { stack: Vec::new() }
@@ -196,7 +195,7 @@ pub(crate) fn cancel(_window: &winit::window::Window) {}
 /// Whether a Windows primary language ID (`PRIMARYLANGID(LOWORD(hkl))`) belongs to a
 /// right-to-left keyboard layout, matching Chrome's `IsRTLPrimaryLangID`
 /// (`ui/base/ime/win/input_method_win_base.cc`).
-#[cfg_attr(not(any(target_os = "windows", test)), allow(dead_code))]
+#[cfg(any(test, target_os = "windows"))]
 pub(crate) fn is_rtl_primary_lang_id(lang: u16) -> bool {
     const LANG_ARABIC: u16 = 0x01;
     const LANG_HEBREW: u16 = 0x0d;

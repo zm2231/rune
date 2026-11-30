@@ -2,7 +2,6 @@
 //! `transparency`, `languages`, `primary_pointer`, `contrast`, `focus`, `visibility`). Kept out of
 //! `platform/web/input.rs`, which only compiles on `wasm32`, so the change-detection and startup
 //! snapshot rules run in headless Rust tests.
-#![cfg_attr(not(any(target_arch = "wasm32", test)), allow(dead_code))]
 
 use crate::app::SharedCore;
 use crate::runtime::{AppDriver, RuntimeCore};

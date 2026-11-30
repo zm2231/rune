@@ -346,7 +346,7 @@ pub(crate) fn should_refresh_color_policy_area(area: Option<&[u16]>) -> bool {
 }
 
 /// Pure decision helper behind [`refresh_color_policy`] for off-screen tests.
-#[cfg_attr(not(test), allow(dead_code))]
+#[cfg(test)]
 pub(crate) fn refresh_color_policy_with(
     build: Option<u32>,
     area: Option<&[u16]>,

@@ -89,18 +89,18 @@ pub fn desktop_setting(
     #[cfg(all(target_os = "linux", feature = "dbus"))]
     let id = dbus::watch(namespace, key, Box::new(on_change));
     #[cfg(not(all(target_os = "linux", feature = "dbus")))]
-    let id = {
-        let _ = (namespace, key, on_change);
-        0
-    };
-    DesktopSettingWatch { id }
+    let _ = (namespace, key, on_change);
+    DesktopSettingWatch {
+        #[cfg(all(target_os = "linux", feature = "dbus"))]
+        id,
+    }
 }
 
 /// Following a key of the desktop's settings ([`desktop_setting`]); dropping it stops.
 #[must_use = "dropping the watch stops following the key"]
 #[derive(Debug)]
 pub struct DesktopSettingWatch {
-    #[cfg_attr(not(all(target_os = "linux", feature = "dbus")), allow(dead_code))]
+    #[cfg(all(target_os = "linux", feature = "dbus"))]
     id: u64,
 }
 

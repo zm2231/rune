@@ -16,7 +16,6 @@ pub(crate) const TIMEOUT: Duration = Duration::from_secs(2);
 /// `xdg_activation_token_v1.set_serial` serial. Per `xdg-activation-v1`, compositors validate
 /// tokens against the seat and serial of the triggering pointer button, key press, touch down, or
 /// keyboard focus enter on the requesting surface.
-#[cfg_attr(not(any(test, all(unix, not(target_os = "macos"), not(target_os = "ios"), not(target_os = "android")))), allow(dead_code))]
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum InputEvent {
     /// `wl_pointer.button` (`inside`: pointer is over our surface; `pressed`: press, not release).
@@ -32,7 +31,6 @@ pub(crate) enum InputEvent {
 }
 
 /// The latest valid activating input serial received on a layer surface.
-#[cfg_attr(not(any(test, all(unix, not(target_os = "macos"), not(target_os = "ios"), not(target_os = "android")))), allow(dead_code))]
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub(crate) enum InputSerial {
     #[default]
@@ -40,7 +38,6 @@ pub(crate) enum InputSerial {
     Recorded(u32),
 }
 
-#[cfg_attr(not(any(test, all(unix, not(target_os = "macos"), not(target_os = "ios"), not(target_os = "android")))), allow(dead_code))]
 impl InputSerial {
     pub(crate) fn step(&mut self, event: InputEvent) {
         match event {

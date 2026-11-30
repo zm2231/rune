@@ -51,7 +51,7 @@ pub(crate) fn stamp() -> u64 { HIDES.fetch_add(1, Ordering::Relaxed) + 1 }
 /// came with the reopen already brought the app forward, to the window's Space; so it goes
 /// ahead. Otherwise Rune brings the window back itself, unless the event never reached Rune's
 /// loop (it has exited), when AppKit still restores what it can.
-#[cfg_attr(not(target_os = "macos"), allow(dead_code))]
+#[cfg(any(test, target_os = "macos"))]
 pub(crate) fn appkit_handles(sent: bool, appkit_sees_visible: bool) -> bool { !sent || appkit_sees_visible }
 
 #[cfg(target_os = "macos")]

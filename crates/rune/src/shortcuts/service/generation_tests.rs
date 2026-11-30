@@ -47,7 +47,7 @@ fn sink_of(n: usize) -> Sink { SINKS.lock().unwrap().iter().rev().find(|(i, _)| 
 struct Host {
     guard: Option<Guard>,
     // Only the reversed routes, off Linux, attach in two steps on a host's own thread.
-    #[cfg_attr(target_os = "linux", allow(dead_code))]
+    #[cfg(not(target_os = "linux"))]
     attaching: Option<Attaching>,
     closing: Option<Closing>,
     state: u32,

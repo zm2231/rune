@@ -293,7 +293,7 @@ fn run_configured(factory: Factory, args: Args, config: LaunchConfig) -> Result<
         crate::platform::wayland::serial::wire::shutdown();
     }
     crate::clipboard::shutdown(); // Also cover an event-loop error before `exiting`.
-    crate::platform::ready_signal::clear();
+    crate::platform::ready_signal::ends();
     #[cfg(all(unix, not(target_os = "macos"), not(target_os = "ios"), not(target_os = "android")))]
     let display_error = windows.display_error.take();
     #[cfg(not(all(unix, not(target_os = "macos"), not(target_os = "ios"), not(target_os = "android"))))]

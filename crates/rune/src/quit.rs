@@ -346,7 +346,7 @@ pub(crate) fn end_fast(last: fn()) -> ! {
     crate::platform::win32::destroy_own_windows();
     // What the loop's end does for an orderly exit (`event_loop::run_configured`).
     crate::tooling::interaction::flush();
-    crate::platform::ready_signal::clear();
+    crate::platform::ready_signal::ends();
     crate::clipboard::shutdown();
     crate::tray::remove_all();
     if send(Event::Exited).contains(&Effect::Relaunch) {

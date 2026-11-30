@@ -75,12 +75,19 @@ def quit_apps(exe, apps):
 def receipt_ready(directory, bundle_id, pid):
     try:
         receipt = json.loads((directory / f"{bundle_id}.{pid}").read_text())
-        mine = receipt["pid"] == pid and receipt["bundle_id"] == bundle_id
+        return receipt["pid"] == pid and receipt["bundle_id"] == bundle_id and "error" not in receipt
     except (OSError, ValueError, KeyError, TypeError):
         return False
-    if mine and "error" in receipt:
-        raise RuntimeError(f"replacement failed before it was ready: {receipt['error']}")
-    return mine
+
+
+def raise_failed_receipt(directory, bundle_id):
+    for path in directory.glob(f"{bundle_id}.*"):
+        try:
+            receipt = json.loads(path.read_text())
+        except (OSError, ValueError):
+            continue
+        if isinstance(receipt, dict) and receipt.get("bundle_id") == bundle_id and "error" in receipt:
+            raise RuntimeError(f"replacement failed before it was ready: {receipt['error']}")
 
 
 def launch(live, exe, bundle_id, args, ready_root, require_ready=True):
@@ -90,6 +97,8 @@ def launch(live, exe, bundle_id, args, ready_root, require_ready=True):
         command("open", "-n", "--env", f"RUNE_READY_DIR={directory}", str(live), "--args", *args)
         deadline = time.monotonic() + 15
         while True:
+            if require_ready:
+                raise_failed_receipt(directory, bundle_id)
             for pid in running(exe):
                 if (not require_ready or receipt_ready(directory, bundle_id, pid)) and cocoa(pid, "ready"):
                     return

@@ -23,7 +23,9 @@
 use crate::color::Color;
 #[cfg(not(target_arch = "wasm32"))]
 use crate::color::{srgb_decode, srgb_encode};
-use std::path::{Path, PathBuf};
+#[cfg(any(target_os = "windows", target_os = "macos"))]
+use std::path::Path;
+use std::path::PathBuf;
 use std::sync::Arc;
 
 #[cfg(target_os = "macos")]
@@ -595,19 +597,17 @@ pub enum DragOutcome {
 
 /// A drag the runtime asked the host to start, inside the pointer event that crossed the
 /// threshold.
+#[cfg_attr(target_arch = "wasm32", allow(dead_code))]
 pub(crate) struct DragOutStart {
     pub path: String,
     // Read by desktop drag_out::begin on macOS/Windows; constructed by shared runtime pointer handling.
-    #[cfg_attr(target_arch = "wasm32", allow(dead_code))]
     pub item: DragItem,
     /// The element's visible drawn rect in window points: x, y, w, h.
     #[cfg(not(target_arch = "wasm32"))]
     pub rect: [f32; 4],
     /// The element's whole drawn rect, before scroll clipping.
-    #[cfg_attr(not(any(target_os = "macos", target_os = "windows", all(unix, not(target_os = "ios"), not(target_os = "android")))), allow(dead_code))]
     pub bounds: [f32; 4],
     /// Where the pointer went down, in window points.
-    #[cfg_attr(not(any(target_os = "macos", target_os = "windows", all(unix, not(target_os = "ios"), not(target_os = "android")))), allow(dead_code))]
     pub press: (f32, f32),
 }
 
@@ -673,7 +673,7 @@ pub(crate) fn picture(item: &DragItem, snapshot: Option<DragImage>, srgb_blend: 
 }
 
 /// The path offered as text when a file drag has no text of its own.
-#[cfg_attr(not(any(target_os = "macos", target_os = "windows")), allow(dead_code))]
+#[cfg(any(target_os = "windows", target_os = "macos"))]
 fn path_text(path: &Path) -> String { path.to_string_lossy().into_owned() }
 
 #[cfg(test)]

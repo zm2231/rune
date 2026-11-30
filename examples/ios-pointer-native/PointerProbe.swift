@@ -56,6 +56,7 @@ final class ProbeController: UIViewController {
 
     override func viewDidAppear(_ animated: Bool) {
         super.viewDidAppear(animated)
+        becomeFirstResponder()
         let window = view.window?.bounds.size ?? .zero
         let screen = view.window?.windowScene?.screen.bounds.size ?? .zero
         log("window \(Int(window.width))x\(Int(window.height)) of screen \(Int(screen.width))x\(Int(screen.height)), pointerLockState \(view.window?.windowScene?.pointerLockState == nil ? "nil" : "present")")
@@ -73,6 +74,21 @@ final class ProbeController: UIViewController {
                 self.log("  +\(delay)s locked \(self.isLocked)")
             }
         }
+    }
+
+    override var canBecomeFirstResponder: Bool { true }
+
+    override func pressesBegan(_ presses: Set<UIPress>, with event: UIPressesEvent?) {
+        for press in presses {
+            let code = press.key?.keyCode.rawValue ?? -1
+            log("key press code \(code) (Esc is 41) while locked \(isLocked)")
+            if press.key?.keyCode == .keyboardEscape && wantsLock {
+                wantsLock = false
+                setNeedsUpdateOfPrefersPointerLocked()
+                log("Esc: prefersPointerLocked = false")
+            }
+        }
+        super.pressesBegan(presses, with: event)
     }
 
     @objc private func lockChanged(_ note: Notification) {

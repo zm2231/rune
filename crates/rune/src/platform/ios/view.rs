@@ -456,6 +456,7 @@ define_class!(
         #[unsafe(method(pressesBegan:withEvent:))]
         fn presses_began(&self, presses: &AnyObject, event: Option<&AnyObject>) {
             guarded("pressesBegan:withEvent:", || {
+                pointer_lock::probe_key(self.ivars().pointer_lock.get());
                 if !self.presses(presses, true, false) {
                     // SAFETY: `presses` and `event` are UIKit's own objects, passed unchanged to
                     // `UIView`'s method of the same signature.

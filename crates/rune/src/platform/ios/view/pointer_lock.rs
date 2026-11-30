@@ -82,6 +82,7 @@ impl RuneView {
         let effects = pointer_lock::step(&mut seq, &mut state, event);
         ivars.pointer_lock_seq.set(seq);
         ivars.pointer_lock.set(state);
+        probe_log(&event, state);
         for effect in effects {
             match effect {
                 Effect::Prefer(locked) => if let Some(controller) = self.rune_controller() { controller.prefer_pointer_locked(locked) },
@@ -177,3 +178,19 @@ fn pointer_clicks_are_pointers() -> bool {
 }
 
 const IDIOM_PAD: isize = 1;
+
+thread_local! {
+    static ASKED: std::cell::Cell<Option<std::time::Instant>> = const { std::cell::Cell::new(None) };
+}
+
+#[allow(clippy::disallowed_methods)]
+fn probe_log(event: &Event, state: pointer_lock::State) {
+    if matches!(event, Event::Grab) { ASKED.set(Some(std::time::Instant::now())); }
+    let since = ASKED.get().map_or(-1.0, |at| at.elapsed().as_secs_f64() * 1000.0);
+    eprintln!("rune-lock-probe {since:8.1} ms after ask: {event:?} -> {state:?}");
+}
+
+pub(super) fn probe_key(state: pointer_lock::State) {
+    let since = ASKED.get().map_or(-1.0, |at| at.elapsed().as_secs_f64() * 1000.0);
+    eprintln!("rune-lock-probe {since:8.1} ms after ask: key press reached the view, lock {state:?}");
+}

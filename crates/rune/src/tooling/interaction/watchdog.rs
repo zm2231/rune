@@ -15,16 +15,13 @@
 //! Started by the first armed frame, on the thread that armed it; frames on other threads (a
 //! second runtime on a worker) aren't watched. Apple Silicon Macs only (`stack`).
 
-#[cfg(not(target_arch = "wasm32"))]
 use std::sync::Arc;
 #[cfg(any(test, all(target_os = "macos", target_arch = "aarch64")))]
 use std::sync::atomic::{AtomicBool, AtomicU64, AtomicUsize, Ordering};
 #[cfg(any(test, all(target_os = "macos", target_arch = "aarch64")))]
 use std::time::Duration;
 
-#[cfg(not(target_arch = "wasm32"))]
 use super::stack::Raw;
-#[cfg(not(target_arch = "wasm32"))]
 use super::stack::Frame;
 #[cfg(any(test, all(target_os = "macos", target_arch = "aarch64")))]
 use super::stack::DEPTH;
@@ -170,12 +167,10 @@ pub(crate) struct Stacks {
     /// more samples.
     pub cpu_share: Option<f64>,
     /// The samples' addresses, for [`Stacks::names`].
-    #[cfg(not(target_arch = "wasm32"))]
     pub raw: Vec<Raw>,
 }
 
 /// What a slow frame's samples say once named.
-#[cfg(not(target_arch = "wasm32"))]
 pub(crate) struct Names {
     /// The functions samples were in, by count: each sample's innermost app frame, else its
     /// innermost frame.
@@ -207,7 +202,6 @@ impl Stacks {
     }
 
     /// Names the samples with `frames`. Slow: never on the UI thread.
-    #[cfg(not(target_arch = "wasm32"))]
     pub(crate) fn names(&self, frames: impl FnMut(&Raw) -> Vec<Frame>) -> Names {
         let named: Vec<Vec<Frame>> = self.raw.iter().map(frames).collect();
         let spot = |s: &Vec<Frame>| s.iter().find(|f| f.app).or(s.first()).map(|f| f.name.clone());

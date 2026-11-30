@@ -26,6 +26,7 @@ pub(crate) struct Watch {
     pub cause: u16,
     pub meter: CommitMeter,
     /// Interaction timing (`tooling::interaction`), when it's on.
+    #[cfg(not(target_arch = "wasm32"))]
     pub interaction: crate::tooling::interaction::Tracker,
 }
 

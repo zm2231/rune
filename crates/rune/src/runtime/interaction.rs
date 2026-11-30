@@ -56,9 +56,16 @@ impl types::TreeState {
 }
 
 impl RuntimeCore {
+    pub(super) fn timed_action(&mut self, action: Action, run: impl FnOnce(&mut Self, Action) -> bool) -> bool {
+        let timed = self.interaction_note(&action).map(|note| (note, crate::time::now()));
+        let ran = run(self, action);
+        if ran && let Some((note, started)) = timed { self.interaction_ran(note, started); }
+        ran
+    }
+
     /// What `action` was, when timing is on and a person caused it; `None` for everything else
     /// (layout reports, timers, clipboard and dialog answers).
-    pub(super) fn interaction_note(&mut self, action: &Action) -> Option<Note> {
+    fn interaction_note(&mut self, action: &Action) -> Option<Note> {
         if !interaction::on() { return None; }
         let focused = self.kbd.focus.path();
         let editing = || focused.and_then(|p| self.tree.index_of_path(p)).is_some_and(|i| self.tree.nodes[i].input.is_some());
@@ -112,7 +119,7 @@ impl RuntimeCore {
     }
 
     /// An action that `interaction_note` named ran its handlers from `started`.
-    pub(super) fn interaction_ran(&mut self, note: Note, started: crate::time::Instant) {
+    fn interaction_ran(&mut self, note: Note, started: crate::time::Instant) {
         let handler = started.elapsed();
         self.commit.watch.interaction.noted(note, crate::input::time::current(), started, handler);
     }

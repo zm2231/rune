@@ -690,6 +690,10 @@ pub(crate) fn file_input(core: &mut crate::runtime::RuntimeCore, step: &FileStep
 include!("tooling/parser_tests.rs");
 
 pub(crate) mod headless_run;
+#[cfg(not(target_arch = "wasm32"))]
+pub(crate) mod interaction;
+#[cfg(target_arch = "wasm32")]
+#[path = "tooling/interaction_off.rs"]
 pub(crate) mod interaction;
 pub(crate) mod perf_warn;
 pub(crate) mod record;

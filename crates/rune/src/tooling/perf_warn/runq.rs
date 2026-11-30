@@ -1,7 +1,7 @@
 //! Scheduler load and run-queue accounting for stall warnings. A callback that was descheduled
 //! on a busy machine isn't blocked, so `Stall` queries [`overloaded`] only on the cold path when
 //! a callback exceeds `STALL_MS`, never on fast updates or during frames. Interaction timing
-//! (`tooling::interaction`) also asks [`overloaded`] in any build.
+//! (`tooling::interaction`) also asks [`overloaded`] in any native build.
 
 #[cfg(debug_assertions)]
 use super::{STALL_CPU_RATIO, STALL_MS};
@@ -18,6 +18,7 @@ pub(super) fn take_probe_calls() -> usize {
 
 /// Whether the machine has no core to spare: the 1-minute load average is at or above the core
 /// count. Read at most every few seconds. Always false where there's no load average.
+#[cfg(any(debug_assertions, not(target_arch = "wasm32")))]
 #[allow(unsafe_code)]
 pub(crate) fn overloaded() -> bool {
     #[cfg(all(test, debug_assertions))]

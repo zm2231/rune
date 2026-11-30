@@ -8,7 +8,6 @@
 //! [`Target`] is never made and the watchdog doesn't start.
 #![allow(unsafe_code)]
 
-#[cfg(not(target_arch = "wasm32"))]
 use std::sync::Arc;
 
 #[cfg(any(test, all(target_os = "macos", target_arch = "aarch64")))]
@@ -19,7 +18,6 @@ use rustc_hash::FxHashMap;
 pub(crate) const DEPTH: usize = 32;
 
 /// One look at a thread's stack.
-#[cfg(not(target_arch = "wasm32"))]
 pub(crate) struct Raw {
     #[cfg(any(test, all(target_os = "macos", target_arch = "aarch64")))]
     pub pcs: [usize; DEPTH],
@@ -39,7 +37,6 @@ pub(crate) struct Raw {
 /// A named frame: the function, and whether it's the app's own code (in the main executable,
 /// outside `std`, `core` and `alloc`).
 #[derive(Clone)]
-#[cfg(not(target_arch = "wasm32"))]
 pub(crate) struct Frame {
     pub name: Arc<str>,
     pub app: bool,
@@ -264,7 +261,7 @@ pub(crate) fn frames(raw: &Raw) -> Vec<Frame> {
 }
 
 /// Without a sampler there are no samples to name.
-#[cfg(not(any(all(target_os = "macos", target_arch = "aarch64"), target_arch = "wasm32")))]
+#[cfg(not(all(target_os = "macos", target_arch = "aarch64")))]
 pub(crate) fn frames(_: &Raw) -> Vec<Frame> { Vec::new() }
 
 /// `symbol` demangled, without its hash, cut to 160 characters.

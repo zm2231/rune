@@ -74,6 +74,10 @@ mod frame;
 mod hot_state;
 mod init;
 mod input;
+#[cfg(not(target_arch = "wasm32"))]
+mod interaction;
+#[cfg(target_arch = "wasm32")]
+#[path = "runtime/interaction_off.rs"]
 mod interaction;
 mod key_index;
 pub(crate) mod layout_read;

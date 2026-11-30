@@ -428,6 +428,10 @@ impl Host {
             }
             self.terminal_loss.attach_gpu(&gpu);
         }
+        if gpu.is_lost() {
+            drop((surface, renderer, handover, gpu));
+            return self.fail_gpu("the GPU device was lost while the window's renderer was built".into(), tries);
+        }
         if renderer.srgb_blend() != self.app.rt().srgb_blend() {
             if !reblend_core(&surface, &gpu, &mut config, &mut renderer, &mut w.alpha, self.app.rt_mut()) {
                 return self.fail_gpu("couldn't reconfigure the surface for the window's blend mode".into(), tries);

@@ -344,9 +344,20 @@ impl Host {
                 self.clock.hold(now);
                 self.app.frame(0.0);
             }
-            if let Some(w) = &self.win {
-                let shown = |present| w.surface.as_ref().is_some_and(|s| crate::window::win32::on_screen::shown(s, present));
-                w.native.cloak.lift_if_due(&w.window, now, || self.app.rt().window_background_rgb8(), shown);
+            if let Some(w) = &mut self.win {
+                let device = self.gpu.as_ref().map(|(gpu, _)| &gpu.device);
+                let surface = w.surface.as_ref();
+                let shown = w.native.cloak.lift_if_due(
+                    &w.window,
+                    now,
+                    || self.app.rt().window_background_rgb8(),
+                    || if let Some(device) = device { rune_gpu::health::poll(device, wgpu::PollType::Poll).ok(); },
+                    || surface.map_or(Err(0), crate::window::win32::on_screen::statistics),
+                );
+                if shown {
+                    w.native.damage.reset();
+                    w.request_redraw();
+                }
             }
         }
         #[cfg(any(target_os = "windows", target_os = "linux"))]

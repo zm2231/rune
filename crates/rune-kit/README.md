@@ -731,7 +731,8 @@ Known differences, and why:
   progress remains static. Transitions use springs rather than CSS easing curves.
 - **Not drawn.** The textarea resize grip, hover-card trigger underline.
 - **Story quirks mirrored on purpose.** Solid ignores `defaultValue` on the v2 inputs (the web shows
-  placeholders), the Basic and NonCollapsible accordions render closed, and the menu Rich story's
-  `settings`/`save`/`print` icons fall back to `plus`. `components-popover--inline` and the
-  context-menu, tabs and avatar stories have no gallery scene yet. `ui-dialog--basic` and the
+  placeholders), the Basic and NonCollapsible accordions render closed, the menu Rich story's
+  `settings`/`save`/`print` icons fall back to `plus`, and the Basic dialog's body text sits flush
+  against the panel's edge, as the upstream dialog body has no padding. `components-popover--inline`
+  and the context-menu, tabs and avatar stories have no gallery scene yet. `ui-dialog--basic` and the
   scripted `motion-focus-modal` scene cover the new modal layer.

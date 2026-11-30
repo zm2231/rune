@@ -432,3 +432,29 @@ fn dialog_close_disabled_keeps_button_visible_blocks_all_dismissal_and_recovers(
     rt.frame(0.016);
     assert!(rt.state.open);
 }
+
+#[test]
+fn dialog_body_is_edge_to_edge_and_content_insets_itself_to_the_header() {
+    fn view(padding: &f32, _: &mut Cx<f32>) -> El {
+        let mut k = Kit::neutral(true);
+        k.metrics.dialog = Some(rune_kit::DialogMetrics { padding: *padding, ..rune_kit::DialogMetrics::kit(&k) });
+        let mut layer = Vec::new();
+        Dialog::new("d", "Dialog").description("Description").open(true).on_close(|_: &mut f32| {})
+            .child(el().key("flush").w_full().h(20.0))
+            .child(el().key("inset").px(*padding).child(text("Dialog body content.")))
+            .build(&k, &mut layer);
+        root(el().w_full().h_full(), layer)
+    }
+    for padding in [16.0, 12.0] {
+        let mut rt = Runtime::new(padding, view, (800.0, 600.0), Env::new(true, 1.0));
+        for _ in 0..60 { rt.frame(1.0 / 60.0); }
+        let els = rt.elements();
+        let x = |pick: &dyn Fn(&rune::ElementInfo) -> bool| els.iter().find(|e| pick(e)).unwrap().rect[0];
+        let panel = x(&|e| e.key.as_deref() == Some("d-dialog"));
+        let title = x(&|e| e.text.as_deref() == Some("Dialog"));
+        let body = x(&|e| e.text.as_deref() == Some("Dialog body content."));
+        assert_eq!(x(&|e| e.key.as_deref() == Some("flush")), panel, "body slot starts at the panel edge");
+        assert_eq!(title, panel + padding, "header insets its title by the metrics padding");
+        assert_eq!(body, title, "body content inset by the metrics padding lines up with the title");
+    }
+}

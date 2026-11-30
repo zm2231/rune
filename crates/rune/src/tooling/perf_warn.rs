@@ -424,6 +424,13 @@ pub(crate) fn poll_wakes_pile_up() {
 #[inline(always)]
 pub(crate) fn poll_wakes_pile_up() {}
 
+#[cfg(debug_assertions)]
+pub(crate) fn poll_wake_at_moves() {
+    warn_once("poll_wake_at_moves".into(), || {
+        "poll moved its wake_at to a new time on every run while the last one was still pending: each time it moved from still wakes the window and runs poll; keep the due time in state and ask wake_at for that same time, or ask again only after it fired".into()
+    });
+}
+
 #[cfg(all(test, debug_assertions))]
 mod commits_tests;
 #[cfg(all(test, debug_assertions))]

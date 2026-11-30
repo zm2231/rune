@@ -40,6 +40,10 @@ pub(crate) struct Deadlines {
     asked: Vec<f64>,
     #[cfg(debug_assertions)]
     asked_spent: bool,
+    #[cfg(debug_assertions)]
+    poll_at: Vec<f64>,
+    #[cfg(debug_assertions)]
+    moved_polls: u32,
 }
 
 impl Deadlines {
@@ -60,6 +64,24 @@ impl Deadlines {
         self.poll_after.extend(asked.map(|delay| (delay, clock + delay.as_secs_f64())));
         if self.polls_stacking() {
             crate::tooling::perf_warn::poll_wakes_pile_up();
+        }
+        #[cfg(debug_assertions)]
+        self.poll_asked_at(clock, wakes);
+    }
+
+    #[cfg(debug_assertions)]
+    fn poll_asked_at(&mut self, clock: f64, wakes: &[Wake]) {
+        let near = |list: &[f64], due: f64| list.iter().any(|t| (t - due).abs() <= SAME_INSTANT);
+        let dues: Vec<f64> = wakes.iter().filter_map(|wake| match *wake {
+            Wake::At(due) if due > clock => Some(due),
+            _ => None,
+        }).collect();
+        let moved = dues.iter().any(|&due| !near(&self.poll_at, due))
+            && self.poll_at.iter().any(|&left| left > clock && !near(&dues, left));
+        self.moved_polls = if moved { self.moved_polls + 1 } else { 0 };
+        self.poll_at = dues;
+        if self.moved_polls == STACKED_POLLS {
+            crate::tooling::perf_warn::poll_wake_at_moves();
         }
     }
 

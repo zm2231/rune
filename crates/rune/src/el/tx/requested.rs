@@ -90,10 +90,12 @@ pub struct FocusRequest<'a> {
 }
 
 impl<'a> Requested<'a> {
-    /// Every wake asked for ([`Tx::wake_after`], and [`Tx::wake_at`] as the time left), in order.
+    /// Every wake asked for ([`Tx::wake_after`], and [`Tx::wake_at`] as the time left, and
+    /// their keyed forms), in order. A keyed timer cancelled with an infinite deadline isn't
+    /// one.
     pub fn wakes(&self) -> impl Iterator<Item = Duration> + 'a {
         let clock = self.0.clock;
-        self.0.wakes.iter().map(move |wake| wake.left(clock))
+        self.0.wakes.iter().filter_map(move |wake| wake.left(clock))
     }
 
     /// The soonest wake asked for.

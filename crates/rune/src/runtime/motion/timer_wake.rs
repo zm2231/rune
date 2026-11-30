@@ -299,7 +299,7 @@ impl FrameState {
     #[inline]
     pub(in crate::runtime) fn schedule_app_wakes_from(&mut self, now: f64, wakes: impl IntoIterator<Item = Wake>) {
         for wake in wakes {
-            self.deadlines.insert_app(wake.deadline(now));
+            self.deadlines.insert_app(wake, now);
         }
     }
 
@@ -541,7 +541,7 @@ impl RuntimeCore {
         self.latch_requests(app, &mut one);
         let stale = changed || one.frame_work() || patched || asks_frame || self.frame.queue.len() > queued;
         if std::mem::take(&mut one.request_poll) {
-            one.wakes.push(Wake::After(std::time::Duration::ZERO));
+            one.wakes.push(Wake::after(std::time::Duration::ZERO));
         }
         merge(&mut self.frame.pending, one);
         stale

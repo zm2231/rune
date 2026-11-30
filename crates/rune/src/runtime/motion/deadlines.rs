@@ -4,16 +4,37 @@ const SAME_INSTANT: f64 = 1e-6;
 const STACKED_POLLS: u32 = 4;
 
 #[derive(Clone, Copy, Debug, PartialEq)]
-pub(crate) enum Wake {
+pub(crate) enum Due {
     After(Duration),
     At(f64),
 }
 
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub(crate) struct Wake {
+    due: Due,
+    key: Option<u64>,
+}
+
 impl Wake {
+    pub(crate) const fn after(delay: Duration) -> Wake {
+        Wake { due: Due::After(delay), key: None }
+    }
+
+    pub(crate) const fn at(due: f64) -> Wake {
+        Wake { due: Due::At(due), key: None }
+    }
+
+    pub(crate) fn keyed(self, key: impl std::hash::Hash) -> Wake {
+        use std::hash::Hasher;
+        let mut hasher = std::hash::DefaultHasher::new();
+        key.hash(&mut hasher);
+        Wake { key: Some(hasher.finish()), ..self }
+    }
+
     pub(crate) fn deadline(self, from: f64) -> f64 {
-        match self {
-            Wake::After(delay) => from + delay.as_secs_f64(),
-            Wake::At(due) => due,
+        match self.due {
+            Due::After(delay) => from + delay.as_secs_f64(),
+            Due::At(due) => due,
         }
     }
 
@@ -22,17 +43,22 @@ impl Wake {
     }
 
     #[cfg(feature = "test-support")]
-    pub(crate) fn left(self, from: f64) -> Duration {
-        match self {
-            Wake::After(delay) => delay,
-            Wake::At(due) => Duration::try_from_secs_f64((due - from).max(0.0)).unwrap_or(Duration::MAX),
+    pub(crate) fn left(self, from: f64) -> Option<Duration> {
+        match self.due {
+            Due::After(delay) => Some(delay),
+            Due::At(due) => Duration::try_from_secs_f64((due - from).max(0.0)).ok(),
         }
+    }
+
+    fn unkeyed(self) -> Option<Due> {
+        self.key.is_none().then_some(self.due)
     }
 }
 
 #[derive(Debug, Default)]
 pub(crate) struct Deadlines {
     app: Vec<f64>,
+    keyed: Vec<(u64, f64)>,
     timers: Vec<f64>,
     poll_after: Vec<(Duration, f64)>,
     stacked_polls: u32,
@@ -47,13 +73,28 @@ pub(crate) struct Deadlines {
 }
 
 impl Deadlines {
-    pub(crate) fn insert_app(&mut self, deadline: f64) {
-        if insert(&mut self.app, deadline) { self.note_asked(deadline); }
+    pub(crate) fn insert_app(&mut self, wake: Wake, now: f64) {
+        let deadline = wake.deadline(now);
+        let Some(key) = wake.key else {
+            if insert(&mut self.app, deadline) { self.note_asked(deadline); }
+            return;
+        };
+        let slot = self.keyed.iter().position(|&(k, _)| k == key);
+        if let Some(i) = slot {
+            let left = self.keyed[i].1;
+            if (left - deadline).abs() <= SAME_INSTANT { return; }
+            self.keyed.swap_remove(i);
+            self.note_replaced(left);
+        }
+        if deadline < f64::INFINITY {
+            self.keyed.push((key, deadline));
+            self.note_asked(deadline);
+        }
     }
 
     pub(crate) fn poll_asked(&mut self, clock: f64, wakes: &[Wake]) {
-        let asked = wakes.iter().filter_map(|wake| match wake {
-            Wake::After(delay) if !delay.is_zero() => Some(*delay),
+        let asked = wakes.iter().filter_map(|wake| match wake.unkeyed() {
+            Some(Due::After(delay)) if !delay.is_zero() => Some(delay),
             _ => None,
         });
         let stacks = asked.clone().any(|delay| {
@@ -72,8 +113,8 @@ impl Deadlines {
     #[cfg(debug_assertions)]
     fn poll_asked_at(&mut self, clock: f64, wakes: &[Wake]) {
         let near = |list: &[f64], due: f64| list.iter().any(|t| (t - due).abs() <= SAME_INSTANT);
-        let dues: Vec<f64> = wakes.iter().filter_map(|wake| match *wake {
-            Wake::At(due) if due > clock => Some(due),
+        let dues: Vec<f64> = wakes.iter().filter_map(|wake| match wake.unkeyed() {
+            Some(Due::At(due)) if due > clock => Some(due),
             _ => None,
         }).collect();
         let moved = dues.iter().any(|&due| !near(&self.poll_at, due))
@@ -100,6 +141,15 @@ impl Deadlines {
         self.asked.push(deadline);
     }
 
+    #[inline(always)]
+    #[cfg_attr(not(debug_assertions), allow(unused_variables))]
+    fn note_replaced(&mut self, deadline: f64) {
+        #[cfg(debug_assertions)]
+        if let Some(i) = self.asked.iter().position(|t| (t - deadline).abs() <= SAME_INSTANT) {
+            self.asked.swap_remove(i);
+        }
+    }
+
     #[cfg(debug_assertions)]
     pub(crate) fn take_chained(&mut self, clock: f64) -> bool {
         let chained = std::mem::take(&mut self.asked_spent) || self.asked.iter().any(|t| *t <= clock);
@@ -108,10 +158,8 @@ impl Deadlines {
     }
 
     pub(crate) fn first(&self) -> Option<f64> {
-        match (self.app.first(), self.timers.first()) {
-            (Some(a), Some(t)) => Some(a.min(*t)),
-            (a, t) => a.or(t).copied(),
-        }
+        let keyed = self.keyed.iter().map(|&(_, t)| t);
+        self.app.first().into_iter().chain(self.timers.first()).copied().chain(keyed).min_by(f64::total_cmp)
     }
 
     pub(crate) fn any_due(&self, clock: f64) -> bool {
@@ -128,11 +176,13 @@ impl Deadlines {
             let due = list.partition_point(|t| *t <= clock);
             list.drain(..due);
         }
+        self.keyed.retain(|&(_, t)| t > clock);
     }
 
     #[cfg(test)]
     pub(crate) fn all(&self) -> Vec<f64> {
         let mut all = [self.app.as_slice(), self.timers.as_slice()].concat();
+        all.extend(self.keyed.iter().map(|&(_, t)| t));
         all.sort_by(f64::total_cmp);
         all.dedup_by(|a, b| (*a - *b).abs() <= SAME_INSTANT);
         all
@@ -140,12 +190,13 @@ impl Deadlines {
 
     #[cfg(test)]
     pub(crate) fn app_len(&self) -> usize {
-        self.app.len()
+        self.app.len() + self.keyed.len()
     }
 
     #[cfg(test)]
     pub(crate) fn clear(&mut self) {
         self.app.clear();
+        self.keyed.clear();
         self.timers.clear();
         #[cfg(debug_assertions)]
         {

@@ -406,7 +406,7 @@ fn capture_idle_detects_wakes_before_they_are_scheduled() {
     let mut rt = Runtime::new((), |_, _| el(), (40.0, 40.0), Env::default());
     rt.frame(0.0);
     assert!(!rt.core().has_pending_wakes());
-    rt.core_mut().frame.pending.wakes.push(Wake::After(std::time::Duration::from_secs(1)));
+    rt.core_mut().frame.pending.wakes.push(Wake::after(std::time::Duration::from_secs(1)));
     assert_eq!(rt.wake_deadline(), None);
     assert!(rt.core().has_pending_wakes());
     rt.schedule_pending_wakes();

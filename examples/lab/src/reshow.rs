@@ -1,7 +1,8 @@
 //! Hiding the second window (`LAB_SECOND`) and showing it again a second later, to watch a
-//! re-shown window come back without a flash. The main window's `poll` drives it on the UI
-//! thread, so the hide lands when it is due however slow frames are, and the second's wait
-//! starts from the hide that really happened.
+//! re-shown window come back without a flash; or closing it and opening it again
+//! (`LAB_REOPEN_AT`), to watch a window made while another already draws with the GPU. The main
+//! window's `poll` drives it on the UI thread, so the hide lands when it is due however slow
+//! frames are, and the second's wait starts from the hide that really happened.
 
 use std::sync::OnceLock;
 use std::time::Duration;
@@ -17,13 +18,22 @@ pub fn set_second(window: WindowHandle) {
     SECOND.set(window).ok();
 }
 
+/// How the second window goes away until it comes back.
+#[derive(Clone, Copy, Debug)]
+pub enum Gone {
+    /// Hidden: the same native window shows again.
+    Hidden,
+    /// Closed: a new native window opens.
+    Closed,
+}
+
 #[derive(Clone, Copy, Debug)]
 pub enum Reshow {
     /// No second window to re-show from this one.
     Off,
     Idle,
-    Hide(Instant),
-    Show(Instant),
+    Hide(Instant, Gone),
+    Show(Instant, Gone),
 }
 
 impl Reshow {
@@ -32,11 +42,11 @@ impl Reshow {
         match self {
             Reshow::Off => false,
             Reshow::Idle => {
-                *self = Reshow::Hide(rune::time::now());
+                *self = Reshow::Hide(rune::time::now(), Gone::Hidden);
                 tx.request_poll();
                 true
             }
-            Reshow::Hide(_) | Reshow::Show(_) => true,
+            Reshow::Hide(..) | Reshow::Show(..) => true,
         }
     }
 
@@ -45,15 +55,21 @@ impl Reshow {
         loop {
             let now = rune::time::now();
             match *self {
-                Reshow::Hide(at) if now >= at => {
-                    window.hide_now();
-                    *self = Reshow::Show(rune::time::now() + HIDDEN_FOR);
+                Reshow::Hide(at, gone) if now >= at => {
+                    match gone {
+                        Gone::Hidden => window.hide_now(),
+                        Gone::Closed => window.close(),
+                    }
+                    *self = Reshow::Show(rune::time::now() + HIDDEN_FOR, gone);
                 }
-                Reshow::Show(at) if now >= at => {
-                    window.show();
+                Reshow::Show(at, gone) if now >= at => {
+                    match gone {
+                        Gone::Hidden => window.show(),
+                        Gone::Closed => window.open(),
+                    }
                     *self = Reshow::Idle;
                 }
-                Reshow::Hide(at) | Reshow::Show(at) => {
+                Reshow::Hide(at, _) | Reshow::Show(at, _) => {
                     tx.wake_after(at - now);
                     return;
                 }

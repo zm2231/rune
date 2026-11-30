@@ -575,6 +575,9 @@ pub(super) fn submit_and_present_window(
         if let Some(finish) = l.native.cloak.presented(&l.window, crate::time::now(), present) {
             gpu.queue.on_submitted_work_done(move || finish.signal());
         }
+        if let Some(finished) = crate::platform::win32::frame_presented(&l.window, present, present_rect.as_ref().map(Vec::len)) {
+            gpu.queue.on_submitted_work_done(finished);
+        }
     }
     // The frame reached the screen only if the device stayed alive through submit, present, and
     // any synchronous wait above; a lost frame must keep `surface_retries` moving toward GiveUp.

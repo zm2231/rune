@@ -356,3 +356,20 @@ fn damage_plan_redraws_part_of_opaque_and_transparent_windows_and_whole_for_a_ti
         "opaque clear must keep partial damage",
     );
 }
+
+#[test]
+fn a_window_shown_again_draws_and_presents_its_first_frame_whole() {
+    let size = (240u32, 80u32);
+    let clear = [0.1, 0.1, 0.1, 1.0];
+    let atlas = GlyphAtlas::default();
+    let frame = |w: f32| [Instance { rect: [10.0, 10.0, w, 24.0], fill: [1.0; 4], params: [0.0, KIND_RECT, 0.0, 1.0], clip: NO_CLIP, ..Instance::zeroed() }];
+    let mut damage = Damage::default();
+    let _ = damage.plan(&frame(90.0), size, clear, 1, atlas, true);
+    assert!(matches!(damage.plan(&frame(48.0), size, clear, 1, atlas, true), Plan::Part { .. }));
+
+    damage.reset();
+    assert!(
+        matches!(damage.plan(&frame(60.0), size, clear, 1, atlas, true), Plan::All(_)),
+        "the compositor may have dropped what the window showed before it hid, so naming only the change would leave the rest white",
+    );
+}

@@ -229,7 +229,9 @@ impl Host {
                 // that came meanwhile.
                 crate::window::slot::poll(self.gpu.as_ref().map(|(gpu, _)| &gpu.device));
                 if let Some(w) = &mut self.win && w.native.slot.waiting() {
-                    if w.native.slot.came_back() == crate::window::win32::slot::Back::Taken && w.native.cloak.taken(&w.window) {
+                    let back = w.native.slot.came_back();
+                    crate::platform::win32::frame_back(&w.window, back);
+                    if back == crate::window::win32::slot::Back::Taken && w.native.cloak.taken(&w.window) {
                         w.native.damage.reset();
                     }
                     w.request_redraw();

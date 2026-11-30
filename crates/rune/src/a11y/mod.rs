@@ -3,11 +3,16 @@
 //! handlers run wherever the OS calls them; they only queue what they heard and wake the host,
 //! whose thread then activates the runtime's tree (`a11y/tree.rs`), runs the actions
 //! and sends tree updates. Until a client asks, the runtime builds nothing.
-#![cfg_attr(not(all(feature = "accessibility", any(target_os = "windows", target_os = "macos", target_os = "linux"))), allow(dead_code))]
 
 use std::sync::{Arc, Mutex};
 
-use accesskit::{ActionHandler, ActionRequest, ActivationHandler, DeactivationHandler, TreeUpdate};
+#[cfg(all(feature = "accessibility", any(target_os = "windows", target_os = "macos", target_os = "linux")))]
+use accesskit::ActionHandler;
+use accesskit::{ActionRequest, TreeUpdate};
+#[cfg(all(feature = "accessibility", any(target_os = "windows", target_os = "macos", target_os = "linux")))]
+use accesskit::ActivationHandler;
+#[cfg(all(feature = "accessibility", target_os = "linux"))]
+use accesskit::DeactivationHandler;
 
 use crate::runtime::Runtime;
 
@@ -88,11 +93,11 @@ pub(crate) struct Inbox {
 
 /// What a client asked of the runtime's tree. The later call wins, so the two cannot disagree.
 #[derive(Clone, Copy, Default, PartialEq, Eq)]
-#[cfg_attr(not(all(feature = "accessibility", target_os = "linux")), allow(dead_code))]
 enum Asked {
     #[default]
     Nothing,
     Activate,
+    #[cfg(all(feature = "accessibility", target_os = "linux"))]
     Deactivate,
 }
 
@@ -109,7 +114,9 @@ impl Shared {
     }
 }
 
+#[cfg(all(feature = "accessibility", any(target_os = "windows", target_os = "macos", target_os = "linux")))]
 struct Activation(Arc<Shared>);
+#[cfg(all(feature = "accessibility", any(target_os = "windows", target_os = "macos", target_os = "linux")))]
 impl ActivationHandler for Activation {
     fn request_initial_tree(&mut self) -> Option<TreeUpdate> {
         // The host's thread builds the tree on the wake; the adapter answers with a
@@ -119,15 +126,18 @@ impl ActivationHandler for Activation {
     }
 }
 
+#[cfg(all(feature = "accessibility", any(target_os = "windows", target_os = "macos", target_os = "linux")))]
 struct Actions(Arc<Shared>);
+#[cfg(all(feature = "accessibility", any(target_os = "windows", target_os = "macos", target_os = "linux")))]
 impl ActionHandler for Actions {
     fn do_action(&mut self, request: ActionRequest) {
         self.0.push(|i| i.actions.push(request));
     }
 }
 
-#[cfg_attr(not(all(feature = "accessibility", target_os = "linux")), allow(dead_code))]
+#[cfg(all(feature = "accessibility", target_os = "linux"))]
 struct Deactivation(Arc<Shared>);
+#[cfg(all(feature = "accessibility", target_os = "linux"))]
 impl DeactivationHandler for Deactivation {
     fn deactivate_accessibility(&mut self) {
         self.0.push(|i| i.asked = Asked::Deactivate);
@@ -208,6 +218,7 @@ impl AccessibilityLink {
                 rt.a11y_activate(name);
                 queued |= rt.a11y_activation_build_pending();
             }
+            #[cfg(all(feature = "accessibility", target_os = "linux"))]
             Asked::Deactivate => rt.a11y_deactivate(),
             Asked::Nothing => {}
         }
@@ -234,6 +245,7 @@ impl AccessibilityLink {
 }
 
 /// One surface's platform adapter.
+#[cfg(not(target_arch = "wasm32"))]
 pub(crate) struct Adapter {
     link: AccessibilityLink,
     #[cfg(all(feature = "accessibility", target_os = "windows"))]
@@ -244,6 +256,7 @@ pub(crate) struct Adapter {
     inner: unix::Adapter,
 }
 
+#[cfg(not(target_arch = "wasm32"))]
 impl Adapter {
     /// An adapter for `window`, waking its host with `wake`. `None` where Rune has no adapter
     /// (the `accessibility` feature off, the web, iOS).
@@ -262,7 +275,8 @@ impl Adapter {
 
     /// An adapter for a surface with no winit window (a Linux layer surface), on platforms where
     /// the tree needs no window handle.
-    #[allow(unused_variables, dead_code)]
+    #[allow(unused_variables)]
+    #[cfg(target_os = "linux")]
     pub(crate) fn windowless(wake: crate::Waker) -> Option<Self> {
         #[cfg(all(feature = "accessibility", target_os = "linux"))]
         return Self::surface(AccessibilityLink::with_wake(wake));
@@ -302,6 +316,7 @@ impl Adapter {
     /// Runs what the adapter heard on `rt`, then sends the tree's changes. Returns whether
     /// actions were queued, which need a frame. `name` names the root when the runtime has no
     /// window title.
+    #[cfg(not(target_os = "ios"))]
     pub(crate) fn service_core(&mut self, rt: &mut crate::runtime::RuntimeCore, name: &str) -> bool {
         let queued = self.receive_core(rt, name);
         self.sync_core(rt);

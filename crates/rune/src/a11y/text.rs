@@ -266,7 +266,7 @@ impl RuntimeCore {
     /// The focused field's laid-out lines in window points, for a host whose keyboard asks
     /// where its characters are. None while it composes (the composition draws at the caret,
     /// outside the text), for a password, and before the field has drawn.
-    #[cfg_attr(not(target_os = "ios"), allow(dead_code))]
+    #[cfg(target_os = "ios")]
     pub(crate) fn focused_field_lines(&self) -> Option<Vec<Line>> {
         let i = self.live(self.kbd.focus.path()?)?;
         let edit = &self.tree.nodes[i].input.as_deref()?.edit;
@@ -311,10 +311,9 @@ impl RuntimeCore {
         Some(TextSelection { anchor: pos_in(ai, a_byte)?, focus: pos_in(fi, f_byte)? })
     }
 
-    #[cfg_attr(not(target_os = "ios"), allow(dead_code))]
+    #[cfg(target_os = "ios")]
     pub(crate) fn a11y_listening(&self) -> bool { self.host.a11y().is_some() }
 
-    #[cfg_attr(not(any(test, target_os = "ios")), allow(dead_code))]
     pub(crate) fn a11y_masks(&self) -> Vec<(u64, String)> {
         let nodes = self.tree.nodes.iter().enumerate();
         let secure = nodes.filter_map(|(i, n)| n.input.as_deref().filter(|input| input.edit.is_secure()).map(|input| (i, n, &input.edit)));

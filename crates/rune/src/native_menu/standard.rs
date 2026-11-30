@@ -45,6 +45,7 @@ pub(crate) fn by_action(action: &str) -> Option<&'static Standard> {
 
 impl Standard {
     /// What the app calls it (`rune::set_labels`); `title` is its English.
+    #[cfg(target_os = "macos")]
     pub(crate) fn label(&self) -> crate::Label<'static> {
         match self.role {
             Role::Undo => crate::Label::Undo,

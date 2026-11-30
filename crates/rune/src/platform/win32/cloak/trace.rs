@@ -1,7 +1,10 @@
 //! `RUNE_CLOAK_LOG=1`: each step of a window's way on screen, on stderr, timed from the show:
 //! the show, each frame it presents, when the GPU finishes them, when the compositor takes one
 //! with DWM's composition count then, the uncloak and why, and the first presents after it with
-//! when the GPU finished each.
+//! when the GPU finished each. Every window's frames are logged with them (`rune-frame` lines,
+//! timed from the first show): each present and the rectangles it names, when the GPU finishes
+//! it, and each wait for the compositor to take a window's last frame and how it came back, so a
+//! window whose frames stop shows where they stop.
 
 use std::cell::Cell;
 use std::sync::OnceLock;
@@ -10,6 +13,7 @@ use std::time::Instant;
 use windows_sys::Win32::Graphics::Dwm::{DWM_TIMING_INFO, DwmGetCompositionTimingInfo};
 
 use crate::window::cloak::{CloakEffect, Reveal};
+use crate::window::room::{Back, Take};
 
 
 /// Presents after an uncloak that are logged.
@@ -118,4 +122,45 @@ fn dwm_frame() -> Option<u64> {
         info.cbSize = std::mem::size_of::<DWM_TIMING_INFO>() as u32;
         (DwmGetCompositionTimingInfo(std::ptr::null_mut(), &mut info) >= 0).then_some(info.cFrame)
     }
+}
+
+fn window_id(window: &winit::window::Window) -> usize { super::super::hwnd(window).map_or(0, |h| h as usize) }
+
+fn frame_line(hwnd: usize, what: &str) {
+    let now = crate::time::now();
+    eprintln!("rune-frame {hwnd:#x} t={:.3}s {what}", now.saturating_duration_since(origin()).as_secs_f64());
+}
+
+/// Logs a window's present, `present` its swap chain count and `rects` how many rectangles it
+/// names (none for the whole window), and returns what logs the GPU finishing it.
+pub(crate) fn frame_presented(window: &winit::window::Window, present: Option<u32>, rects: Option<usize>) -> Option<impl FnOnce() + Send + 'static> {
+    if !on() { return None; }
+    let hwnd = window_id(window);
+    let name = present.map_or_else(|| "a present".to_owned(), |p| format!("present {p}"));
+    let area = rects.map_or_else(|| "whole".to_owned(), |n| format!("{n} rects"));
+    frame_line(hwnd, &format!("{name}, {area}"));
+    Some(move || frame_line(hwnd, &format!("gpu finished {name}")))
+}
+
+/// Logs what a window's next frame found in its swap chain (`window::room`).
+pub(crate) fn frame_take(window: &winit::window::Window, take: Take) {
+    if !on() { return; }
+    let what = match take {
+        Take::Draw => return,
+        Take::Taken => "the compositor took the last frame: draws",
+        Take::Later => "waits for the compositor to take the last frame",
+    };
+    frame_line(window_id(window), what);
+}
+
+/// Logs how a window's wait for the compositor came back.
+pub(crate) fn frame_back(window: &winit::window::Window, back: Back) {
+    if !on() { return; }
+    let what = match back {
+        Back::Taken => "wait back: the compositor took the last frame",
+        Back::GaveUp => "wait back: gave up, the gpu had finished the last frame",
+        Back::Again => "wait back: not taken, the gpu or a late frame's signal holds it: waits again",
+        Back::Stale => return,
+    };
+    frame_line(window_id(window), what);
 }

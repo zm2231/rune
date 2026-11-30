@@ -152,7 +152,7 @@ impl Slot {
         if self.request.replace(Some(request)).is_none() { self.view.run_soon(); }
     }
 
-    #[cfg_attr(not(any(test, target_os = "macos")), allow(dead_code))]
+    #[cfg(any(test, target_os = "macos"))]
     fn run(&self) {
         match self.request.take() {
             Some(Request::Focus) => if self.view.focus() { self.press() },
@@ -176,6 +176,7 @@ impl Slot {
         if !held.as_ref().is_some_and(|w| Arc::ptr_eq(w, wake)) { *held = Some(wake.clone()); }
     }
 
+    #[cfg(any(test, target_os = "macos"))]
     fn press(&self) {
         self.pressed.set(true);
         self.wake();
@@ -186,7 +187,7 @@ impl Slot {
     }
 }
 
-#[cfg_attr(not(any(test, target_os = "macos")), allow(dead_code))]
+#[cfg(any(test, target_os = "macos"))]
 pub(crate) fn press_where(hit: impl Fn(&Slot) -> bool) {
     let slots: Vec<Rc<Slot>> = SLOTS.with(|s| s.borrow().values().filter_map(Weak::upgrade).collect());
     for slot in slots.iter().filter(|s| hit(s)) { slot.press(); }
@@ -206,7 +207,7 @@ pub(crate) fn yield_to_rune() {
     }
 }
 
-#[cfg_attr(not(any(test, target_os = "macos")), allow(dead_code))]
+#[cfg(any(test, target_os = "macos"))]
 pub(crate) fn run_requests() {
     let slots: Vec<Rc<Slot>> = SLOTS.with(|s| s.borrow().values().filter_map(Weak::upgrade).collect());
     for slot in &slots { slot.run(); }

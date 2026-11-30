@@ -24,7 +24,6 @@ pub(crate) fn clears_in_place(clear: [f32; 4]) -> bool {
 }
 
 /// How `draw_armed` updated the kept frame.
-#[cfg_attr(not(target_os = "windows"), allow(dead_code))]
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum KeptDraw {
     /// The kept frame was already current, so only the armed rectangles were redrawn and the
@@ -56,7 +55,7 @@ pub(super) struct DamageState {
     /// those are drawn there; empty: every instance is.
     runs: Vec<Vec<std::ops::Range<u32>>>,
     /// The paint and target size `arm_cycle` last found its rectangles and runs for, and them.
-    #[cfg_attr(not(target_arch = "wasm32"), allow(dead_code))]
+    #[cfg(target_arch = "wasm32")]
     cycle: Option<((u64, (u32, u32)), Result<Cull, &'static str>)>,
     /// The paint `arm_loop` last looked for layers in, and whether it holds any.
     #[cfg(any(target_os = "windows", test))]
@@ -133,7 +132,7 @@ impl Renderer {
     /// the frame the kept texture holds, and only in colour. Arms the rectangles they draw in,
     /// each with only the instances whose quads reach it (what the rest drew there stays as
     /// drawn). `Err` says why this frame draws whole.
-    #[cfg_attr(not(target_arch = "wasm32"), allow(dead_code))]
+    #[cfg(target_arch = "wasm32")]
     pub(crate) fn arm_cycle(&mut self, device: &wgpu::Device, queue: &wgpu::Queue, paint: u64, instances: &[Instance], slots: &[u32], clear: [f32; 4], size: (u32, u32), format: wgpu::TextureFormat) -> Result<(), &'static str> {
         if !clears_in_place(clear) { return Err("clear"); }
         if slots.is_empty() { return Err("no slots"); }
@@ -346,13 +345,14 @@ fn zero_rects(encoder: &mut wgpu::CommandEncoder, zeros: &wgpu::Buffer, texture:
 }
 
 /// A loop-only frame's rectangles, the runs drawn in each, and whether a layer is among them.
+#[cfg(target_arch = "wasm32")]
 type Cull = (Vec<[u32; 4]>, Vec<Vec<std::ops::Range<u32>>>, bool);
 
 /// The rectangles a loop-only frame redraws (each slot's quad 2 px wider, merged with those it
 /// comes within 8 px of, `MAX_RECTS` at most) and, for each, runs of what reaches it, a pixel
 /// wider still: an instance, or a layer's whole scope (its own bounds and all it holds), which
 /// `draw_layer_range` draws as one.
-#[cfg_attr(not(target_arch = "wasm32"), allow(dead_code))]
+#[cfg(target_arch = "wasm32")]
 fn cycle_cull(instances: &[Instance], slots: &[u32], size: (u32, u32)) -> Result<Cull, &'static str> {
     let quads = slots.iter().map(|&s| instances.get(s as usize).ok_or("slot")).collect::<Result<Vec<_>, _>>()?;
     let rects = gather(quads.into_iter(), size);
@@ -385,8 +385,10 @@ fn gather<'a>(quads: impl Iterator<Item = &'a Instance>, size: (u32, u32)) -> Ve
 
 /// What a frame draws, in units: an instance, or a layer's whole scope (its own bounds and all it
 /// holds), which `draw_layer_range` draws as one, each with its pixel bounds.
+#[cfg(target_arch = "wasm32")]
 type Units = Vec<(std::ops::Range<u32>, [i32; 4])>;
 
+#[cfg(target_arch = "wasm32")]
 fn units(instances: &[Instance], size: (u32, u32)) -> Result<Units, &'static str> {
     let (w, h) = (size.0 as i32, size.1 as i32);
     let bounds = |i: &Instance| i.pixel_bounds(w, h);
@@ -418,6 +420,7 @@ fn units(instances: &[Instance], size: (u32, u32)) -> Result<Units, &'static str
 
 /// For each of `rects`, runs of the units that reach it, a pixel wider still, and of any unit
 /// holding one of `always` (ascending): instances whose bounds were found before they moved.
+#[cfg(target_arch = "wasm32")]
 fn cull_runs(instances: &[Instance], units: &Units, rects: &[[i32; 4]], always: &[u32]) -> Cull {
     let empty = |b: &[i32; 4]| b[2] <= b[0] || b[3] <= b[1];
     let holds = |u: &std::ops::Range<u32>| always.get(always.partition_point(|&a| a < u.start)).is_some_and(|&a| a < u.end);

@@ -56,7 +56,7 @@ pub(crate) fn has_override_env(lookup: impl Fn(&str) -> Option<OsString>) -> boo
 }
 
 /// Checks [`has_override_env`] against the current process environment.
-#[cfg_attr(not(target_os = "linux"), allow(dead_code))]
+#[cfg(target_os = "linux")]
 pub(crate) fn has_override_env_process() -> bool {
     has_override_env(rune_core::env::var_os)
 }
@@ -417,7 +417,7 @@ pub(crate) fn scan_candidate_libraries(
 }
 
 /// Discovers candidate ICD library paths on the current Linux host for `kernel_driver`.
-#[cfg_attr(not(target_os = "linux"), allow(dead_code))]
+#[cfg(target_os = "linux")]
 pub(crate) fn discover_candidate_libraries(kernel_driver: &str) -> Option<Vec<PathBuf>> {
     let dirs = icd_search_dirs(rune_core::env::var, std::env::consts::ARCH);
     let pointer_width = if cfg!(target_pointer_width = "64") {

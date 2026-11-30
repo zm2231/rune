@@ -333,7 +333,6 @@ pub struct Renderer {
     /// Those of the formats `extra` keeps a frame pipeline for, so a switch back makes none.
     pinned_extra: Vec<(wgpu::TextureFormat, Vec<Option<wgpu::RenderPipeline>>)>,
     /// The pinned pipelines being made on their thread (`variant::start_pinned`), for this format.
-    #[cfg_attr(not(target_os = "windows"), allow(dead_code))]
     pinned_building: Option<(wgpu::TextureFormat, std::sync::mpsc::Receiver<Vec<Option<wgpu::RenderPipeline>>>)>,
     /// Each instance's kind (`params[1]`), as batched: where a run of one kind starts and ends.
     kinds: Vec<Option<Kind>>,
@@ -367,7 +366,9 @@ pub struct Renderer {
     breakers: breaker::Breakers,
     /// Health of the primary uber shader and pipeline (`shader_check`), tracking async WebGPU
     /// error scopes on the web.
+    #[cfg(any(test, target_arch = "wasm32"))]
     uber_check: shader_check::UberCheck,
+    #[cfg(target_arch = "wasm32")]
     uber_check_seq: crate::machine::Seq,
     #[cfg(target_arch = "wasm32")]
     uber_check_wake: shader_check::WakeSlot,

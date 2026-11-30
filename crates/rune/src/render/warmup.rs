@@ -3,8 +3,10 @@
 
 use super::{
     BatchBind, Instance, Kind, Renderer, backdrop_blur, breaker, dxbc, effect_warm, fill, layers, pass::Backdrop,
-    shader_check, upload, variant,
+    upload, variant,
 };
+#[cfg(any(test, target_arch = "wasm32"))]
+use super::shader_check;
 
 #[cfg(any(target_os = "windows", target_arch = "wasm32", test))]
 use super::damaged;
@@ -50,7 +52,9 @@ pub(super) struct WarmRenderer {
     pub(super) backdrop_used: bool,
     pub(super) backdrop_blur: Option<backdrop_blur::BackdropBlur>,
     pub(super) breakers: breaker::Breakers,
+    #[cfg(any(test, target_arch = "wasm32"))]
     pub(super) uber_check: shader_check::UberCheck,
+    #[cfg(target_arch = "wasm32")]
     pub(super) uber_check_seq: crate::machine::Seq,
     #[cfg(target_arch = "wasm32")]
     pub(super) uber_check_wake: shader_check::WakeSlot,
@@ -129,7 +133,9 @@ impl Renderer {
             backdrop_used,
             backdrop_blur,
             breakers,
+            #[cfg(any(test, target_arch = "wasm32"))]
             uber_check,
+            #[cfg(target_arch = "wasm32")]
             uber_check_seq,
             #[cfg(target_arch = "wasm32")]
             uber_check_wake,
@@ -181,7 +187,9 @@ impl Renderer {
             backdrop_used,
             backdrop_blur,
             breakers,
+            #[cfg(any(test, target_arch = "wasm32"))]
             uber_check,
+            #[cfg(target_arch = "wasm32")]
             uber_check_seq,
             #[cfg(target_arch = "wasm32")]
             uber_check_wake,
@@ -262,7 +270,9 @@ impl Renderer {
             backdrop_used,
             backdrop_blur,
             breakers,
+            #[cfg(any(test, target_arch = "wasm32"))]
             uber_check,
+            #[cfg(target_arch = "wasm32")]
             uber_check_seq,
             #[cfg(target_arch = "wasm32")]
             uber_check_wake,
@@ -313,7 +323,9 @@ impl Renderer {
             backdrop_used,
             backdrop_blur,
             breakers,
+            #[cfg(any(test, target_arch = "wasm32"))]
             uber_check,
+            #[cfg(target_arch = "wasm32")]
             uber_check_seq,
             #[cfg(target_arch = "wasm32")]
             uber_check_wake,

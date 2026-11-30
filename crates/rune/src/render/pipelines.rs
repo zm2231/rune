@@ -3,10 +3,12 @@
 
 use super::{
     ATLAS_START_ROWS, Blend, CLIP_WGSL, Globals, Instance, Renderer, dxbc, metallib,
-    shader_check::{self, ShaderError, UberCheck},
+    shader_check::{self, ShaderError},
     variant,
     warmup::WarmRenderer,
 };
+#[cfg(any(test, target_arch = "wasm32"))]
+use super::shader_check::UberCheck;
 
 /// Default blend mode for a target format: sRGB-encoded blending for 8-bit non-sRGB targets
 /// (`Rgba8Unorm` / `OFFSCREEN_FORMAT` and `Bgra8Unorm`), and linear light for `*Srgb` targets
@@ -37,8 +39,7 @@ impl Renderer {
     }
 
     /// True when the renderer was created with the Windfoil uber shader rather than Classic.
-    #[cfg(target_arch = "wasm32")]
-    #[cfg_attr(not(feature = "webgl"), allow(dead_code))]
+    #[cfg(all(target_arch = "wasm32", feature = "webgl"))]
     pub(crate) fn is_windfoil(&self) -> bool {
         matches!(self.uber, variant::Uber::Windfoil { .. })
     }
@@ -60,9 +61,10 @@ impl Renderer {
         if !device.features().contains(wgpu::Features::DUAL_SOURCE_BLENDING) { crate::text::note_dual_source(false); }
         let spring_layout = properties.map(|_| crate::gpu::springs::Bindings::layout(device));
         let vertex_entry = if properties.is_some() { "vs_springs" } else { "vs" };
+        #[cfg(any(test, target_arch = "wasm32"))]
         #[cfg_attr(not(target_arch = "wasm32"), allow(unused_mut))]
         let mut uber_check = UberCheck::default();
-        #[cfg_attr(not(target_arch = "wasm32"), allow(unused_mut))]
+        #[cfg(target_arch = "wasm32")]
         let mut uber_check_seq = crate::machine::Seq::default();
         #[cfg(target_arch = "wasm32")]
         let uber_check_wake = shader_check::WakeSlot::default();
@@ -166,7 +168,9 @@ impl Renderer {
             backdrop_used: false,
             backdrop_blur: None,
             breakers: Default::default(),
+            #[cfg(any(test, target_arch = "wasm32"))]
             uber_check,
+            #[cfg(target_arch = "wasm32")]
             uber_check_seq,
             #[cfg(target_arch = "wasm32")]
             uber_check_wake,
@@ -371,7 +375,7 @@ impl Renderer {
 
     /// Advances the async primary-shader check and returns the rejection reason if the browser
     /// rejected the uber shader or pipeline.
-    #[cfg_attr(not(target_arch = "wasm32"), allow(dead_code))]
+    #[cfg(target_arch = "wasm32")]
     pub(crate) fn poll_uber_check(&mut self) -> Option<String> {
         if let Some(event) = self.uber_check.answered()
             && let Some(shader_check::UberCheckEffect::Fail(reason)) =

@@ -6,7 +6,9 @@
 //! device, creates a fresh surface, and walks remaining adapters (other hardware first,
 //! software/WARP last; a named adapter is never replaced).
 
-use super::{Gpu, Renderer};
+use super::Gpu;
+#[cfg(not(target_arch = "wasm32"))]
+use super::Renderer;
 #[cfg(not(target_arch = "wasm32"))]
 use super::{gpu_events, prewarm};
 
@@ -18,6 +20,7 @@ pub(crate) struct SurfaceSetupError {
 }
 
 impl SurfaceSetupError {
+    #[cfg(not(target_arch = "wasm32"))]
     pub(crate) fn unsupported(message: impl Into<String>) -> Self {
         Self { kind: rune_gpu::fallback::Failure::SurfaceUnsupported, message: message.into() }
     }
@@ -45,7 +48,7 @@ impl SurfaceSetupError {
 /// Appends the explicit DX12 HWND presentation hint when a DirectComposition failure reaches a
 /// window error under Wine or Proton. Never switches presentation automatically, and never probes
 /// Wine on the happy path.
-#[cfg_attr(not(any(target_os = "windows", test)), allow(dead_code))]
+#[cfg(any(test, target_os = "windows"))]
 pub(crate) fn append_wine_hwnd_hint(
     message: String,
     swapchain: wgpu::Dx12SwapchainKind,
@@ -73,7 +76,7 @@ pub(crate) fn with_wine_hwnd_hint(message: String) -> String {
 
 /// Formats a `SurfaceSetupError` for a window error path, appending the Wine HWND hint only when
 /// `Surface::configure` was refused on `DxgiFromVisual` under Wine/Proton.
-#[cfg_attr(target_arch = "wasm32", allow(dead_code))]
+#[cfg(not(target_arch = "wasm32"))]
 pub(crate) fn format_window_setup_error(err: SurfaceSetupError) -> String {
     #[cfg(target_os = "windows")]
     if err.kind == crate::gpu::fallback::Failure::SurfaceRefused {
@@ -643,21 +646,6 @@ impl Gpu {
     }
 
     #[cfg(target_arch = "wasm32")]
-    #[allow(dead_code)]
-    pub(crate) fn for_surface_setup<'w, T>(
-        _: wgpu::Features,
-        _: bool,
-        _: impl FnMut(&wgpu::Instance) -> Result<wgpu::Surface<'w>, String>,
-        _: impl FnMut(&Gpu, &wgpu::Surface<'w>, Option<Renderer>) -> Result<T, SurfaceSetupError>,
-    ) -> Result<(Gpu, wgpu::Surface<'w>, T), SurfaceSetupError> {
-        Err(SurfaceSetupError {
-            kind: rune_gpu::fallback::Failure::DeviceCreate,
-            message: "synchronous GPU initialization is unsupported on web; use App::run".into(),
-        })
-    }
-
-    #[cfg(target_arch = "wasm32")]
-    #[allow(dead_code)]
     pub(crate) fn for_headless_setup<T>(
         _: wgpu::Features,
         _: impl FnMut(&Gpu) -> Result<T, SurfaceSetupError>,
@@ -668,35 +656,4 @@ impl Gpu {
         })
     }
 
-    #[cfg(target_arch = "wasm32")]
-    #[allow(dead_code)]
-    pub(crate) fn for_surface_setup_software<'w, T>(
-        _: wgpu::Features,
-        _: impl FnMut(&wgpu::Instance) -> Result<wgpu::Surface<'w>, String>,
-        _: impl FnMut(&Gpu, &wgpu::Surface<'w>, Option<Renderer>) -> Result<T, SurfaceSetupError>,
-    ) -> Result<(Gpu, wgpu::Surface<'w>, T), SurfaceSetupError> {
-        Err(SurfaceSetupError::unsupported(
-            "synchronous GPU initialization is unsupported on web; use App::run",
-        ))
-    }
-
-    #[cfg(target_arch = "wasm32")]
-    #[allow(dead_code)]
-    #[allow(clippy::too_many_arguments)]
-    pub(crate) fn for_surface_setup_excluding<'w, T>(
-        _: wgpu::Instance,
-        _: crate::gpu::fallback::Candidate,
-        _: wgpu::AdapterInfo,
-        _: crate::gpu::fallback::Failure,
-        message: String,
-        _: wgpu::Features,
-        _: bool,
-        _: impl FnMut(&wgpu::Instance) -> Result<wgpu::Surface<'w>, String>,
-        _: impl FnMut(&Gpu, &wgpu::Surface<'w>) -> Result<T, SurfaceSetupError>,
-    ) -> Result<(Gpu, wgpu::Surface<'w>, T), SurfaceSetupError> {
-        Err(SurfaceSetupError {
-            kind: rune_gpu::fallback::Failure::DeviceCreate,
-            message,
-        })
-    }
 }

@@ -15,12 +15,15 @@
 //! the browser answers, `Failed` surfaces the error to the web host so the page never stays
 //! blank with only a console log.
 
+#[cfg(any(test, target_arch = "wasm32"))]
 use std::sync::{Arc, Mutex};
 
+#[cfg(any(test, target_arch = "wasm32"))]
 use crate::machine::{Attempt, Effects, Seq};
 
 /// A browser's answer to an async primary-shader error-scope check: `None` while pending,
 /// `Some(None)` when accepted, `Some(Some(why))` when rejected.
+#[cfg(any(test, target_arch = "wasm32"))]
 pub(crate) type Answer = Arc<Mutex<Option<Option<String>>>>;
 
 /// Wake handle invoked once a browser WebGPU primary-shader check resolves.
@@ -115,20 +118,19 @@ pub(super) fn checked_sync<T>(
 }
 
 /// Health of the renderer's primary uber shader and pipeline.
+#[cfg(any(test, target_arch = "wasm32"))]
 #[derive(Default)]
 pub(crate) enum UberCheck {
     /// Accepted synchronously (native / WebGL2), or the browser answered with no error.
     #[default]
     Ready,
     /// Waiting for browser WebGPU's `popErrorScope()` promise for `attempt`.
-    #[cfg_attr(not(any(test, target_arch = "wasm32")), allow(dead_code))]
     Checking { attempt: Attempt, answer: Answer },
     /// Browser WebGPU rejected the primary uber shader or pipeline.
-    #[cfg_attr(not(any(test, target_arch = "wasm32")), allow(dead_code))]
     Failed { reason: String },
 }
 
-#[cfg_attr(not(any(test, target_arch = "wasm32")), allow(dead_code))]
+#[cfg(any(test, target_arch = "wasm32"))]
 pub(crate) enum UberCheckEvent {
     /// Started an async browser error-scope check for the primary shader/pipeline.
     Started(Answer),
@@ -136,15 +138,15 @@ pub(crate) enum UberCheckEvent {
     Answered { attempt: Attempt, error: Option<String> },
 }
 
+#[cfg(any(test, target_arch = "wasm32"))]
 #[derive(Clone, Debug, PartialEq, Eq)]
-#[cfg_attr(not(any(test, target_arch = "wasm32")), allow(dead_code))]
 pub(crate) enum UberCheckEffect {
     /// Surface the shader rejection to the web host.
     Fail(String),
 }
 
+#[cfg(any(test, target_arch = "wasm32"))]
 impl UberCheck {
-    #[cfg_attr(not(any(test, target_arch = "wasm32")), allow(dead_code))]
     pub(crate) fn step(
         &mut self,
         seq: &mut Seq,
@@ -185,14 +187,12 @@ impl UberCheck {
         answer.lock().unwrap_or_else(|e| e.into_inner()).is_some()
     }
 
-    #[cfg_attr(not(any(test, target_arch = "wasm32")), allow(dead_code))]
     pub(crate) fn answered(&self) -> Option<UberCheckEvent> {
         let Self::Checking { attempt, answer } = self else { return None };
         let error = answer.lock().unwrap_or_else(|e| e.into_inner()).take()?;
         Some(UberCheckEvent::Answered { attempt: *attempt, error })
     }
 
-    #[cfg_attr(not(any(test, target_arch = "wasm32")), allow(dead_code))]
     pub(crate) fn failed_reason(&self) -> Option<&str> {
         match self {
             Self::Failed { reason } => Some(reason),

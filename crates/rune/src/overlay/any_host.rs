@@ -95,7 +95,7 @@ impl OverlayCore {
         queued
     }
 
-    pub(super) fn connect(&mut self, app: &mut dyn OverlayApp, wake: Waker, _frame_wake: Waker, _slot_wake: Waker, gpu: Rc<RefCell<Weak<Gpu>>>) {
+    pub(super) fn connect(&mut self, app: &mut dyn OverlayApp, wake: Waker, _frame_wake: Waker, _slot_wake: Waker, gpu: Rc<RefCell<crate::render::gpu_pool::GpuPool>>) {
         #[cfg(target_os = "macos")]
         { self.frame_wake = Some(_frame_wake); }
         #[cfg(target_os = "windows")]
@@ -556,7 +556,7 @@ impl AnyHost for OverlayHost {
 }
 
 impl PendingOverlay for OverlayHost {
-    fn connect(&mut self, wake: Waker, frame_wake: Waker, slot_wake: Waker, gpu: Rc<RefCell<Weak<Gpu>>>) {
+    fn connect(&mut self, wake: Waker, frame_wake: Waker, slot_wake: Waker, gpu: Rc<RefCell<crate::render::gpu_pool::GpuPool>>) {
         self.core.connect(&mut *self.app, wake, frame_wake, slot_wake, gpu);
     }
     fn inherit_font_smoothing(&mut self, mode: crate::FontSmoothing) {

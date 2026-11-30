@@ -1,5 +1,7 @@
 #![cfg(not(target_os = "ios"))]
 use super::*;
+#[cfg(all(target_os = "linux", feature = "test-gpu-noop"))]
+use crate::render::Gpu;
 
 #[test]
 fn updates_that_change_nothing_ask_no_window_for_a_frame() {

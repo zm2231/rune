@@ -2,7 +2,7 @@
 
 use std::cell::RefCell;
 use std::rc::Rc;
-use std::sync::{Arc, Weak, atomic::{AtomicBool, Ordering}};
+use std::sync::{Arc, atomic::{AtomicBool, Ordering}};
 
 use winit::event_loop::EventLoopProxy;
 use winit::keyboard::ModifiersState;
@@ -137,7 +137,7 @@ pub(in crate::window) struct Host {
     pub(in crate::window) meter: SurfaceMeter,
     pub(in crate::window) win: Option<Win>,
     pub(in crate::window) gpu: Option<(Arc<Gpu>, Renderer)>,
-    pub(in crate::window) gpu_pool: Rc<RefCell<Weak<Gpu>>>,
+    pub(in crate::window) gpu_pool: Rc<RefCell<crate::render::gpu_pool::GpuPool>>,
     /// A window has shown before: the next one opens settled.
     pub(in crate::window) shown: bool,
     /// Why the first window couldn't be created when this host won't stay alive without one.
@@ -190,7 +190,7 @@ impl HostWaker {
         #[cfg(not(target_os = "ios"))] overlays: &mut Vec<Box<dyn crate::overlay::PendingOverlay>>,
         cx: super::Start<'_>,
         standard_menus: bool,
-    ) -> (Self, WindowHandle, usize, Rc<RefCell<Weak<Gpu>>>, bool) {
+    ) -> (Self, WindowHandle, usize, Rc<RefCell<crate::render::gpu_pool::GpuPool>>, bool) {
         crate::video::enable_playback();
         #[cfg(not(target_os = "ios"))]
         cx.overlays.append(overlays);
@@ -262,7 +262,7 @@ struct HostInit {
     shortcuts: crate::shortcuts::Guard,
     menus: crate::native_menu::MenuGuard,
     slot: usize,
-    gpu_pool: Rc<RefCell<Weak<Gpu>>>,
+    gpu_pool: Rc<RefCell<crate::render::gpu_pool::GpuPool>>,
     wayland: bool,
     keeps_loop: bool,
     incoming: crate::open_url::incoming::Listeners,

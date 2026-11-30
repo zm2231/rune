@@ -31,7 +31,7 @@ use crate::app::WindowRequest;
 use crate::frame::surface_stats::SurfaceMeter;
 use crate::frame::surface_stats::SurfaceStats;
 #[cfg(not(any(target_arch = "wasm32", target_os = "ios")))]
-use crate::render::Gpu;
+use crate::render::gpu_pool::GpuPool;
 #[cfg(test)]
 use crate::runtime::Runtime;
 #[cfg(not(target_os = "ios"))]
@@ -369,7 +369,7 @@ struct Windows {
     proxy: EventLoopProxy<WakeEvent>,
     hosts: Vec<Option<Box<dyn AnyHost>>>,
     // Weak pool preserves release_gpu_when_closed when the last GPU owner closes.
-    gpu: Rc<RefCell<Weak<Gpu>>>,
+    gpu: Rc<RefCell<GpuPool>>,
     /// True once any loop-keeping host has created a native window.
     any_shown: bool,
     /// First startup window creation error when no loop-keeping host stays alive or ever showed.
@@ -507,7 +507,7 @@ impl Windows {
 pub(crate) struct Start<'a> {
     proxy: EventLoopProxy<WakeEvent>,
     slot: usize,
-    gpu: Rc<RefCell<Weak<Gpu>>>,
+    gpu: Rc<RefCell<GpuPool>>,
     wayland: bool,
     /// Whether this window records `--native` traces.
     traced: bool,

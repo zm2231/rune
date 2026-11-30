@@ -51,6 +51,8 @@ mod windfoil_metallib;
 #[cfg(not(target_arch = "wasm32"))]
 pub(crate) mod csd_corners;
 pub(crate) mod gpu_events;
+#[cfg(not(any(target_arch = "wasm32", target_os = "ios")))]
+pub(crate) mod gpu_pool;
 pub(crate) mod layer_blur;
 pub(crate) mod surface_alpha;
 #[cfg(not(target_arch = "wasm32"))]
@@ -63,6 +65,8 @@ pub use loss_latch::GpuLossPolicy;
 mod abi_tests;
 #[cfg(test)]
 mod backdrop_tests;
+#[cfg(all(test, not(any(target_arch = "wasm32", target_os = "ios"))))]
+mod gpu_pool_tests;
 #[cfg(test)]
 mod image_tests;
 #[cfg(test)]

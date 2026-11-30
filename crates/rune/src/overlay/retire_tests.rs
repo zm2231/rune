@@ -237,19 +237,15 @@ fn drop_hidden_images_and_park_do_not_block_on_busy_shared_gpu_and_retire_on_lat
     let app = AppSpec::new("busy-hide", (16.0, 16.0), || None::<Pixels>, view);
     let Some(mut busy) = BusyGpu::try_new() else { return };
 
-    // 1. drop_hidden_images on a busy shared device returns immediately and retires on later wake_due.
-    let mut overlapped = false;
-    let mut renderer = Some(Renderer::new(&busy.gpu.device, OFFSCREEN_FORMAT));
-    for planned in BusyGpu::plans() {
+    let show = |busy: &BusyGpu, renderer: Renderer| {
         let px = Pixels::new();
         px.set(4, 4, [200, 40, 20, 255].repeat(16));
         let weak_px = Arc::downgrade(&px.source);
         let (mut overlay, _) = Overlay::new(OverlaySpec::new("busy-hide", app.size, view).options(Default::default()), Some(px), &app);
         overlay.core.gpu = Some(busy.gpu.clone());
-        overlay.core.renderer = renderer.take();
+        overlay.core.renderer = Some(renderer);
         let target = Offscreen::new(&busy.gpu.device, 16, 16);
         busy.drain();
-        #[cfg(feature = "test-gpu-counters")]
         let base_textures = busy.gpu.device.get_internal_counters().hal.textures.read();
         overlay.rt.frame(0.0);
         let mut enc = busy.gpu.device.create_command_encoder(&Default::default());
@@ -261,7 +257,32 @@ fn drop_hidden_images_and_park_do_not_block_on_busy_shared_gpu_and_retire_on_lat
         assert!(overlay.core.renderer.as_ref().unwrap().has_images());
         #[cfg(feature = "test-gpu-counters")]
         assert!(busy.gpu.device.get_internal_counters().hal.textures.read() > base_textures);
+        (overlay, target, weak_px, frame_done, base_textures)
+    };
 
+    let (mut overlay, _target, weak_px, _, _base_textures) = show(&busy, Renderer::new(&busy.gpu.device, OFFSCREEN_FORMAT));
+    busy.drain();
+    let polled = Arc::new(AtomicBool::new(false));
+    let flag = polled.clone();
+    busy.gpu.queue.on_submitted_work_done(move || flag.store(true, Ordering::Release));
+    overlay.drop_hidden_images();
+    *overlay.rt.state = None;
+    assert!(polled.load(Ordering::Acquire), "drop_hidden_images polls a shared device after freeing its images");
+    assert!(overlay.rt.images.pages.is_empty());
+    assert!(!overlay.core.renderer.as_ref().unwrap().has_images());
+    assert!(weak_px.upgrade().is_none(), "tree no longer pins Pixels after hide");
+    assert_eq!(overlay.wake_deadline(), None, "idle shared GPU leaves nothing to retire later");
+    #[cfg(feature = "test-gpu-counters")]
+    assert_eq!(busy.gpu.device.get_internal_counters().hal.textures.read(), _base_textures, "GPU image texture freed on hide");
+
+    let mut renderer = overlay.core.renderer.take();
+    drop(overlay);
+    let mut overlapped = busy.software;
+    if busy.software {
+        eprintln!("skipped busy shared GPU drop_hidden_images check: a software adapter finishes submitted work while the image views are destroyed");
+    }
+    for planned in BusyGpu::plans().take_while(|_| !busy.software) {
+        let (mut overlay, _target, weak_px, frame_done, _base_textures) = show(&busy, renderer.take().unwrap());
         let started = crate::time::now();
         let (chunks, sibling_done) = busy.submit_busy(planned);
         overlay.drop_hidden_images();
@@ -281,7 +302,7 @@ fn drop_hidden_images_and_park_do_not_block_on_busy_shared_gpu_and_retire_on_lat
             assert!(frame_done.load(Ordering::Acquire), "overlay frame submission retired via wake_due");
             assert!(sibling_done.load(Ordering::Acquire), "shared queue retired via wake_due");
             #[cfg(feature = "test-gpu-counters")]
-            assert_eq!(busy.gpu.device.get_internal_counters().hal.textures.read(), base_textures,
+            assert_eq!(busy.gpu.device.get_internal_counters().hal.textures.read(), _base_textures,
                 "GPU image texture freed once in-flight work completes");
             overlapped = true;
             break;
@@ -291,8 +312,6 @@ fn drop_hidden_images_and_park_do_not_block_on_busy_shared_gpu_and_retire_on_lat
     }
     assert!(overlapped, "drop_hidden_images waited for in-flight work on a shared GPU on every attempt for 10 s");
 
-    // 2. park (with renderer, and without renderer) on a busy shared device returns immediately
-    //    without pinning the shared Arc<Gpu>, and retires on later wake_due.
     for with_renderer in [true, false] {
         if with_renderer && busy.software {
             eprintln!("skipped busy shared GPU park check with a renderer: a software adapter finishes submitted work while park tears the renderer down");

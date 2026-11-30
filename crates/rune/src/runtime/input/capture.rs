@@ -469,6 +469,7 @@ impl PointerState {
 
     /// The host moved its window by `(dx, dy)` points under a still pointer.
     #[inline]
+    #[cfg(any(test, not(any(target_arch = "wasm32", target_os = "ios"))))]
     pub(in crate::runtime) fn window_moved(&mut self, dx: f32, dy: f32) {
         if let Some((x, y)) = self.pos { self.pos = Some((x - dx, y - dy)); }
         if let Some(held) = self.press.held_mut() { held.at = (held.at.0 - dx, held.at.1 - dy); }
@@ -476,8 +477,8 @@ impl PointerState {
     }
 
     /// The button is up, so the held press can no longer start a drag-out; it stays a press.
-    #[cfg_attr(not(target_os = "macos"), allow(dead_code))]
     #[inline]
+    #[cfg(not(any(target_arch = "wasm32", target_os = "ios")))]
     pub(in crate::runtime) fn disarm_drag_out(&mut self) {
         if let Some(held) = self.press.held_mut() { held.drag_out = None; }
     }
@@ -561,8 +562,8 @@ impl PointerState {
     #[inline]
     pub(super) fn secondary_held(&self) -> bool { self.secondary.is_held() }
 
-    #[cfg_attr(not(target_arch = "wasm32"), allow(dead_code))]
     #[inline]
+    #[cfg(any(test, target_arch = "wasm32"))]
     pub(super) fn secondary(&self) -> &Secondary { &self.secondary }
 
     #[inline]
@@ -612,7 +613,6 @@ impl PointerState {
         &mut self.touch.scroll
     }
 
-    #[cfg_attr(not(any(target_arch = "wasm32", test)), allow(dead_code))]
     #[inline]
     pub(in crate::runtime) fn touch_scroll(&self) -> Option<crate::runtime::scroll_touch::TouchScroll> {
         self.touch.scroll

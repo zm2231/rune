@@ -39,13 +39,13 @@ pub enum TouchPhase {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum TouchSource {
     Finger,
-    #[cfg_attr(not(any(target_os = "ios", test)), allow(dead_code))]
+    #[cfg(any(test, target_os = "ios"))]
     Pointer,
 }
 
 /// How a touch hold timer turns into a secondary press.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 #[cfg_attr(not(any(target_arch = "wasm32", test)), allow(dead_code))]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub(crate) enum TouchHoldPolicy {
     /// Fire the secondary press directly when `clock >= due` (native hosts and headless default).
     #[default]
@@ -101,8 +101,10 @@ pub(in crate::runtime) enum HoldEvent {
     /// A frame ticked at runtime clock `now`.
     Tick { now: f64, policy: TouchHoldPolicy },
     /// The host's low-priority confirmation turn ran for `attempt`.
+    #[cfg_attr(not(any(target_arch = "wasm32", test)), allow(dead_code))]
     Confirm { attempt: Attempt },
     /// The browser dispatched a live touch `contextmenu` event for the active finger.
+    #[cfg_attr(not(any(target_arch = "wasm32", test)), allow(dead_code))]
     HostHold,
     /// The finger moved past `TOUCH_SLOP`, lifted, or was cancelled.
     Cancel,
@@ -291,8 +293,8 @@ impl capture::PointerState {
 impl RuntimeCore {
     /// Configures how touch holds turn into secondary presses (the web host selects
     /// `ConfirmingTimer`; native and headless keep `DirectTimer`).
-    #[cfg_attr(not(any(target_arch = "wasm32", test)), allow(dead_code))]
     #[inline]
+    #[cfg(any(test, target_arch = "wasm32"))]
     pub(crate) fn set_touch_hold_policy(&mut self, policy: TouchHoldPolicy) {
         self.pointer.touch.policy = policy;
     }
@@ -304,8 +306,8 @@ impl RuntimeCore {
     }
 
     /// Takes the latest host-side confirmation command produced by the touch hold state machine.
-    #[cfg_attr(not(any(target_arch = "wasm32", test)), allow(dead_code))]
     #[inline]
+    #[cfg(any(test, target_arch = "wasm32"))]
     pub(crate) fn take_touch_hold_command(&mut self) -> Option<TouchHoldCommand> {
         self.pointer.touch.hold_command.take()
     }
@@ -334,7 +336,7 @@ impl RuntimeCore {
     /// Whether the active touch already entered `Mode::Menu` (long press), so lifting it does
     /// nothing and must not activate DOM focus.
     #[inline]
-    #[cfg_attr(not(any(target_arch = "wasm32", test)), allow(dead_code))]
+    #[cfg(any(test, target_arch = "wasm32"))]
     pub(crate) fn touch_in_menu(&self) -> bool {
         self.pointer.touch.state.in_menu()
     }
@@ -541,7 +543,7 @@ impl RuntimeCore {
 
     /// Completes a pending `ConfirmingTimer` hold after the host drained queued input; stale or
     /// cancelled attempts do nothing and return `false`.
-    #[cfg_attr(not(any(target_arch = "wasm32", test)), allow(dead_code))]
+    #[cfg(any(test, target_arch = "wasm32"))]
     pub(crate) fn confirm_touch_hold(&mut self, app: &dyn ViewDriver, attempt: Attempt) -> bool {
         if !self.pointer.touch.state.hold_eligible() {
             let effects = step_hold(&mut self.pointer.touch.hold_seq, &mut self.pointer.touch.hold, HoldEvent::Cancel);
@@ -559,7 +561,7 @@ impl RuntimeCore {
     /// Handles a browser-dispatched live touch `contextmenu` event for finger `id`. Fires the
     /// hold once while the finger is still pending within `TOUCH_SLOP`, cancels any pending
     /// fallback timer/confirmation, and ignores duplicate or post-lift events.
-    #[cfg_attr(not(any(target_arch = "wasm32", test)), allow(dead_code))]
+    #[cfg(any(test, target_arch = "wasm32"))]
     pub(crate) fn host_touch_hold(&mut self, app: &dyn ViewDriver, id: u64) -> bool {
         if !self.pointer.touch.state.single().is_some_and(|f| f.id == id && f.mode.hold_eligible()) || self.press_drags_at_once() {
             return false;

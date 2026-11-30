@@ -57,8 +57,8 @@ pub(super) const fn outside_secondary_policy(
 
 impl capture::PointerState {
     /// The secondary press went to the browser's own menu: its release opens none of Rune's.
-    #[cfg_attr(not(target_arch = "wasm32"), allow(dead_code))]
     #[inline]
+    #[cfg(target_arch = "wasm32")]
     pub(in crate::runtime) fn abandon_secondary(&mut self) {
         self.clear_secondary();
         self.note_button_up(crate::PointerButton::Secondary);
@@ -131,14 +131,13 @@ impl RuntimeCore {
 
     /// Whether a secondary press at (x, y) has anything to open: a host whose secondary press
     /// is a long press starts one only then.
-    #[cfg_attr(not(target_os = "ios"), allow(dead_code))]
     pub(crate) fn takes_secondary(&self, x: f32, y: f32) -> bool {
         self.secondary_target(x, y).is_some()
     }
 
     /// Whether (x, y) is on the focused text field: a host whose fields show their menu for a
     /// tap at the caret asks before it opens one.
-    #[cfg_attr(not(target_os = "ios"), allow(dead_code))]
+    #[cfg(target_os = "ios")]
     pub(crate) fn on_focused_field(&self, x: f32, y: f32) -> bool {
         self.focused_input().is_some() && self.secondary_target(x, y).is_some_and(|path| Some(path) == self.kbd.focus.path())
     }
@@ -287,7 +286,7 @@ impl RuntimeCore {
     /// What the secondary press being held is on, for a browser that shows its own context
     /// menu: `"app"` when an element's menu or a link's takes it (Rune draws that), `"field"` on
     /// a text field, `"text"` on selectable text alone, `""` on nothing of Rune's.
-    #[cfg_attr(not(target_arch = "wasm32"), allow(dead_code))]
+    #[cfg(any(test, target_arch = "wasm32"))]
     pub(crate) fn secondary_claim(&self) -> &'static str {
         if self.pointer.press.held().is_some_and(|h| h.button == crate::PointerButton::Secondary) {
             return "app";
@@ -321,7 +320,7 @@ impl RuntimeCore {
     }
 
     /// The pointer is over a word field `path`'s spell checker marks.
-    #[cfg_attr(not(target_arch = "wasm32"), allow(dead_code))]
+    #[cfg(any(test, target_arch = "wasm32"))]
     fn on_misspelled_word(&self, path: &str) -> bool {
         let Some(i) = self.live(path) else { return false };
         let n = &self.tree.nodes[i];
@@ -333,8 +332,8 @@ impl RuntimeCore {
     }
 
     /// The secondary press went to the browser's own menu: its release opens none of Rune's.
-    #[cfg_attr(not(target_arch = "wasm32"), allow(dead_code))]
     #[inline]
+    #[cfg(target_arch = "wasm32")]
     pub(crate) fn secondary_abandon(&mut self) {
         self.pointer.abandon_secondary();
     }

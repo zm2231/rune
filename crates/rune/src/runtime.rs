@@ -126,6 +126,7 @@ pub(crate) use input::physical::Unhandled;
 pub(crate) use input::pointer_lock::LockEffect;
 #[cfg(target_arch = "wasm32")]
 pub(crate) use input::pointer_lock::LockPolicy;
+#[cfg(not(target_arch = "wasm32"))]
 pub(crate) use input::titlebar::WindowMenu;
 #[cfg(any(not(target_arch = "wasm32"), test))]
 pub(crate) use input::titlebar::WindowMenuTrigger;

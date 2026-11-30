@@ -50,6 +50,7 @@ impl DropSpec {
     /// It stops a drag it takes none of, rather than passing it to the target around it.
     pub(crate) fn claims_rejects(&self) -> bool { self.on_reject.is_some() || self.on_reject_hover.is_some() }
     /// It passively observes file drags crossing its subtree.
+    #[cfg(any(test, all(unix, not(target_os = "macos"), not(target_os = "ios"), not(target_os = "android"))))]
     pub(crate) fn observes_within(&self) -> bool { self.on_hover_within.is_some() || self.on_move_within.is_some() }
     /// Its hover callback for a drag it takes (`accepted`) or rejects.
     pub(crate) fn hover_fn(&self, accepted: bool) -> Option<DropHoverFn> {

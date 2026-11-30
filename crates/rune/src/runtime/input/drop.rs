@@ -251,7 +251,7 @@ impl RuntimeCore {
     /// `El::on_drop_rejected` / `El::on_drop_rejected_hover`) or passive drop observer
     /// (`El::on_drop_hover_within` / `El::on_drop_move_within`). Matches `drop_hit_chain`: exiting
     /// subtrees and elements behind an active modal do not count.
-    #[cfg_attr(not(any(test, all(unix, not(target_os = "macos"), not(target_os = "ios"), not(target_os = "android")))), allow(dead_code))]
+    #[cfg(any(test, all(unix, not(target_os = "macos"), not(target_os = "ios"), not(target_os = "android"))))]
     pub(crate) fn has_drop_targets(&self) -> bool {
         (0..self.tree.nodes.len()).any(|i| {
             !self.subtree_exiting(i)

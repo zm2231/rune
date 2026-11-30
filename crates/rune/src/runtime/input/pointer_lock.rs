@@ -13,19 +13,19 @@ use super::*;
 use crate::machine::Effects;
 
 /// Host grant policy for declarative pointer lock.
-// All three host policies exist on every target so desktop tests exercise browser/iOS transitions.
-#[cfg_attr(not(test), allow(dead_code))]
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum LockPolicy {
     /// Host does not support pointer lock (native overlays, iOS views Rune's view controller
     /// doesn't hold): never captures.
     Unsupported,
     /// Desktop / headless host: a primary press transitions `Ready -> Locked` immediately.
+    #[cfg(any(test, not(any(target_arch = "wasm32", target_os = "ios"))))]
     Immediate,
     /// Browser host (W3C Pointer Lock API) or iPadOS (`prefersPointerLocked`): a primary press
     /// transitions `Ready -> Pending` and awaits `LockEvent::Granted` (`pointerlockchange`, or
     /// the scene's pointer locked) or `LockEvent::PlatformReleased` (`pointerlockerror`, a
     /// rejected promise, or a scene that didn't lock).
+    #[cfg(any(test, target_arch = "wasm32", target_os = "ios"))]
     Async,
 }
 
@@ -62,11 +62,13 @@ pub(crate) enum LockEvent {
     /// A primary mouse press landed on the asking element.
     Pressed,
     /// The platform asynchronously confirmed a pending lock (`pointerlockchange` -> canvas).
+    #[cfg(any(test, target_arch = "wasm32", target_os = "ios"))]
     Granted,
     /// Escape, focus loss, or pointer cancellation released the lock from Rune's side.
     Released,
     /// The platform itself exited or refused the lock (`pointerlockchange` -> null,
     /// `pointerlockerror`, or rejected `requestPointerLock` promise): no `Ungrab` is owed.
+    #[cfg(any(test, target_arch = "wasm32", target_os = "ios"))]
     PlatformReleased,
 }
 
@@ -111,12 +113,15 @@ pub(crate) fn step_with(state: &mut LockState, policy: LockPolicy, event: LockEv
         }
         (LockState::Ready, LockEvent::Pressed) => {
             *state = match policy {
+                #[cfg(any(test, not(any(target_arch = "wasm32", target_os = "ios"))))]
                 LockPolicy::Immediate => LockState::Locked,
+                #[cfg(any(test, target_arch = "wasm32", target_os = "ios"))]
                 LockPolicy::Async => LockState::Pending,
                 LockPolicy::Unsupported => unreachable!(),
             };
             Effects::one(LockEffect::Grab)
         }
+        #[cfg(any(test, target_arch = "wasm32", target_os = "ios"))]
         (LockState::Pending, LockEvent::Granted) => {
             *state = LockState::Locked;
             Effects::none()
@@ -129,6 +134,7 @@ pub(crate) fn step_with(state: &mut LockState, policy: LockPolicy, event: LockEv
             *state = LockState::Ready;
             Effects::one(LockEffect::Ungrab)
         }
+        #[cfg(any(test, target_arch = "wasm32", target_os = "ios"))]
         (LockState::Pending, LockEvent::PlatformReleased) => {
             *state = LockState::Ready;
             Effects::none()
@@ -141,10 +147,12 @@ pub(crate) fn step_with(state: &mut LockState, policy: LockPolicy, event: LockEv
             *state = LockState::Ready;
             Effects::one(LockEffect::Ungrab)
         }
+        #[cfg(any(test, target_arch = "wasm32", target_os = "ios"))]
         (LockState::Locked, LockEvent::PlatformReleased) => {
             *state = LockState::Ready;
             Effects::none()
         }
+        #[cfg(any(test, target_arch = "wasm32", target_os = "ios"))]
         (LockState::Off | LockState::Ready, LockEvent::Granted) => Effects::one(LockEffect::Ungrab),
         _ => Effects::none(),
     }
@@ -222,6 +230,7 @@ impl PointerLock {
     /// Returns `true` when `is_locked()` flipped.
     pub(in crate::runtime) fn step(&mut self, event: LockEvent) -> bool {
         let before = self.is_locked();
+        #[cfg(any(test, target_arch = "wasm32", target_os = "ios"))]
         if matches!(event, LockEvent::PlatformReleased) && self.owed == Some(LockEffect::Grab) {
             self.owed = None;
         }
@@ -265,6 +274,7 @@ impl RuntimeCore {
     /// Marks whether the current host supports pointer lock capture (disabled on native
     /// overlays and on iOS views under another app's view controller).
     #[inline]
+    #[cfg(not(target_arch = "wasm32"))]
     pub(crate) fn set_pointer_lock_supported(&mut self, supported: bool) {
         let policy = if supported {
             LockPolicy::default_for_target()
@@ -355,7 +365,7 @@ impl RuntimeCore {
 
     /// Called by an async host (web `pointerlockchange` -> canvas) when the browser grants
     /// pointer lock. Returns `true` when `pointer_locked()` flipped to `true`.
-    #[cfg_attr(not(any(target_arch = "wasm32", target_os = "ios", test)), allow(dead_code))]
+    #[cfg(any(test, target_arch = "wasm32", target_os = "ios"))]
     pub(crate) fn pointer_lock_granted(&mut self) -> bool {
         self.sync_pointer_lock();
         self.step_pointer_lock(LockEvent::Granted)
@@ -364,7 +374,7 @@ impl RuntimeCore {
     /// Called by an async host (web `pointerlockchange` -> null, `pointerlockerror`, or rejected
     /// promise) when the browser exits or refuses pointer lock. Returns `true` when
     /// `pointer_locked()` flipped to `false`.
-    #[cfg_attr(not(any(target_arch = "wasm32", target_os = "ios", test)), allow(dead_code))]
+    #[cfg(any(test, target_arch = "wasm32", target_os = "ios"))]
     pub(crate) fn pointer_lock_lost(&mut self) -> bool {
         self.step_pointer_lock(LockEvent::PlatformReleased)
     }

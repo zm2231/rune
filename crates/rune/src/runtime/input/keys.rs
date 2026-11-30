@@ -615,7 +615,7 @@ impl RuntimeCore {
 
     /// Whether a text field, or a caret an app draws itself, has the focus: a host with a soft
     /// keyboard shows it.
-    #[cfg_attr(not(target_os = "ios"), allow(dead_code))]
+    #[cfg(target_os = "ios")]
     pub(crate) fn wants_text(&self) -> bool {
         self.focused_input().is_some() || self.ime_area.is_some()
     }
@@ -639,14 +639,14 @@ impl RuntimeCore {
 
     /// What the focused text field tells a soft keyboard, a secure field's as a password's.
     /// None when no text field has the focus.
-    #[cfg_attr(not(any(test, target_os = "ios")), allow(dead_code))]
+    #[cfg(any(test, target_os = "ios"))]
     pub(crate) fn focused_input_traits(&self) -> Option<crate::input::traits::InputTraits> {
         self.focused_input().map(|i| i.traits.resolve(i.edit.is_secure(), i.spellcheck))
     }
 
     /// Whether the focused text field has a step to undo and one to redo, for a platform that
     /// offers them itself. None when no text field has the focus.
-    #[cfg_attr(not(any(test, target_os = "ios")), allow(dead_code))]
+    #[cfg(any(test, target_os = "ios"))]
     pub(crate) fn focused_history(&self) -> Option<(bool, bool)> {
         self.focused_input().map(|i| (i.edit.can_undo(), i.edit.can_redo()))
     }

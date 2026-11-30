@@ -118,6 +118,7 @@ impl RuntimeCore {
     pub(crate) fn pointer_captured(&self) -> bool { self.pointer.captured() || self.edit.selectable.phase.drag_active() }
 
     /// The host's window content top-left in desktop pixels; `None` where it has none.
+    #[cfg(not(target_arch = "wasm32"))]
     pub(crate) fn set_window_pixels(&mut self, pixels: Option<(i32, i32)>) {
         self.host.window_pixels = pixels;
     }
@@ -132,6 +133,7 @@ impl RuntimeCore {
     /// a held press's origin in window points, so a drag that moves its own window still reports
     /// pointer travel in `Drag::dx`/`dy`.
     #[inline]
+    #[cfg(any(test, not(any(target_arch = "wasm32", target_os = "ios"))))]
     pub(crate) fn window_moved(&mut self, dx: f32, dy: f32) {
         self.pointer.window_moved(dx, dy);
     }
@@ -254,8 +256,8 @@ impl RuntimeCore {
     }
 
     /// The button is up, so the held press can no longer start a drag-out; it stays a press.
-    #[cfg_attr(not(target_os = "macos"), allow(dead_code))]
     #[inline]
+    #[cfg(not(any(target_arch = "wasm32", target_os = "ios")))]
     pub(crate) fn disarm_drag_out(&mut self) {
         self.pointer.disarm_drag_out();
     }
@@ -272,13 +274,16 @@ impl RuntimeCore {
         let Some(item) = f(app.states_ref()).filter(|item| !item.is_empty()) else { return false };
         let n = &self.tree.nodes[i];
         let r = self.paint.drawn.get(i).copied().unwrap_or([n.target[0], n.target[1], n.target[2] - n.target[0], n.target[3] - n.target[1]]);
+        #[cfg(not(target_arch = "wasm32"))]
         let clip = self.screen_clip_of_parent(n.parent).map(|v| v / self.env.scale);
+        #[cfg(not(target_arch = "wasm32"))]
         let (x0, y0) = (r[0].max(clip[0]), r[1].max(clip[1]));
+        #[cfg(not(target_arch = "wasm32"))]
         let rect = [x0, y0, ((r[0] + r[2]).min(clip[2]) - x0).max(0.0), ((r[1] + r[3]).min(clip[3]) - y0).max(0.0)];
         log_event!(self, "drag-out {path}");
         self.drop_drag_out_request();
         self.frame.queue.push(Action::DragStart(path.clone()));
-        self.pointer.drag_out_request = Some(crate::drag_out::DragOutStart { path, item, rect, bounds: r, press });
+        self.pointer.drag_out_request = Some(crate::drag_out::DragOutStart { path, item, #[cfg(not(target_arch = "wasm32"))] rect, bounds: r, press });
         self.drop_press();
         self.pointer_leave();
         true
@@ -485,7 +490,7 @@ impl RuntimeCore {
 
     /// The platform lost the release of a held press, so nothing was dropped: a held drag ends
     /// cancelled at (x, y), and any other press is released there.
-    #[cfg_attr(not(target_os = "macos"), allow(dead_code))]
+    #[cfg(any(test, target_os = "macos"))]
     pub(crate) fn pointer_release_lost(&mut self, app: &dyn ViewDriver, x: f32, y: f32) {
         self.pointer.note_button_up(crate::PointerButton::Primary);
         let held = self.pointer.press.held().filter(|h| h.button == crate::PointerButton::Primary)

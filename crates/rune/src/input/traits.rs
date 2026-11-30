@@ -76,6 +76,7 @@ pub enum Autocomplete {
 impl Autocomplete {
     /// The keyboard and capitalization a kind brings. None for [`Off`](Self::Off), which
     /// brings nothing.
+    #[cfg(any(test, target_arch = "wasm32", target_os = "ios"))]
     fn implied(self) -> Option<(InputMode, Autocapitalize)> {
         Some(match self {
             Self::Off => return None,
@@ -144,6 +145,7 @@ impl Asked {
     /// Return caption; then what the field set; then what its [`Autocomplete`] kind brings;
     /// then, for a keyboard other than `Text` and `Search`, no capitals and no correction; then
     /// the system's defaults. `spellcheck` is [`El::spellcheck`](crate::El::spellcheck).
+    #[cfg(any(test, target_arch = "wasm32", target_os = "ios"))]
     pub(crate) fn resolve(self, secure: bool, spellcheck: bool) -> InputTraits {
         if secure {
             return InputTraits {
@@ -175,6 +177,7 @@ impl Asked {
 /// ([`Asked::resolve`]). The default is a field that asked for nothing, which is also what an
 /// editor the app draws itself gets.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[cfg(any(test, target_arch = "wasm32", target_os = "ios"))]
 pub(crate) struct InputTraits {
     pub(crate) mode: InputMode,
     pub(crate) autocomplete: Autocomplete,

@@ -102,7 +102,7 @@ impl RuntimeCore {
     }
 
     /// Whether the menu showing, or next to show, is a text field's own.
-    #[cfg_attr(not(target_os = "ios"), allow(dead_code))]
+    #[cfg(target_os = "ios")]
     pub(crate) fn popup_is_field_menu(&self) -> bool {
         self.host.popups.front().is_some_and(|request| request.field.is_some())
     }

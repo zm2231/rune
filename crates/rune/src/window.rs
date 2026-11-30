@@ -45,6 +45,8 @@ mod app_events;
 mod backdrop;
 #[cfg(not(target_arch = "wasm32"))]
 mod chrome;
+#[cfg(any(target_os = "windows", test))]
+pub(crate) mod cloak;
 mod color_scheme;
 mod cpu_first;
 pub(crate) mod display_queue;

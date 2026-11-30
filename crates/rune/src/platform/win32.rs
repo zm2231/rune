@@ -35,6 +35,7 @@ pub(crate) mod taskbar;
 mod window_options;
 
 pub(crate) use cloak::Cloak;
+pub(crate) use cloak::Statistics;
 pub(crate) use dpi_drag::follow_suggested_rect;
 pub(crate) use dpi_drag::in_size_move;
 pub(crate) use dpi_drag::register_resize_sync;

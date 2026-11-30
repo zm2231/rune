@@ -8,7 +8,9 @@
 use std::sync::Mutex;
 use std::sync::atomic::{AtomicBool, Ordering};
 
+#[cfg(any(test, target_os = "macos"))]
 use crate::machine::Effects;
+#[cfg(any(test, target_os = "macos"))]
 use super::Loop;
 
 /// Where a pending OS application-level quit request stands.
@@ -22,15 +24,17 @@ pub(crate) enum RequestState {
     Asking,
     /// A decision has been reached and one common-mode main-run-loop block is queued to send
     /// `replyToApplicationShouldTerminate:allow` once the loop is idle.
+    #[cfg(any(test, target_os = "macos"))]
     ReplyQueued { allow: bool },
     /// The queued block fired while `Loop::Handling` was active; the outermost `Handling` drop
     /// will re-schedule the common-mode block once `LOOP` returns to `Loop::Idle`.
+    #[cfg(any(test, target_os = "macos"))]
     WaitingForIdle { allow: bool },
 }
 
 /// Inputs to the quit-request state machine.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-#[cfg_attr(not(target_os = "macos"), allow(dead_code))]
+#[cfg(any(test, target_os = "macos"))]
 pub(crate) enum RequestEvent {
     /// AppKit invoked `applicationShouldTerminate:`.
     OsQuitRequested { has_hooks: bool, quitting: bool },
@@ -49,7 +53,7 @@ pub(crate) enum RequestEvent {
 
 /// Side effects the caller carries out for one transition.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-#[cfg_attr(not(target_os = "macos"), allow(dead_code))]
+#[cfg(any(test, target_os = "macos"))]
 pub(crate) enum RequestEffect {
     /// Return `NSTerminateNow` immediately from `applicationShouldTerminate:`.
     ReturnNow,
@@ -66,7 +70,7 @@ pub(crate) enum RequestEffect {
 }
 
 /// The single transition function for OS quit requests.
-#[cfg_attr(not(target_os = "macos"), allow(dead_code))]
+#[cfg(any(test, target_os = "macos"))]
 pub(crate) fn step(state: &mut RequestState, event: RequestEvent) -> Effects<RequestEffect> {
     use RequestEffect::*;
     use RequestEvent::*;
@@ -129,17 +133,16 @@ pub(crate) fn set_has_hooks(any: bool) {
     HAS_HOOKS.store(any, Ordering::Release);
 }
 
-#[cfg_attr(not(target_os = "macos"), allow(dead_code))]
+#[cfg(target_os = "macos")]
 pub(crate) fn has_hooks() -> bool {
     HAS_HOOKS.load(Ordering::Acquire)
 }
 
-#[cfg_attr(not(target_os = "macos"), allow(dead_code))]
 pub(crate) fn is_asking() -> bool {
     *REQUEST.lock().unwrap_or_else(|e| e.into_inner()) == RequestState::Asking
 }
 
-#[cfg_attr(not(target_os = "macos"), allow(dead_code))]
+#[cfg(target_os = "macos")]
 pub(crate) fn send(event: RequestEvent) -> Effects<RequestEffect> {
     let mut state = REQUEST.lock().unwrap_or_else(|e| e.into_inner());
     step(&mut state, event)

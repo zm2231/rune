@@ -305,7 +305,6 @@ pub(crate) fn set_has_quit_request_hooks(any: bool) {
 
 /// Whether an OS quit request is currently waiting for hosts' `on_quit_request` hooks to decide.
 #[cfg(not(target_arch = "wasm32"))]
-#[cfg_attr(not(target_os = "macos"), allow(dead_code))]
 pub(crate) fn quit_request_asking() -> bool {
     request::is_asking()
 }
@@ -313,7 +312,6 @@ pub(crate) fn quit_request_asking() -> bool {
 /// Records the hooks' combined decision (`true` = allow quit, `false` = defer) for an in-flight
 /// macOS `NSTerminateLater` quit request and schedules the single common-mode reply.
 #[cfg(not(target_arch = "wasm32"))]
-#[cfg_attr(not(target_os = "macos"), allow(dead_code))]
 pub(crate) fn finish_quit_request(allow: bool) {
     #[cfg(target_os = "macos")]
     mac::finish_quit_request(allow);

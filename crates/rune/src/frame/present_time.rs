@@ -372,7 +372,7 @@ pub(crate) mod metal {
             }
         }
 
-        #[cfg_attr(not(target_os = "ios"), allow(dead_code))]
+        #[cfg(target_os = "ios")]
         pub(crate) fn with_wake(mut self, wake: impl Fn() + Send + Sync + 'static) -> Self {
             self.wake = Some(Box::new(wake));
             self
@@ -387,7 +387,7 @@ pub(crate) mod metal {
 
         /// A log that only tracks which drawable is on screen, for a window that isn't traced and
         /// has no `App::on_frame_presented` callback.
-        #[cfg_attr(target_os = "ios", allow(dead_code))]
+        #[cfg(not(target_os = "ios"))]
         pub(crate) fn untraced() -> Self { Self::new(false, false) }
 
         /// Records one completed drawable `(seq, presentedTime)` and returns whether the main
@@ -418,7 +418,7 @@ pub(crate) mod metal {
         /// Drawable `seq` was presented. Metal runs no presented handler for a drawable presented
         /// in a Core Animation transaction; it reaches the window server with the commit at the
         /// end of this run loop turn, so it counts as on screen for every later turn.
-        #[cfg_attr(target_os = "ios", allow(dead_code))]
+        #[cfg(not(target_os = "ios"))]
         pub(crate) fn presented(&self, seq: u64) {
             if seq != 0 && self.transacted.load(Ordering::Acquire) == seq { self.on_screen.fetch_max(seq, Ordering::AcqRel); }
         }
@@ -429,15 +429,15 @@ pub(crate) mod metal {
         }
 
         /// The drawable the last `nextDrawable` returned (0 before the first).
-        #[cfg_attr(target_os = "ios", allow(dead_code))]
+        #[cfg(not(target_os = "ios"))]
         pub(crate) fn last_acquired(&self) -> u64 { self.next.load(Ordering::Acquire) }
 
         /// The newest drawable on screen (0 before the first).
-        #[cfg_attr(target_os = "ios", allow(dead_code))]
+        #[cfg(not(target_os = "ios"))]
         pub(crate) fn on_screen(&self) -> u64 { self.on_screen.load(Ordering::Acquire) }
 
         /// While on, each drawable that reaches the screen wakes the main run loop (`Shadow`).
-        #[cfg_attr(target_os = "ios", allow(dead_code))]
+        #[cfg(not(target_os = "ios"))]
         pub(crate) fn watch(&self, on: bool) { self.watch.store(on, Ordering::Release); }
 
         #[cfg(all(test, target_os = "macos"))]

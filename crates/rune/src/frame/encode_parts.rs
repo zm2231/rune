@@ -3,8 +3,18 @@ use std::cell::Cell;
 use crate::time::Instant;
 
 #[derive(Clone, Copy)]
-#[cfg_attr(not(target_os = "windows"), allow(dead_code))]
-pub(crate) enum Part { Prepare, Layers, Pass, Compositor, Arm, Kept, Copy }
+pub(crate) enum Part {
+    Prepare,
+    Layers,
+    Pass,
+    Compositor,
+    #[cfg_attr(not(target_os = "windows"), allow(dead_code))]
+    Arm,
+    #[cfg_attr(not(target_os = "windows"), allow(dead_code))]
+    Kept,
+    #[cfg_attr(not(target_os = "windows"), allow(dead_code))]
+    Copy,
+}
 
 pub(crate) const PARTS: usize = 7;
 

@@ -139,6 +139,7 @@ pub(crate) fn apply_skips(nodes: usize, skipped: usize, why: &[u32; UNCLEAN]) {
     });
 }
 
+#[cfg(target_os = "macos")]
 pub(crate) fn link(event: &'static str, at: &'static std::panic::Location<'static>) {
     if !on() { return; }
     let line = serde_json::json!({ "t": now_ns(), "link": event, "at": format!("{}:{}", at.file(), at.line()) });

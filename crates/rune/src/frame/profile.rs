@@ -4,7 +4,6 @@
 pub(crate) enum Phase { View, Commit, Layout, Text, Paint, Apply, Flatten, Place, Focus }
 
 /// Phases timed, each with a wall and a CPU column.
-#[cfg_attr(not(feature = "frame-profile"), allow(dead_code))]
 pub const PHASES: usize = 9;
 
 /// Converts raw `thread_cpu` units (cycles on Windows, ns elsewhere) to nanoseconds, or
@@ -206,7 +205,7 @@ pub fn thread_cpu_ns() -> Option<f64> {
 #[derive(Clone, Copy, Debug)]
 pub struct ThreadCpuMark(
     // Only unix/windows CPU clocks or frame-profile read the raw timestamp.
-    #[cfg_attr(not(any(unix, windows, feature = "frame-profile")), allow(dead_code))]
+    #[cfg(any(unix, windows, feature = "frame-profile"))]
     u64,
 );
 

@@ -31,7 +31,7 @@ impl LoopFrame {
     pub(crate) fn take(&mut self) -> LoopFrame { std::mem::take(self) }
 
     /// A frame begins: whether a loop-only step may stand for it. Counts afresh.
-    #[cfg_attr(not(any(target_os = "ios", test)), allow(dead_code))]
+    #[cfg(any(target_os = "ios", test))]
     pub(crate) fn only_loops(&mut self) -> bool { self.take() != LoopFrame::Touched }
 
     #[cfg(target_os = "macos")]

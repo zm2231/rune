@@ -218,6 +218,11 @@ pub(crate) enum WakeEvent {
     /// Windows: the window's or an overlay's swap chain can take the frame it waits for (`slot`).
     #[cfg(not(target_os = "ios"))]
     FrameSlot(usize),
+    /// The GPU finished the work a window's first frame was presented with, seen by whichever
+    /// thread polled the device: the window asks about it now rather than at its next check
+    /// (`Host::check_first_frame`).
+    #[cfg(not(any(target_arch = "wasm32", target_os = "ios")))]
+    FirstFrameDone(usize),
     /// The app was reopened (macOS: its Dock icon clicked; Windows: launched again while it
     /// runs, see `single_instance`); for `Windows`, not one host.
     #[cfg(not(target_os = "ios"))]
@@ -601,7 +606,7 @@ impl ApplicationHandler<WakeEvent> for Windows {
             let slot = match &event {
                 WakeEvent::DisplayTick(i) | WakeEvent::App(i) | WakeEvent::Live(i) | WakeEvent::Window(i, _) | WakeEvent::Focus(i)
                     | WakeEvent::Position(i, _) | WakeEvent::Level(i, _) | WakeEvent::ExcludeFromCapture(i, _) | WakeEvent::ColorScheme(i, _) | WakeEvent::WindowBackdrop(i, _) | WakeEvent::Place(i, _) | WakeEvent::Frame(i, _)
-                    | WakeEvent::A11y(i) | WakeEvent::FrameSlot(i) => *i,
+                    | WakeEvent::A11y(i) | WakeEvent::FrameSlot(i) | WakeEvent::FirstFrameDone(i) => *i,
                 #[cfg(any(target_os = "windows", target_os = "linux"))]
                 WakeEvent::GpuReady(i) => *i,
                 #[cfg(target_os = "windows")]

@@ -34,7 +34,7 @@ pub(crate) enum Slot {
     /// A frame was presented: the next one waits until the object says the queue has room.
     Owed,
     /// Owed, and the wait that asks for the next frame is registered (dropping it unregisters it).
-    Waiting(#[allow(dead_code)] Wait),
+    Waiting { _wait: Wait },
 }
 
 /// What the surface's next frame does (`Slot::take`).
@@ -49,7 +49,7 @@ pub(crate) enum Take {
 impl Slot {
     /// Whether a thread-pool wait is currently registered for swap-chain room.
     pub(crate) fn waiting(&self) -> bool {
-        matches!(self, Slot::Waiting(_))
+        matches!(self, Slot::Waiting { .. })
     }
 
     /// Takes room on `surface`'s swap chain, polling or waiting on its DX12 waitable object.
@@ -70,7 +70,7 @@ impl Slot {
             // before the configure still waits after it. Only a replaced or lost swap chain starts
             // afresh (`reset`, or `waitable` disappearing); a wait on a lost object still gives up
             // after `GIVE_UP_MS`.
-            Slot::Waiting(_) => {
+            Slot::Waiting { .. } => {
                 if waitable.is_some() {
                     Take::Later
                 } else {
@@ -94,7 +94,7 @@ impl Slot {
                     return Take::Draw;
                 }
                 match Wait::register(object, Box::new(wake)) {
-                    Some(wait) => { *self = Slot::Waiting(wait); Take::Later }
+                    Some(wait) => { *self = Slot::Waiting { _wait: wait }; Take::Later }
                     // No thread-pool wait: draw, and let `acquire` find what it finds.
                     None => { *self = Slot::Free; Take::Draw }
                 }
@@ -104,7 +104,7 @@ impl Slot {
 
     /// The registered wait came back: the swap chain has room (its count is ours now).
     pub(crate) fn came_back(&mut self) {
-        if matches!(self, Slot::Waiting(_)) { *self = Slot::Free; }
+        if matches!(self, Slot::Waiting { .. }) { *self = Slot::Free; }
     }
 
     /// A frame was presented.

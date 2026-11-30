@@ -136,10 +136,11 @@ pub enum TrayEvent {
 }
 
 #[derive(Clone, Debug)]
-#[cfg_attr(not(any(all(target_os = "linux", feature = "dbus"), target_os = "macos")), allow(dead_code))]
 pub struct TraySpec {
     /// A stable application id (Linux `Id`).
+    #[cfg_attr(not(any(all(target_os = "linux", feature = "dbus"), target_os = "macos")), allow(dead_code))]
     pub(crate) id: String,
+    #[cfg_attr(not(any(all(target_os = "linux", feature = "dbus"), target_os = "macos", target_os = "windows")), allow(dead_code))]
     pub(crate) title: String,
     pub(crate) tooltip: String,
     pub(crate) icon_name: String,

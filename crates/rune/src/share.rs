@@ -233,7 +233,7 @@ impl Reply {
 #[cfg(any(test, target_os = "ios", target_os = "macos", target_arch = "wasm32"))]
 pub(crate) struct Shown {
     pub(crate) share: Share,
-    #[cfg_attr(target_arch = "wasm32", allow(dead_code))]
+    #[cfg(any(test, target_os = "ios", target_os = "macos"))]
     pub(crate) anchor: Option<[f32; 4]>,
     pub(crate) reply: Reply,
 }
@@ -265,13 +265,19 @@ impl crate::runtime::RuntimeCore {
     pub(crate) fn take_share(&mut self, wake: Waker) -> Option<Shown> {
         let State::Requested(p) = &self.host.sharing.state else { return None };
         let (id, share) = (p.id, p.share.clone());
+        #[cfg(any(test, target_os = "ios", target_os = "macos"))]
         let anchor = match &p.anchor {
             PopupAnchor::Key(key) => self.anchor_rect(key),
             &PopupAnchor::Point(x, y) => Some([x, y, 0.0, 0.0]),
-        };
-        let anchor = anchor.map(|r| self.to_window(r));
+        }
+        .map(|r| self.to_window(r));
         self.share_step(Event::Shown);
-        Some(Shown { share, anchor, reply: Reply { id, answered: self.host.sharing.answered.clone(), wake } })
+        Some(Shown {
+            share,
+            #[cfg(any(test, target_os = "ios", target_os = "macos"))]
+            anchor,
+            reply: Reply { id, answered: self.host.sharing.answered.clone(), wake },
+        })
     }
 
     /// Answers a share this host can't show.

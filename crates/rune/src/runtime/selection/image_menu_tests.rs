@@ -632,3 +632,47 @@ fn save_path_active_descendant_64mp_limit_and_linux_popup_fallback() {
     assert_eq!(copied.size(), (4, 3));
     assert_eq!(crate::image::png_rgba8(copied.png()).unwrap().into_raw(), rgba);
 }
+
+#[test]
+fn copy_image_on_painted_pixels_element_copies_its_current_frame() {
+    let _label_guard = crate::labels::test_lock();
+    let clip = crate::clipboard::memory();
+
+    struct Canvas {
+        pixels: crate::Pixels,
+    }
+    fn canvas_view(s: &Canvas, _: &mut Cx<Canvas>) -> El {
+        el()
+            .key("canvas")
+            .size(160.0, 100.0)
+            .pixels(&s.pixels)
+            .image_menu(ImageMenu::pixels(&s.pixels))
+    }
+    let pixels = crate::Pixels::new();
+    let mut rt = Runtime::new(Canvas { pixels: pixels.clone() }, canvas_view, (200.0, 140.0), Env::new(true, 1.0));
+    rt.use_clipboard(&clip);
+    rt.frame(0.0);
+    let (x, y) = rt.find("canvas").unwrap();
+
+    rt.secondary_down(x, y);
+    rt.secondary_up(x, y);
+    rt.frame(0.0);
+    assert_eq!(item_summary(rt.popup_menu().expect("empty canvas menu")), [("copy-image", "Copy Image", false)]);
+    rt.resolve_popup(None).unwrap();
+    rt.frame(0.0);
+
+    pixels.set(2, 1, vec![255, 0, 0, 255, 0, 0, 255, 255]);
+    rt.frame(0.0);
+    rt.secondary_down(x, y);
+    rt.secondary_up(x, y);
+    rt.frame(0.0);
+    assert_eq!(item_summary(rt.popup_menu().expect("painted canvas menu")), [("copy-image", "Copy Image", true)]);
+
+    let painted = vec![12, 34, 56, 255, 78, 90, 12, 128];
+    pixels.set(2, 1, painted.clone());
+    rt.resolve_popup(Some("copy-image")).unwrap();
+    rt.frame(0.0);
+    let copied = clip.content().unwrap().image().cloned().expect("copied PNG");
+    assert_eq!(copied.size(), (2, 1));
+    assert_eq!(crate::image::png_rgba8(copied.png()).unwrap().into_raw(), painted);
+}

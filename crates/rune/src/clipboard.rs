@@ -157,9 +157,6 @@ impl ClipboardWrite {
     pub(crate) fn image(image: crate::Image) -> Self {
         Self { image: Some(PendingImage::Image(image)), ..Self::new(ClipboardContent::default()) }
     }
-    /// Internal `Pixels` copy path (for default image context menus): copies any `El::pixels`
-    /// or `El::pixels_fit` element off the event thread without storing an `Image` handle.
-    #[allow(dead_code)]
     pub(crate) fn pixels(pixels: crate::Pixels) -> Self {
         Self { image: Some(PendingImage::Pixels(pixels)), ..Self::new(ClipboardContent::default()) }
     }

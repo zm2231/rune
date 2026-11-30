@@ -27,6 +27,21 @@ pub(crate) enum SaveSource {
     Path(PathBuf),
 }
 
+#[derive(Clone)]
+enum CopySource {
+    Image(crate::Image),
+    Pixels(crate::Pixels),
+}
+
+impl CopySource {
+    fn write(&self) -> crate::ClipboardWrite {
+        match self {
+            Self::Image(image) => crate::ClipboardWrite::image(image.clone()),
+            Self::Pixels(pixels) => crate::ClipboardWrite::pixels(pixels.clone()),
+        }
+    }
+}
+
 /// Configuration for an opt-in image context menu ([`El::image_menu`](crate::El::image_menu)):
 /// **Save Image As…**, **Copy Image**, and **Copy Image Address** in Chromium's order.
 ///
@@ -49,7 +64,7 @@ pub(crate) enum SaveSource {
 /// ```
 #[derive(Clone)]
 pub struct ImageMenu {
-    image: crate::Image,
+    source: CopySource,
     save: Option<SaveSource>,
     file_name: Option<String>,
     address: Option<String>,
@@ -58,7 +73,10 @@ pub struct ImageMenu {
 impl std::fmt::Debug for ImageMenu {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         let mut s = f.debug_struct("ImageMenu");
-        s.field("image", &self.image);
+        match &self.source {
+            CopySource::Image(image) => { s.field("image", image); }
+            CopySource::Pixels(pixels) => { s.field("pixels", pixels); }
+        }
         match &self.save {
             Some(SaveSource::Bytes(b)) => { s.field("save_bytes", &b.len()); }
             Some(SaveSource::Path(p)) => { s.field("save_path", p); }
@@ -72,7 +90,12 @@ impl std::fmt::Debug for ImageMenu {
 
 impl PartialEq for ImageMenu {
     fn eq(&self, other: &Self) -> bool {
-        self.image.id() == other.image.id()
+        let same_source = match (&self.source, &other.source) {
+            (CopySource::Image(a), CopySource::Image(b)) => a.id() == b.id(),
+            (CopySource::Pixels(a), CopySource::Pixels(b)) => Arc::ptr_eq(&a.source, &b.source),
+            _ => false,
+        };
+        same_source
             && self.file_name == other.file_name
             && self.address == other.address
             && match (&self.save, &other.save) {
@@ -90,12 +113,31 @@ impl ImageMenu {
     /// [`Self::save_bytes`] or [`Self::save_path`] to offer **Save Image As…** on native targets,
     /// and [`Self::address`] to offer **Copy Image Address**.
     pub fn new(image: &crate::Image) -> Self {
-        Self {
-            image: image.clone(),
-            save: None,
-            file_name: None,
-            address: None,
-        }
+        Self::from_source(CopySource::Image(image.clone()))
+    }
+
+    /// Start an image context menu whose **Copy Image** copies `pixels`' current frame, for
+    /// an element drawn with [`El::pixels`](crate::El::pixels) or
+    /// [`El::pixels_fit`](crate::El::pixels_fit) from pixels the app paints itself rather than
+    /// an [`Image`](crate::Image). **Copy Image** is enabled while `pixels` holds a frame
+    /// within 64 megapixels, and copies the frame current when it is picked, encoded as PNG off
+    /// the event thread.
+    ///
+    /// ```
+    /// # use rune::{ImageMenu, Pixels, SurfaceFit, el};
+    /// # fn _chart(chart: &Pixels) {
+    /// let _el = el()
+    ///     .size(320.0, 200.0)
+    ///     .pixels_fit(chart, SurfaceFit::Fit)
+    ///     .image_menu(ImageMenu::pixels(chart).file_name("chart.png"));
+    /// # }
+    /// ```
+    pub fn pixels(pixels: &crate::Pixels) -> Self {
+        Self::from_source(CopySource::Pixels(pixels.clone()))
+    }
+
+    fn from_source(source: CopySource) -> Self {
+        Self { source, save: None, file_name: None, address: None }
     }
 
     /// Original encoded bytes written verbatim on a background thread when the user picks
@@ -142,8 +184,14 @@ impl ImageMenu {
 
     /// Pure menu state derived in O(1) from `self` without touching the filesystem or encoding.
     pub(crate) fn target(&self, can_save: bool) -> ImageMenuTarget {
-        let ready = self.image.is_ready() && self.image.error().is_none();
-        let within_pixels = self.image.size().is_some_and(|[w, h]| crate::clipboard::valid_image_size(w, h));
+        let (ready, size) = match &self.source {
+            CopySource::Image(image) => (image.is_ready() && image.error().is_none(), image.size()),
+            CopySource::Pixels(pixels) => {
+                let (w, h) = pixels.size();
+                (w > 0 && h > 0, Some([w, h]))
+            }
+        };
+        let within_pixels = size.is_some_and(|[w, h]| crate::clipboard::valid_image_size(w, h));
         ImageMenuTarget {
             has_save: can_save && self.save.is_some(),
             ready,
@@ -469,7 +517,7 @@ impl RuntimeCore {
             copy_enabled: text.is_some(),
         }) else { return false };
         let address = img_menu.valid_address().map(str::to_owned);
-        let image = img_menu.image.clone();
+        let source = img_menu.source.clone();
         #[cfg(not(target_arch = "wasm32"))]
         let save_info = img_menu.save.clone().map(|source| {
             let (name, ext) = suggested_file_name(
@@ -495,7 +543,7 @@ impl RuntimeCore {
                     }
                 }
                 Some("copy-image") => {
-                    tx.copy_image_any(&image, |res, tx| {
+                    tx.copy_image_any(source.write(), |res, tx| {
                         if let Err(err) = res && !matches!(err, crate::CopyImageError::Superseded) {
                             eprintln!("rune: copy image: {err}");
                             tx.announce(format!("Couldn't copy image: {err}"), crate::LiveRegion::Assertive);

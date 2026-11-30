@@ -6,6 +6,7 @@ pub(in crate::window) mod first_frame;
 pub(crate) mod frame;
 #[cfg(not(target_arch = "wasm32"))]
 pub(crate) mod heap_trim;
+#[cfg(any(not(target_arch = "wasm32"), feature = "tooling", debug_assertions))]
 pub(in crate::window) mod life;
 pub(in crate::window) mod minimize;
 #[cfg(not(target_arch = "wasm32"))]
@@ -14,12 +15,14 @@ pub(in crate::window) mod reopen;
 pub(crate) mod rest;
 #[cfg(not(target_arch = "wasm32"))]
 pub(in crate::window) mod reveal;
+#[cfg(any(not(target_arch = "wasm32"), feature = "tooling", debug_assertions))]
 pub(in crate::window) mod sight;
 #[cfg(not(target_arch = "wasm32"))]
 pub(in crate::window) mod wake;
 
 #[cfg(not(target_arch = "wasm32"))]
 pub(in crate::window) use first_frame::FirstFrame;
+#[cfg(any(not(target_arch = "wasm32"), feature = "tooling", debug_assertions))]
 pub(crate) use life::Life;
 pub(crate) use minimize::{Minimize, MinimizeEvent};
 #[cfg(not(target_arch = "wasm32"))]
@@ -31,6 +34,7 @@ pub(in crate::window) use reveal::{Found, Reveal, RevealEffect};
 #[cfg(not(target_arch = "wasm32"))]
 pub(crate) use sight::Cover;
 #[cfg(any(feature = "tooling", debug_assertions))]
+#[cfg(any(not(target_arch = "wasm32"), feature = "tooling", debug_assertions))]
 pub(crate) use sight::Sight;
 #[cfg(not(target_arch = "wasm32"))]
 pub(in crate::window) use wake::{WakeFacts, WakeWork};

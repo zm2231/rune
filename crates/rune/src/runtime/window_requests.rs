@@ -567,6 +567,7 @@ impl FitWindow {
 }
 
 impl RuntimeCore {
+    #[cfg(any(not(target_arch = "wasm32"), feature = "tooling", debug_assertions))]
     pub(crate) fn set_window_key(&mut self, key: &str) {
         self.host.window_key = Some(key.into());
     }
@@ -628,6 +629,7 @@ impl RuntimeCore {
 
     /// Whether a user-initiated close request is pending for the host.
     #[inline]
+    #[cfg(any(not(target_arch = "wasm32"), feature = "tooling", debug_assertions))]
     pub(crate) fn has_user_close_request(&self) -> bool {
         self.host.user_close_request
     }

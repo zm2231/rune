@@ -53,6 +53,7 @@ pub(crate) struct WindowRequests {
 impl WindowRequests {
     /// Asks something of the window itself: show, hide or close it, focus or minimize it, or
     /// move it. A request added here reaches both `only_updates` and `Shared::window_pending`.
+    #[cfg(any(not(target_arch = "wasm32"), feature = "tooling", debug_assertions))]
     fn asks_window(&self) -> bool {
         self.window.is_some() || self.activation.is_some() || self.position.is_some() || self.place.is_some()
     }
@@ -242,6 +243,7 @@ impl SharedCore {
         (requests.window.take(), focus)
     }
 
+    #[cfg(any(not(target_arch = "wasm32"), feature = "tooling", debug_assertions))]
     pub(crate) fn asks_window(&self) -> bool {
         self.requests.lock().unwrap().asks_window()
     }
@@ -323,6 +325,7 @@ impl<S> Shared<S> {
     }
 
     /// Whether any typed updates wait for `take_updates`.
+    #[cfg(any(not(target_arch = "wasm32"), feature = "tooling", debug_assertions))]
     pub(crate) fn has_updates(&self) -> bool {
         !self.updates.lock().unwrap().is_empty()
     }

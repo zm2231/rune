@@ -348,6 +348,7 @@ impl DialogState {
     }
 
     /// Closes whatever is open, for its `None` answer.
+    #[cfg(any(not(target_arch = "wasm32"), feature = "tooling", debug_assertions))]
     pub(crate) fn take(&mut self) -> Option<Pending> {
         match std::mem::take(self) {
             DialogState::Closed => None,

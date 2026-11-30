@@ -51,10 +51,12 @@ impl RuntimeCore {
         self.commit.dirty || self.commit.shared_dirty || self.frame.pending.frame_work() || self.patch_pending()
     }
 
+    #[cfg(any(not(target_arch = "wasm32"), feature = "tooling", debug_assertions))]
     pub(crate) fn state_changes(&self) -> u64 { self.commit.state_changes }
 
     pub(in crate::runtime) fn note_state_change(&mut self) { self.commit.state_changes += 1; }
 
+    #[cfg(any(not(target_arch = "wasm32"), feature = "tooling", debug_assertions))]
     pub(crate) fn invalidate_shared(&mut self) { self.commit.shared_dirty = true; }
 
     /// The last frame no longer shows the window: state, its size or queued input changed since.

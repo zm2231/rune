@@ -1324,6 +1324,7 @@ pub(crate) use config::RuntimeConfig;
 mod handle;
 pub use handle::AppHandle;
 mod requests;
+#[cfg(any(not(target_arch = "wasm32"), feature = "tooling", debug_assertions))]
 mod shared_windows;
 pub(crate) use requests::{window_request_order, Activation, Shared, SharedCore, WindowRequest, WindowRequests};
 mod system_hooks;

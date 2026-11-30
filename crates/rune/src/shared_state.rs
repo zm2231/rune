@@ -1,6 +1,7 @@
 use std::cell::{Cell, RefCell};
 use std::rc::Rc;
 
+#[cfg(any(not(target_arch = "wasm32"), feature = "tooling", debug_assertions))]
 use crate::runtime::{Runtime, Waker};
 
 /// One app state that several windows show and change, each with its own view, focus, layout
@@ -43,11 +44,15 @@ type Hook<S> = fn(&mut S, &str);
 struct Shared<S: 'static> {
     home: RefCell<Box<S>>,
     placeholder: fn() -> S,
+    #[cfg(any(not(target_arch = "wasm32"), feature = "tooling", debug_assertions))]
     resident: RefCell<Option<Rc<str>>>,
+    #[cfg(any(not(target_arch = "wasm32"), feature = "tooling", debug_assertions))]
     generation: Cell<u64>,
     on_enter: Cell<Option<Hook<S>>>,
     on_leave: Cell<Option<Hook<S>>>,
+    #[cfg(any(not(target_arch = "wasm32"), feature = "tooling", debug_assertions))]
     members: RefCell<Vec<(u64, Waker)>>,
+    #[cfg(any(not(target_arch = "wasm32"), feature = "tooling", debug_assertions))]
     next: Cell<u64>,
     taken: Cell<bool>,
 }
@@ -65,11 +70,15 @@ impl<S: 'static> SharedState<S> {
             cell: Rc::new(Shared {
                 home: RefCell::new(Box::new(state)),
                 placeholder,
+                #[cfg(any(not(target_arch = "wasm32"), feature = "tooling", debug_assertions))]
                 resident: RefCell::new(None),
+                #[cfg(any(not(target_arch = "wasm32"), feature = "tooling", debug_assertions))]
                 generation: Cell::new(0),
                 on_enter: Cell::new(None),
                 on_leave: Cell::new(None),
+                #[cfg(any(not(target_arch = "wasm32"), feature = "tooling", debug_assertions))]
                 members: RefCell::new(Vec::new()),
+                #[cfg(any(not(target_arch = "wasm32"), feature = "tooling", debug_assertions))]
                 next: Cell::new(0),
                 taken: Cell::new(false),
             }),
@@ -99,6 +108,7 @@ impl<S: 'static> SharedState<S> {
         std::mem::replace(&mut **self.cell.home.borrow_mut(), self.placeholder())
     }
 
+    #[cfg(any(not(target_arch = "wasm32"), feature = "tooling", debug_assertions))]
     pub(crate) fn member(&self, key: &str) -> Member<S> {
         let id = self.cell.next.get();
         self.cell.next.set(id + 1);
@@ -115,6 +125,7 @@ impl<S: 'static> crate::WindowSpec<S> {
     }
 }
 
+#[cfg(any(not(target_arch = "wasm32"), feature = "tooling", debug_assertions))]
 pub(crate) struct Member<S: 'static> {
     cell: Rc<Shared<S>>,
     id: u64,
@@ -124,6 +135,7 @@ pub(crate) struct Member<S: 'static> {
     resident: bool,
 }
 
+#[cfg(any(not(target_arch = "wasm32"), feature = "tooling", debug_assertions))]
 impl<S: 'static> Member<S> {
     #[cfg(not(target_arch = "wasm32"))]
     pub(crate) fn connect(&self, wake: Waker) {
@@ -180,6 +192,7 @@ impl<S: 'static> Member<S> {
     }
 }
 
+#[cfg(any(not(target_arch = "wasm32"), feature = "tooling", debug_assertions))]
 impl<S: 'static> Drop for Member<S> {
     fn drop(&mut self) {
         debug_assert!(!self.resident || std::thread::panicking(), "rune: a window over a SharedState went away holding it");

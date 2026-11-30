@@ -1282,7 +1282,9 @@ Staying fast afterwards is "Fast apps" (`site/src/FastApps.tsx`) and "Smooth scr
   adapter DXGI lists (description, vendor and device ids, subsystem id, flags, whether its software
   flag is set), the adapter each window's device is on as wgpu describes it (opened on the GPU, or
   handed over on its own or the app's device), each idle decision to start the GPU or defer it
-  (not the turns that skip it), with the hardware probe's answer, a hand-over deferred on a software adapter, and a frame that starts the GPU.
+  (not the turns that skip it), with the hardware probe's answer, a hand-over deferred on a software adapter, and a frame that starts the GPU,
+  and each step of an overlay's GPU setup on the UI thread (the device its surface is made on,
+  the surface configured, the renderer built), timed from the setup's start.
   On Linux under `CpuFirst::Auto` with `WGPU_ADAPTER_NAME` unset, an opaque window whose background
   GPU turns out to be a software one (lavapipe, llvmpipe) stays on `CpuPainter` instead of handing
   over; a frame that later needs a GPU-only feature hands over to it, keeping the previous frame

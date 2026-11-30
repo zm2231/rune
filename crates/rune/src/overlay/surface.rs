@@ -151,6 +151,7 @@ impl OverlayCore {
     #[allow(unsafe_code)]
     pub(super) fn attach(&mut self, app: &mut dyn OverlayApp, backing: Backing, scale: f32) -> Option<Live> {
         if self.poll_terminal_gpu_loss(app) { return None; }
+        let trace = SetupTrace::new(self.name, &backing);
         // First, before the surface binds the view (macOS may observe it).
         let a11y = self.shared.wake.lock().unwrap().clone().and_then(|wake| match &backing {
             Backing::Window(window) => crate::a11y::Adapter::new(window, wake),
@@ -254,6 +255,11 @@ impl OverlayCore {
                 }).zip(serving)
             }
         };
+        trace.step(|| match &reused {
+            Some((gpu, _)) if self.gpu.as_ref().is_some_and(|own| Arc::ptr_eq(own, gpu)) => "surface made on its own device".to_owned(),
+            Some(_) => "surface made on the app's device".to_owned(),
+            None => "no device serves it: makes one".to_owned(),
+        });
         let (w, h) = ((self.at.size.0 * scale).round() as u32, (self.at.size.1 * scale).round() as u32);
         let srgb_blend = app.rt().srgb_blend();
         let prewarm_effects = self.prewarm_effects;
@@ -282,6 +288,7 @@ impl OverlayCore {
             let prefix = format!("could not configure its GPU surface on {:?} {}", info.backend, info.name);
             crate::window::configure_checked(surface, gpu, &config)
                 .map_err(|error| crate::render::SurfaceSetupError::from_configure(&prefix, error))?;
+            trace.step(|| format!("surface configured on {:?} {}", info.backend, info.name));
             let target_format = if srgb_blend { config.format.remove_srgb_suffix() } else { config.format };
             let mut renderer = match existing {
                 Some(mut renderer) => {
@@ -292,6 +299,7 @@ impl OverlayCore {
             };
             renderer.attach_gpu(gpu);
             renderer.set_prewarm_effects(prewarm_effects);
+            trace.step(|| "renderer built".to_owned());
             Ok((config, translucent.is_none(), renderer))
         };
         let (surface, (config, opaque_fallback, mut renderer), reused_renderer) = match reused {
@@ -430,6 +438,7 @@ impl OverlayCore {
         crate::platform::macos::pin_contents_top_left(&surface, self.macos_color_space);
         let target_format = if rt.srgb_blend() { config.format.remove_srgb_suffix() } else { config.format };
         crate::window::rebuild_renderer_core(&gpu.device, &mut renderer, target_format, rt);
+        trace.step(|| "renderer rebuilt for its runtime".to_owned());
         self.renderer = Some(renderer);
         if !reused_renderer {
             rt.images.invalidate();
@@ -463,6 +472,7 @@ impl OverlayCore {
         if let Some(h) = &handover && let Err(error) = h.commit() {
             eprintln!("rune: overlay {} DirectComposition commit failed: {error}", self.name);
         }
+        trace.step(|| "GPU setup done".to_owned());
         Some(Live {
             #[cfg(target_os = "macos")]
             pacing,
@@ -520,6 +530,39 @@ impl OverlayCore {
         self.dirty = true;
         #[cfg(all(unix, not(target_os = "macos"), not(target_os = "ios"), not(target_os = "android")))]
         self.sync_window_backdrop(app.rt_mut(), false);
+    }
+}
+
+struct SetupTrace {
+    #[cfg(target_os = "windows")]
+    at: (&'static str, usize, Instant),
+}
+
+impl SetupTrace {
+    #[cfg_attr(not(target_os = "windows"), allow(unused_variables))]
+    fn new(name: &'static str, backing: &Backing) -> Self {
+        #[cfg(target_os = "windows")]
+        {
+            let Backing::Window(window) = backing;
+            let hwnd = crate::platform::win32::hwnd(window).map_or(0, |h| h as usize);
+            let trace = SetupTrace { at: (name, hwnd, crate::time::now()) };
+            trace.step(|| "GPU setup starts".to_owned());
+            trace
+        }
+        #[cfg(not(target_os = "windows"))]
+        SetupTrace {}
+    }
+
+    #[cfg_attr(not(target_os = "windows"), allow(unused_variables))]
+    fn step(&self, what: impl FnOnce() -> String) {
+        #[cfg(target_os = "windows")]
+        {
+            let (name, hwnd, start) = self.at;
+            crate::platform::win32::gpu_step(|| hwnd, || {
+                let ms = crate::time::now().saturating_duration_since(start).as_secs_f64() * 1e3;
+                format!("overlay {name}: {}, +{ms:.1}ms", what())
+            });
+        }
     }
 }
 

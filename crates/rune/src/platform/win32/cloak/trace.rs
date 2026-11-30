@@ -1,7 +1,7 @@
 //! `RUNE_CLOAK_LOG=1`: each step of a window's way on screen, on stderr, timed from the show:
-//! the show, each frame it presents, when the GPU finishes them, each look at the swap chain's
-//! statistics and DWM's composition count, the uncloak and why, and the first presents after it
-//! with when the GPU finished each.
+//! the show, each frame it presents, when the GPU finishes them, when the compositor takes one
+//! with DWM's composition count then, the uncloak and why, and the first presents after it with
+//! when the GPU finished each.
 
 use std::cell::Cell;
 use std::sync::OnceLock;
@@ -11,7 +11,6 @@ use windows_sys::Win32::Graphics::Dwm::{DWM_TIMING_INFO, DwmGetCompositionTiming
 
 use crate::window::cloak::{CloakEffect, Reveal};
 
-use super::Statistics;
 
 /// Presents after an uncloak that are logged.
 const AFTER: u8 = 3;
@@ -83,16 +82,10 @@ impl Trace {
         Some(stamp)
     }
 
-    pub(super) fn statistics(&self, hwnd: usize, present: u32, statistics: Result<Statistics, i32>) {
+    pub(super) fn taken(&self, hwnd: usize) {
         let Some(stamp) = self.stamp(hwnd) else { return };
         let dwm = dwm_frame().map_or_else(|| "unknown".to_owned(), |f| f.to_string());
-        match statistics {
-            Ok(s) => stamp.line(&format!(
-                "statistics: present {} of {present} (refresh {}, sync refresh {}), dwm frame {dwm}",
-                s.present_count, s.present_refresh, s.sync_refresh,
-            )),
-            Err(hr) => stamp.line(&format!("statistics failed {:#010x} (want present {present}), dwm frame {dwm}", hr as u32)),
-        }
+        stamp.line(&format!("the compositor took the frame, dwm frame {dwm}"));
     }
 
     pub(super) fn step(&self, hwnd: usize, what: &str) {
@@ -103,8 +96,8 @@ impl Trace {
         let Some(stamp) = self.stamp(hwnd) else { return };
         let what = match effect {
             CloakEffect::Uncloak { why: Reveal::Covered, .. } => "uncloaked: covered by a CPU frame or handed-over surface".to_owned(),
-            CloakEffect::Uncloak { why: Reveal::Landed, .. } => "uncloaked: landed, statistics show the present".to_owned(),
-            CloakEffect::Uncloak { why: Reveal::Finished, .. } => "uncloaked: gpu finished, no present count".to_owned(),
+            CloakEffect::Uncloak { why: Reveal::Landed, .. } => "uncloaked: landed, the compositor took the frame".to_owned(),
+            CloakEffect::Uncloak { why: Reveal::Finished, .. } => "uncloaked: gpu finished, the compositor didn't take it in time".to_owned(),
             CloakEffect::Uncloak { why: Reveal::GaveUp, .. } => "uncloaked: gave up, transparent".to_owned(),
             CloakEffect::Uncloak { why: Reveal::Hidden, .. } => "uncloaked: hidden".to_owned(),
             CloakEffect::ShowBare { background: [r, g, b], .. } => format!("uncloaked: gave up, bare rgb({r},{g},{b})"),

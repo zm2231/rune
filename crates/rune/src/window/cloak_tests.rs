@@ -60,10 +60,10 @@ fn each_show_waits_for_its_own_frame_and_paints_its_background_without_one() {
 }
 
 #[test]
-fn a_presented_frame_waits_for_the_gpu_then_uncloaks_once_the_compositor_shows_it() {
+fn a_presented_frame_waits_for_the_gpu_then_uncloaks_once_the_compositor_takes_it() {
     let now = crate::time::now();
     let (held, _) = CloakState::Lifted.step(CloakEvent::Hold { until: now + SECOND, activate: true });
-    let (rendering, effect) = held.step(CloakEvent::Presented { now, frame: 1, present: Some(7) });
+    let (rendering, effect) = held.step(CloakEvent::Presented { now, frame: 1 });
     assert_eq!(effect, CloakEffect::None, "cloaked while the GPU works");
     assert_eq!(rendering.deadline(), Some(now + CHECK), "asks the GPU again soon, without waiting on it");
     assert!(!rendering.due(now) && rendering.due(now + CHECK));
@@ -75,8 +75,8 @@ fn a_presented_frame_waits_for_the_gpu_then_uncloaks_once_the_compositor_shows_i
     let done = now + ms(10);
     let (landing, effect) = rendering.step(CloakEvent::Finished { now: done, frame: 1 });
     assert_eq!(effect, CloakEffect::None, "finished on the GPU is not yet on screen");
-    assert_eq!(landing, CloakState::Landing { until: done + LANDING, check: done + CHECK, present: 7, activate: true });
-    let (lifted, effect) = landing.step(CloakEvent::Landed);
+    assert_eq!(landing, CloakState::Landing { until: done + LANDING, check: done + CHECK, activate: true });
+    let (lifted, effect) = landing.step(CloakEvent::Taken);
     assert_eq!((lifted, effect), (CloakState::Lifted, CloakEffect::Uncloak { activate: true, why: Reveal::Landed }));
     assert!(effect.shows_gpu_window(), "the frame after a landed uncloak is drawn whole too");
 }
@@ -86,7 +86,7 @@ fn a_frame_the_gpu_is_slow_to_finish_shows_the_window_bare_by_the_shows_deadline
     let now = crate::time::now();
     let until = now + SECOND;
     let (held, _) = CloakState::Lifted.step(CloakEvent::Hold { until, activate: false });
-    let (rendering, _) = held.step(CloakEvent::Presented { now: now + ms(20), frame: 3, present: Some(40) });
+    let (rendering, _) = held.step(CloakEvent::Presented { now: now + ms(20), frame: 3 });
     let (bare, effect) = rendering.step(CloakEvent::Tick { now: until, background: Some(DARK) });
     assert_eq!(effect, CloakEffect::ShowBare { activate: false, background: DARK }, "a busy GPU can't hold the window past its show's deadline");
     assert_eq!(bare.step(CloakEvent::Finished { now: until + ms(200), frame: 3 }), (bare, CloakEffect::None), "the late answer changes nothing");
@@ -97,45 +97,45 @@ fn landing_never_outlasts_the_shows_deadline() {
     let now = crate::time::now();
     let until = now + SECOND;
     let (held, _) = CloakState::Lifted.step(CloakEvent::Hold { until, activate: false });
-    let (rendering, _) = held.step(CloakEvent::Presented { now, frame: 1, present: Some(9) });
+    let (rendering, _) = held.step(CloakEvent::Presented { now, frame: 1 });
     let done = until - ms(30);
     let (landing, _) = rendering.step(CloakEvent::Finished { now: done, frame: 1 });
     assert_eq!(landing.deadline(), Some(done + CHECK));
-    assert!(!landing.paints_at(until - ms(1)));
-    assert!(landing.paints_at(until), "gives up at the show's deadline, not 100 ms after the GPU finished");
+    assert_eq!(landing.step(CloakEvent::Tick { now: until - ms(1), background: Some(DARK) }).1, CloakEffect::None);
+    assert_eq!(landing.step(CloakEvent::Tick { now: until, background: Some(DARK) }).1, CloakEffect::Uncloak { activate: false, why: Reveal::Finished }, "shows at the show's deadline, not 100 ms after the GPU finished");
+    assert!(!landing.paints_at(until), "a finished frame shows rather than the background");
 }
 
 #[test]
-fn a_frame_the_compositor_never_shows_gives_up_after_landing_and_shows_bare() {
+fn a_finished_frame_the_compositor_doesnt_take_soon_shows_anyway() {
     let now = crate::time::now();
     let (held, _) = CloakState::Lifted.step(CloakEvent::Hold { until: now + SECOND, activate: false });
-    let (rendering, _) = held.step(CloakEvent::Presented { now, frame: 1, present: Some(4) });
+    let (rendering, _) = held.step(CloakEvent::Presented { now, frame: 1 });
     let (landing, _) = rendering.step(CloakEvent::Finished { now, frame: 1 });
-    let (bare, effect) = landing.step(CloakEvent::Tick { now: now + LANDING, background: Some(DARK) });
-    assert_eq!(effect, CloakEffect::ShowBare { activate: false, background: DARK });
-    assert_eq!(bare.step(CloakEvent::Presented { now, frame: 0, present: Some(8) }), (CloakState::Lifted, CloakEffect::Clothe), "the next frame ends the painting");
-
-    assert_eq!(landing.step(CloakEvent::Tick { now: now + LANDING, background: None }), (CloakState::Lifted, CloakEffect::Uncloak { activate: false, why: Reveal::GaveUp }), "a transparent window shows as it is");
+    let (lifted, effect) = landing.step(CloakEvent::Tick { now: now + LANDING, background: Some(DARK) });
+    assert_eq!((lifted, effect), (CloakState::Lifted, CloakEffect::Uncloak { activate: false, why: Reveal::Finished }), "the frame is done: it, not the background");
+    assert!(effect.shows_gpu_window(), "its next frame is drawn whole");
     assert_eq!(landing.step(CloakEvent::Hidden), (CloakState::Lifted, CloakEffect::Uncloak { activate: false, why: Reveal::Hidden }));
 }
 
 #[test]
-fn a_swap_chain_without_a_present_count_uncloaks_when_the_gpu_finishes() {
+fn the_compositor_taking_the_frame_uncloaks_before_the_gpus_answer_is_seen() {
     let now = crate::time::now();
-    let (held, _) = CloakState::Lifted.step(CloakEvent::Hold { until: now + SECOND, activate: false });
-    let (rendering, _) = held.step(CloakEvent::Presented { now, frame: 2, present: None });
-    assert_eq!(rendering.step(CloakEvent::Finished { now, frame: 2 }), (CloakState::Lifted, CloakEffect::Uncloak { activate: false, why: Reveal::Finished }));
+    let (held, _) = CloakState::Lifted.step(CloakEvent::Hold { until: now + SECOND, activate: true });
+    assert_eq!(held.step(CloakEvent::Taken), (held, CloakEffect::None), "a frame from before the show");
+    let (rendering, _) = held.step(CloakEvent::Presented { now, frame: 1 });
+    assert_eq!(rendering.step(CloakEvent::Taken), (CloakState::Lifted, CloakEffect::Uncloak { activate: true, why: Reveal::Landed }));
 }
 
 #[test]
 fn an_earlier_shows_gpu_answer_doesnt_move_a_new_show() {
     let now = crate::time::now();
     let (held, _) = CloakState::Lifted.step(CloakEvent::Hold { until: now + SECOND, activate: false });
-    let (rendering, _) = held.step(CloakEvent::Presented { now, frame: 1, present: Some(3) });
+    let (rendering, _) = held.step(CloakEvent::Presented { now, frame: 1 });
     let (hidden, effect) = rendering.step(CloakEvent::Hidden);
     assert_eq!(effect, CloakEffect::Uncloak { activate: false, why: Reveal::Hidden });
     let (held, _) = hidden.step(CloakEvent::Hold { until: now + 2 * SECOND, activate: false });
-    let (rendering, _) = held.step(CloakEvent::Presented { now, frame: 2, present: Some(5) });
+    let (rendering, _) = held.step(CloakEvent::Presented { now, frame: 2 });
     assert_eq!(rendering.step(CloakEvent::Finished { now, frame: 1 }), (rendering, CloakEffect::None), "frame 1 belonged to the show before the hide");
 }
 
@@ -143,14 +143,14 @@ fn an_earlier_shows_gpu_answer_doesnt_move_a_new_show() {
 fn a_show_while_rendering_keeps_waiting_and_remembers_the_focus() {
     let now = crate::time::now();
     let (held, _) = CloakState::Lifted.step(CloakEvent::Hold { until: now + SECOND, activate: false });
-    let (rendering, _) = held.step(CloakEvent::Presented { now, frame: 1, present: None });
+    let (rendering, _) = held.step(CloakEvent::Presented { now, frame: 1 });
     let (rendering, effect) = rendering.step(CloakEvent::Hold { until: now + 2 * SECOND, activate: true });
     assert_eq!(effect, CloakEffect::None);
-    assert_eq!(rendering.step(CloakEvent::Finished { now, frame: 1 }).1, CloakEffect::Uncloak { activate: true, why: Reveal::Finished });
+    assert_eq!(rendering.step(CloakEvent::Taken).1, CloakEffect::Uncloak { activate: true, why: Reveal::Landed });
 }
 
 #[test]
-fn present_counts_compare_across_the_wrap() {
+fn frame_counts_compare_across_the_wrap() {
     assert!(counted(7, 7));
     assert!(counted(8, 7));
     assert!(!counted(6, 7));
@@ -164,6 +164,6 @@ fn making_the_gpu_moves_a_held_shows_deadline_but_not_a_presented_ones() {
     let (held, _) = CloakState::Lifted.step(CloakEvent::Hold { until: now + SECOND, activate: false });
     let (held, _) = held.step(CloakEvent::Extend { until: now + 2 * SECOND });
     assert_eq!(held.deadline(), Some(now + 2 * SECOND));
-    let (rendering, _) = held.step(CloakEvent::Presented { now, frame: 1, present: None });
+    let (rendering, _) = held.step(CloakEvent::Presented { now, frame: 1 });
     assert_eq!(rendering.step(CloakEvent::Extend { until: now + 3 * SECOND }), (rendering, CloakEffect::None));
 }

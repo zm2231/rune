@@ -539,7 +539,7 @@ impl Host {
         }
         gpu.queue.present(frame);
         self.terminal_loss.note_frame_texture_released_direct();
-        l.native.slot.presented();
+        l.native.slot.presented_on(&gpu.queue);
         let flag = Arc::new(AtomicBool::new(false));
         let set = flag.clone();
         gpu.queue.on_submitted_work_done(move || set.store(true, Ordering::Release));

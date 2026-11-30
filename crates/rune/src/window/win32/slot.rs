@@ -10,115 +10,73 @@
 
 #![allow(unsafe_code)]
 
+use std::cell::Cell;
 use std::ffi::c_void;
+use std::sync::atomic::{AtomicBool, Ordering};
 
 use windows_sys::Win32::Foundation::{CloseHandle, DUPLICATE_SAME_ACCESS, DuplicateHandle, HANDLE, INVALID_HANDLE_VALUE, WAIT_OBJECT_0};
 use windows_sys::Win32::System::Threading::{
     GetCurrentProcess, RegisterWaitForSingleObject, UnregisterWaitEx, WT_EXECUTEINWAITTHREAD, WT_EXECUTEONLYONCE, WaitForSingleObject,
 };
 
-/// How long a registered wait waits before it gives the frame anyway: a swap chain that was
-/// made again or lost never signals the object the wait holds.
+/// How long a registered wait waits before it comes back without the signal: a swap chain that
+/// was made again or lost never signals the object the wait holds (`Room::came_back`).
 const GIVE_UP_MS: u32 = 100;
 
-/// Upper bound on extra non-blocking polls used to drain surplus semaphore counts, in case a
-/// handle is not a semaphore (such as a manual-reset event in tests).
-const MAX_DRAIN: usize = 64;
+pub(crate) use crate::window::room::{Back, Take};
+use crate::window::room::{Room, Waitable, Waited};
 
-/// One surface's swap chain, as the next frame sees it: an app window's or an overlay's.
-#[derive(Default)]
-pub(crate) enum Slot {
-    /// No frame of ours is queued (none yet, or the swap chain was made again).
-    #[default]
-    Free,
-    /// A frame was presented: the next one waits until the object says the queue has room.
-    Owed,
-    /// Owed, and the wait that asks for the next frame is registered (dropping it unregisters it).
-    Waiting(#[allow(dead_code)] Wait),
-}
+/// One surface's swap chain, as the next frame sees it: an app window's or an overlay's
+/// (`window::room`).
+pub(crate) type Slot = Room<Wait>;
 
-/// What the surface's next frame does (`Slot::take`).
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(crate) enum Take {
-    /// Draw now.
-    Draw,
-    /// Don't: the registered wait asks for the frame (`WakeEvent::FrameSlot`).
-    Later,
-}
-
-impl Slot {
-    /// Whether a thread-pool wait is currently registered for swap-chain room.
-    pub(crate) fn waiting(&self) -> bool {
-        matches!(self, Slot::Waiting(_))
-    }
-
-    /// Takes room on `surface`'s swap chain, polling or waiting on its DX12 waitable object.
+impl Room<Wait> {
+    /// Takes room on `surface`'s swap chain, polling or waiting on its DX12 waitable object;
+    /// `wake` asks the loop for the frame from the thread-pool thread.
     pub(crate) fn take_surface(&mut self, surface: &wgpu::Surface, wake: impl Fn() + Send + 'static) -> Take {
-        // SAFETY: the object is the live swap chain's; `Slot` waits on its own duplicated copy.
-        let waitable = unsafe { surface.as_hal::<wgpu::hal::api::Dx12>().and_then(|h| h.waitable_handle()) };
-        self.take(waitable.map(|h| h.0), wake)
+        self.take_object(waitable(surface), wake)
     }
 
-    /// The frame about to draw takes the swap chain's room, or waits for it. `waitable` is the
-    /// swap chain's object; `wake` asks the loop for the frame from the thread-pool thread.
-    pub(crate) fn take(&mut self, waitable: Option<HANDLE>, wake: impl Fn() + Send + 'static) -> Take {
-        match self {
-            Slot::Free => Take::Draw,
-            // A resize configures the same swap chain again (`ResizeBuffers`): its kernel
-            // semaphore and count survive even though wgpu closes its old handle and fetches a new
-            // one, so a wait registered on a duplicated handle still wakes, and a frame owed
-            // before the configure still waits after it. Only a replaced or lost swap chain starts
-            // afresh (`reset`, or `waitable` disappearing); a wait on a lost object still gives up
-            // after `GIVE_UP_MS`.
-            Slot::Waiting(_) => {
-                if waitable.is_some() {
-                    Take::Later
-                } else {
-                    *self = Slot::Free;
-                    Take::Draw
-                }
-            }
-            Slot::Owed => {
-                let Some(object) = waitable else { *self = Slot::Free; return Take::Draw };
-                // SAFETY: the swap chain's live object; a zero timeout only polls it (and takes its
-                // count when it's signalled).
-                if unsafe { WaitForSingleObject(object, 0) } == WAIT_OBJECT_0 {
-                    // A frame drawn without taking the count (after `reset`, or a wait that gave
-                    // up) leaves a surplus count in the semaphore: drain them so later frames keep
-                    // waiting for the compositor. Bounded in case the handle is not a semaphore.
-                    for _ in 0..MAX_DRAIN {
-                        // SAFETY: `object` is the swap chain's live waitable handle; zero timeout polls without blocking.
-                        if unsafe { WaitForSingleObject(object, 0) } != WAIT_OBJECT_0 { break; }
-                    }
-                    *self = Slot::Free;
-                    return Take::Draw;
-                }
-                match Wait::register(object, Box::new(wake)) {
-                    Some(wait) => { *self = Slot::Waiting(wait); Take::Later }
-                    // No thread-pool wait: draw, and let `acquire` find what it finds.
-                    None => { *self = Slot::Free; Take::Draw }
-                }
-            }
-        }
+    /// `take_surface` on the swap chain's object, `waitable`.
+    pub(crate) fn take_object(&mut self, waitable: Option<HANDLE>, wake: impl Fn() + Send + 'static) -> Take {
+        let object = waitable.map(|handle| Object { handle, wake: Cell::new(Some(Box::new(wake))) });
+        self.take(object.as_ref())
     }
 
-    /// The registered wait came back: the swap chain has room (its count is ours now).
-    pub(crate) fn came_back(&mut self) {
-        if matches!(self, Slot::Waiting(_)) { *self = Slot::Free; }
+    /// Whether the compositor has taken the frame `surface` owes, without waiting.
+    pub(crate) fn poll_surface(&mut self, surface: &wgpu::Surface) -> bool {
+        let object = waitable(surface).map(|handle| Object { handle, wake: Cell::new(None) });
+        self.poll_taken(object.as_ref())
     }
 
-    /// A frame was presented.
-    pub(crate) fn presented(&mut self) { *self = Slot::Owed; }
+    /// A frame was presented on `queue`'s device: the GPU says when it finished it.
+    pub(crate) fn presented_on(&mut self, queue: &wgpu::Queue) {
+        let drawn = self.presented();
+        queue.on_submitted_work_done(move || drawn.finish());
+    }
+}
 
-    /// The swap chain was configured in place (`ResizeBuffers`): on success it is the same swap
-    /// chain and keeps its waitable semaphore and count, so any `Owed` or `Waiting` state stays;
-    /// on failure wgpu dropped the swap chain, so any outstanding wait is cleared.
-    pub(crate) fn reconfigured(&mut self, ok: bool) {
-        if !ok { self.reset(); }
+fn waitable(surface: &wgpu::Surface) -> Option<HANDLE> {
+    // SAFETY: the object is the live swap chain's; a wait waits on its own duplicated copy.
+    unsafe { surface.as_hal::<wgpu::hal::api::Dx12>().and_then(|h| h.waitable_handle()).map(|h| h.0) }
+}
+
+/// The swap chain's object as `Room` asks it, with the loop's wake for a wait.
+struct Object {
+    handle: HANDLE,
+    wake: Cell<Option<Box<dyn Fn() + Send>>>,
+}
+
+impl Waitable for Object {
+    type Wait = Wait;
+
+    fn poll(&self) -> bool {
+        // SAFETY: the swap chain's live object; a zero timeout only polls it, taking its count
+        // when it is signalled.
+        unsafe { WaitForSingleObject(self.handle, 0) == WAIT_OBJECT_0 }
     }
 
-    /// The swap chain was replaced or dropped: nothing of ours is queued on it.
-    pub(crate) fn reset(&mut self) { *self = Slot::Free; }
+    fn wait(&self) -> Option<Wait> { Wait::register(self.handle, self.wake.take()?) }
 }
 
 /// A one-shot thread-pool wait on a copy of the swap chain's object, so wgpu closing its handle
@@ -126,7 +84,20 @@ impl Slot {
 pub(crate) struct Wait {
     wait: HANDLE,
     object: HANDLE,
-    wake: *mut Box<dyn Fn() + Send>,
+    context: *mut Context,
+}
+
+/// What the wait's callback reaches: the loop's wake, and whether it gave up.
+struct Context {
+    wake: Box<dyn Fn() + Send>,
+    timed_out: AtomicBool,
+}
+
+impl Waited for Wait {
+    fn timed_out(&self) -> bool {
+        // SAFETY: `context` lives until `drop`.
+        unsafe { (*self.context).timed_out.load(Ordering::Acquire) }
+    }
 }
 
 impl Wait {
@@ -135,17 +106,17 @@ impl Wait {
         // SAFETY: duplicates a live handle of this process into this process.
         let ok = unsafe { DuplicateHandle(GetCurrentProcess(), object, GetCurrentProcess(), &mut copy, 0, 0, DUPLICATE_SAME_ACCESS) };
         if ok == 0 { return None; }
-        let wake = Box::into_raw(Box::new(wake));
+        let context = Box::into_raw(Box::new(Context { wake, timed_out: AtomicBool::new(false) }));
         let mut wait: HANDLE = std::ptr::null_mut();
-        // SAFETY: `wake` lives until `drop` has unregistered the wait and its callback is done;
-        // the callback only calls it.
-        let ok = unsafe { RegisterWaitForSingleObject(&mut wait, copy, Some(came), wake.cast(), GIVE_UP_MS, WT_EXECUTEONLYONCE | WT_EXECUTEINWAITTHREAD) };
+        // SAFETY: `context` lives until `drop` has unregistered the wait and its callback is done;
+        // the callback only reads it.
+        let ok = unsafe { RegisterWaitForSingleObject(&mut wait, copy, Some(came), context.cast(), GIVE_UP_MS, WT_EXECUTEONLYONCE | WT_EXECUTEINWAITTHREAD) };
         if ok == 0 {
             // SAFETY: both are ours and unused.
-            unsafe { drop(Box::from_raw(wake)); CloseHandle(copy); }
+            unsafe { drop(Box::from_raw(context)); CloseHandle(copy); }
             return None;
         }
-        Some(Wait { wait, object: copy, wake })
+        Some(Wait { wait, object: copy, context })
     }
 }
 
@@ -154,16 +125,17 @@ impl Drop for Wait {
         // SAFETY: waits for a running callback to finish, so `wake` is no longer in use.
         unsafe {
             UnregisterWaitEx(self.wait, INVALID_HANDLE_VALUE);
-            drop(Box::from_raw(self.wake));
+            drop(Box::from_raw(self.context));
             CloseHandle(self.object);
         }
     }
 }
 
-unsafe extern "system" fn came(context: *mut c_void, _timed_out: bool) {
+unsafe extern "system" fn came(context: *mut c_void, timed_out: bool) {
     // SAFETY: the `Box` `register` made, alive until the wait is unregistered.
-    let wake = unsafe { &*(context as *const Box<dyn Fn() + Send>) };
-    wake();
+    let context = unsafe { &*(context as *const Context) };
+    context.timed_out.store(timed_out, Ordering::Release);
+    (context.wake)();
 }
 
 #[cfg(test)]

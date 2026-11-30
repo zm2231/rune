@@ -217,6 +217,7 @@ impl AnyHost for OverlayHost {
             // The frame that waited for room in the swap chain draws now, after what changed
             // meanwhile. It waited from a turn `frame::turn` said had a frame to draw, and that
             // turn left `dirty` and `idle` as they were, so the gate still does.
+            if let Some(gpu) = self.core.gpu.as_ref() { rune_gpu::health::poll(&gpu.device, wgpu::PollType::Poll).ok(); }
             if let Some(live) = self.core.surface.live_mut() && live.slot.waiting() {
                 live.slot.came_back();
             }

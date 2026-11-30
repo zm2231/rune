@@ -352,7 +352,7 @@ impl Host {
                     now,
                     || self.app.rt().window_background_rgb8(),
                     || if let Some(device) = device { rune_gpu::health::poll(device, wgpu::PollType::Poll).ok(); },
-                    || surface.map_or(Err(0), crate::window::win32::on_screen::statistics),
+                    || surface.is_some_and(|s| w.native.slot.poll_surface(s)),
                 );
                 if shown {
                     w.native.damage.reset();

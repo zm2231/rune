@@ -66,6 +66,8 @@ mod panic_trap;
 #[cfg(not(target_arch = "wasm32"))]
 mod pointer_lock;
 mod resize_sync;
+#[cfg(any(target_os = "windows", test))]
+pub(crate) mod room;
 pub mod spec;
 mod state;
 mod surface;

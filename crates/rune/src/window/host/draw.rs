@@ -293,7 +293,11 @@ impl FrameHost for WindowFrame<'_> {
         #[cfg(target_os = "windows")]
         if !hidden && let Some(l) = self.host.win.as_mut() && let Some(surface) = l.surface.as_ref() {
             let handle = self.host.native_handle.clone();
-            if l.native.slot.take_surface(surface, move || handle.send(WakeEvent::FrameSlot)) == slot::Take::Later { return Gate::Skip; }
+            match l.native.slot.take_surface(surface, move || handle.send(WakeEvent::FrameSlot)) {
+                slot::Take::Later => return Gate::Skip,
+                slot::Take::Taken => if l.native.cloak.taken(&l.window) { l.native.damage.reset(); },
+                slot::Take::Draw => {}
+            }
         }
         let Some(l) = self.host.win.as_mut() else { return Gate::Skip };
         #[cfg(target_os = "windows")]

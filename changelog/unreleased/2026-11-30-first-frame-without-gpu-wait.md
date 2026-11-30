@@ -4,4 +4,6 @@
   window's queued work, and the app's windows froze at launch. The window now asks the GPU
   without waiting, every few milliseconds and then less often, while it keeps handling input and
   frames. `WindowHandle::is_ready`, `on_ready` and the accessibility adapter that starts after
-  the first frame still wait until the GPU has finished it.
+  the first frame still wait until the GPU has finished it, and so does the `RUNE_READY_DIR`
+  file: `on_ready`'s one-second fallback is for a window with no frame at all, not for one whose
+  frame the GPU is still finishing.

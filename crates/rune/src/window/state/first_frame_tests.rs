@@ -80,3 +80,19 @@ fn a_frame_known_finished_lands_while_the_gpu_is_asked() {
     frame.gpu_done();
     assert!(frame.ready() && frame.pending() && frame.check_at().is_none());
 }
+
+#[test]
+fn on_ready_waits_for_a_presented_frame_past_its_fallback() {
+    let now = crate::time::now();
+    let fallback = now + crate::window::surface::win::READY_FALLBACK;
+    let mut frame = FirstFrame::opened(now);
+    let attempt = present(&mut frame, now).unwrap();
+    assert!(!frame.ready_due(fallback + Duration::from_secs(5)), "the GPU working on the first frame holds on_ready past the fallback");
+    frame.step(FirstFrameEvent::Checked { finished: Some(attempt), now: fallback });
+    assert!(frame.pending() && frame.take_ready(), "the finished frame runs it");
+
+    let mut lost = FirstFrame::opened(now);
+    present(&mut lost, now).unwrap();
+    lost.lost();
+    assert!(lost.ready_due(fallback) && lost.take_ready(), "a frame given up gives the fallback back");
+}

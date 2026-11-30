@@ -20,6 +20,7 @@ use rune_light::{Light, LightRenderer, Prim, Scene as LightScene, Settings};
 use rune_motion::Vec2;
 
 use crate::knobs::{ALL, FX_COLORS, Scene};
+use crate::timings;
 use crate::stage::{self, mark_material, mark_node, mark_scene, node};
 use crate::{Grab, Lab};
 
@@ -115,6 +116,15 @@ pub struct LabGfx {
     shown: Option<(i32, Option<i32>, bool)>,
     last_pointer: Option<(f32, f32)>,
     total_gpu: (f64, u32),
+    name: &'static str,
+    renders: u32,
+}
+
+impl LabGfx {
+    /// The compositor of the window `name` names in `LAB_TIMINGS` lines.
+    pub fn named(name: &'static str) -> Self {
+        LabGfx { name, ..LabGfx::default() }
+    }
 }
 
 impl Compositor<Lab> for LabGfx {
@@ -140,12 +150,32 @@ impl Compositor<Lab> for LabGfx {
     }
 
     fn render(&mut self, f: &mut Frame<'_, Lab>) {
+        if !timings::on() {
+            self.draw(f);
+            return;
+        }
+        let started = rune::time::now();
+        self.draw(f);
+        self.renders += 1;
+        let took = started.elapsed();
+        if self.renders == 1 || took >= timings::SLOW {
+            timings::line(self.name, &format!("render {} took {:.1}ms", self.renders, took.as_secs_f64() * 1e3));
+        }
+    }
+}
+
+impl LabGfx {
+    fn draw(&mut self, f: &mut Frame<'_, Lab>) {
         let started = rune::time::now();
         let device_key = f.device_key();
         let rebuilt = self.res.as_ref().is_none_or(|r| r.device_key != device_key || r.size != f.size || r.format != f.format);
         if rebuilt {
             self.res = None;
+            let building = timings::on().then(rune::time::now);
             self.res = Some(Res::new(f.device, f.queue, device_key, f.size, f.format, f.ui));
+            if let Some(building) = building {
+                timings::line(self.name, &format!("built its GPU resources in {:.1}ms", building.elapsed().as_secs_f64() * 1e3));
+            }
         }
         self.view_pending = false;
         f.device.poll(wgpu::PollType::Poll).ok();

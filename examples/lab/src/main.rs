@@ -6,6 +6,7 @@ mod gfx;
 mod knobs;
 mod reshow;
 mod stage;
+mod timings;
 mod ui;
 
 use knobs::{ALL, Scene, specs};
@@ -217,7 +218,7 @@ fn spec(title: &'static str) -> AppSpec<Lab> {
 
 fn main() {
     let started = rune::time::now();
-    let mut app = rune::App::new(spec("Rune Lab")).compositor(gfx::LabGfx::default()).modifier_keys();
+    let mut app = rune::App::new(spec("Rune Lab")).compositor(gfx::LabGfx::named("main")).modifier_keys();
     if let Some(set) = rune::env::var("LAB_SECOND").and_then(|name| SCENES.iter().find(|(n, _)| *n == name).map(|(_, f)| *f)) {
         let at = |name: &str| rune::env::var(name).and_then(|v| std::time::Duration::try_from_secs_f64(v.parse().ok()?).ok());
         let first = match (at("LAB_RESHOW_AT"), at("LAB_REOPEN_AT")) {
@@ -231,7 +232,7 @@ fn main() {
                 set(&mut s);
                 s
             })
-            .compositor(gfx::LabGfx::default())
+            .compositor(gfx::LabGfx::named("second"))
             .modifier_keys();
         if matches!(first, Reshow::Hide(_, Gone::Closed)) { second = second.release_gpu_when_closed(); }
         let (_, window) = app.window(rune::WindowSpec::from_app("second", second));

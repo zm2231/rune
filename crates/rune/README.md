@@ -1273,7 +1273,8 @@ Staying fast afterwards is "Fast apps" (`site/src/FastApps.tsx`) and "Smooth scr
   each show: the frames it presents cloaked, when the GPU finishes them, when the compositor takes
   one (with DWM's frame count), the uncloak and its reason, and the first presents after it;
   `rune-frame` lines log every window's presents (whole, or how many rectangles), when the GPU
-  finishes each, and each wait for the compositor to take a window's last frame.
+  finishes each, each wait for the compositor to take a window's last frame, and when a new
+  window's first frame is seen finished and the window is ready.
   On Linux under `CpuFirst::Auto` with `WGPU_ADAPTER_NAME` unset, an opaque window whose background
   GPU turns out to be a software one (lavapipe, llvmpipe) stays on `CpuPainter` instead of handing
   over; a frame that later needs a GPU-only feature hands over to it, keeping the previous frame

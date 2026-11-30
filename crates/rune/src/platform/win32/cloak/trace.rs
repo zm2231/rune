@@ -3,8 +3,9 @@
 //! with DWM's composition count then, the uncloak and why, and the first presents after it with
 //! when the GPU finished each. Every window's frames are logged with them (`rune-frame` lines,
 //! timed from the first show): each present and the rectangles it names, when the GPU finishes
-//! it, and each wait for the compositor to take a window's last frame and how it came back, so a
-//! window whose frames stop shows where they stop.
+//! it, each wait for the compositor to take a window's last frame and how it came back, so a
+//! window whose frames stop shows where they stop, and when the GPU was seen to finish the frame
+//! a new window is ready with.
 
 use std::cell::Cell;
 use std::sync::OnceLock;
@@ -140,6 +141,11 @@ pub(crate) fn frame_presented(window: &winit::window::Window, present: Option<u3
     let area = rects.map_or_else(|| "whole".to_owned(), |n| format!("{n} rects"));
     frame_line(hwnd, &format!("{name}, {area}"));
     Some(move || frame_line(hwnd, &format!("gpu finished {name}")))
+}
+
+/// Logs the host seeing that the GPU finished the frame a new window is ready with.
+pub(crate) fn frame_ready(window: &winit::window::Window) {
+    if on() { frame_line(window_id(window), "first frame finished: ready"); }
 }
 
 /// Logs what a window's next frame found in its swap chain (`window::room`).

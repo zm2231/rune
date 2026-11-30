@@ -135,7 +135,10 @@ impl Host {
         if landed {
             crate::marks::mark("frame.first.gpu_done");
             #[cfg(target_os = "windows")]
-            crate::platform::win32::unidle_d3d_threads_soon();
+            {
+                crate::platform::win32::unidle_d3d_threads_soon();
+                crate::platform::win32::frame_ready(&w.window);
+            }
         } else if w.first_frame.check_at().is_none() {
             w.request_redraw();
         }

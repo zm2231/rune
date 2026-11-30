@@ -15,6 +15,7 @@ pub(in crate::window) mod reopen;
 pub(crate) mod rest;
 #[cfg(not(target_arch = "wasm32"))]
 pub(in crate::window) mod reveal;
+#[cfg(any(not(target_arch = "wasm32"), feature = "tooling", debug_assertions))]
 pub(in crate::window) mod sight;
 #[cfg(not(target_arch = "wasm32"))]
 pub(in crate::window) mod wake;

@@ -192,6 +192,7 @@ impl RuntimeCore {
 
     /// Answers every waiting menu with `None`, as its window goes away. A callback that asks
     /// for another menu is answered too, up to a bound against one that always asks again.
+    #[cfg(any(not(target_arch = "wasm32"), feature = "tooling", debug_assertions))]
     pub(crate) fn cancel_popups(&mut self, app: &mut dyn AppDriver) {
         self.host.popup_fallback = popup_fallback::PopupFallbackState::Idle;
         for _ in 0..64 {

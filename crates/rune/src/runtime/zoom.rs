@@ -91,6 +91,7 @@ impl RuntimeCore {
 
     /// The window's scale (device pixels per window point), as the host last set it.
     #[inline]
+    #[cfg(any(not(target_arch = "wasm32"), feature = "tooling", debug_assertions))]
     pub fn window_scale(&self) -> f32 {
         self.host.window_scale()
     }

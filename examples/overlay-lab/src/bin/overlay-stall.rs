@@ -1,7 +1,7 @@
 //! How long showing an overlay holds up another window's frames. A window animates every frame;
 //! at `OVERLAY_STALL_AT` seconds (default 2) its app shows an overlay, and the window's longest
-//! gap between drawn frames from just before the show to two seconds after it is printed,
-//! with its median gap over the same span. `OVERLAY_STALL_RESHOW=1` hides the overlay two
+//! and median gap between drawn frames are printed, over every gap that touches the span from
+//! 50 ms before the show to two seconds after it. `OVERLAY_STALL_RESHOW=1` hides the overlay two
 //! seconds after its show and shows it again two seconds later, measured the same way.
 //! `OVERLAY_STALL_SECONDS` quits, by default a second after the last show is measured.
 //!
@@ -45,7 +45,9 @@ impl Gaps {
     fn print(&self, show: Instant) {
         let from = show.checked_sub(Duration::from_millis(50)).unwrap_or(show);
         let to = show + Duration::from_secs_f64(SPAN);
-        let span: Vec<Instant> = self.frames.iter().copied().filter(|t| *t >= from && *t <= to).collect();
+        let first = self.frames.iter().rposition(|t| *t <= from).unwrap_or(0);
+        let last = self.frames.iter().position(|t| *t >= to).unwrap_or(self.frames.len().saturating_sub(1));
+        let span = self.frames.get(first..=last).unwrap_or_default();
         let mut gaps: Vec<f64> = span.windows(2).map(|w| w[1].saturating_duration_since(w[0]).as_secs_f64() * 1e3).collect();
         let worst = gaps.iter().copied().fold(0.0, f64::max);
         gaps.sort_by(f64::total_cmp);

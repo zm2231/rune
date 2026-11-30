@@ -27,6 +27,7 @@ pub(in crate::window) mod draw;
 pub(in crate::window) mod events;
 pub(in crate::window) mod gpu_loss;
 pub(in crate::window) mod lifecycle;
+mod open_gpu;
 pub(in crate::window) mod paint;
 pub(in crate::window) mod pointer;
 pub(in crate::window) mod render;

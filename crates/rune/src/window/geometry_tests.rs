@@ -175,7 +175,7 @@ fn every_window_open_path_announces_creation_and_samples_geometry() {
     open_paths.sort();
     assert_eq!(
         open_paths,
-        vec!["host/create.rs", "linux/cpu_frame.rs", "win32/cpu_frame.rs"],
+        vec!["host/open_gpu.rs", "linux/cpu_frame.rs", "win32/cpu_frame.rs"],
         "expected every native window open path (GPU, Linux CPU-first, Windows CPU-first) to be covered",
     );
     assert!(

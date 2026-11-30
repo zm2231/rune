@@ -502,3 +502,29 @@ fn memo_with_hash_and_region_id_reuse_warn_at_caller_sites() {
         log[1]
     );
 }
+
+#[test]
+fn old_wake_at_deadlines_coming_due_on_frames_the_caller_draws_are_no_loop() {
+    let _clock = FakeStallClock::new();
+    take_log();
+    #[derive(Default)]
+    struct Minute { wall: f64, armed: Option<f64> }
+    fn view(_: &Minute, _: &mut Cx<Minute>) -> El {
+        col().size(200.0, 200.0).child(row().size(20.0, 20.0).fill(crate::Color::WHITE))
+    }
+    // The poll wakes at the next minute of a wall clock that runs 30 ms for each 1/60 s frame,
+    // so each poll asks for an earlier `wake_at` and the old ones still come due after it.
+    let mut rt = titled(Minute { wall: 50.0, armed: None }, view, "wall-minute", |m, clock, tx| {
+        m.wall += 0.03;
+        let due = clock + ((m.wall / 60.0).floor() * 60.0 + 60.0 - m.wall);
+        if m.armed.is_none_or(|a| clock >= a || a > due + 0.001) { m.armed = Some(due); tx.wake_at(due); }
+        false
+    });
+    let due = (0..6000).filter(|_| {
+        let due = rt.wake_deadline().is_some_and(|d| d <= rt.clock() + 1.0 / 60.0);
+        rt.frame(1.0 / 60.0);
+        due
+    }).count();
+    assert!(due > 1000, "old deadlines come due on most frames: {due}");
+    assert_eq!(take_log(), Vec::<String>::new());
+}

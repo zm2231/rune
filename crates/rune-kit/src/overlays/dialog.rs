@@ -30,6 +30,10 @@ impl Dialog {
     }
     pub fn open(mut self, open: bool) -> Self { self.open = open; self }
     pub fn description(mut self, description: impl Into<String>) -> Self { self.description = Some(description.into()); self }
+    /// Adds to the body below the header. The body runs edge to edge across the panel, so lists
+    /// and dividers can reach its sides; inset text and controls yourself by the header's padding
+    /// ([`DialogMetrics::padding`](crate::DialogMetrics::padding), 16 points by default) to line
+    /// them up with the title.
     pub fn child(mut self, body: El) -> Self { self.body.push(body); self }
     /// The panel's widest, in points (480 at the default text size by default, following the
     /// kit's text size); a narrower window takes the panel's width.

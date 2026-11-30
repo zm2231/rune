@@ -87,6 +87,7 @@ impl State {
 }
 
 /// Inputs to [`step`].
+#[cfg_attr(not(any(all(test, not(target_os = "ios")), all(unix, not(target_os = "macos"), not(target_os = "ios"), not(target_os = "android")))), allow(dead_code))]
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum Event {
     /// Start warming a GPU (or extend the linger deadline if already running/parked).

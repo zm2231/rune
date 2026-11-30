@@ -24,7 +24,6 @@ pub(crate) struct WarmSlot<T, C = SystemClock> {
 
 /// Handle to a [`WarmSlot`] that can be moved into spawned worker threads (`&'static WarmSlot`
 /// in production for zero allocation, `Arc<WarmSlot>` in isolated unit tests).
-#[cfg_attr(target_os = "macos", allow(dead_code))]
 pub(crate) trait SlotHandle<T: Send + 'static, C: Clock + 'static>: Clone + Send + 'static {
     fn slot(&self) -> &WarmSlot<T, C>;
 }
@@ -41,13 +40,11 @@ impl<T: Send + 'static, C: Clock + 'static> SlotHandle<T, C> for Arc<WarmSlot<T,
     }
 }
 
-#[cfg_attr(target_os = "macos", allow(dead_code))]
 struct WorkerGuard<H: SlotHandle<T, C>, T: Send + 'static, C: Clock + 'static> {
     handle: H,
     _marker: std::marker::PhantomData<fn() -> (T, C)>,
 }
 
-#[cfg_attr(target_os = "macos", allow(dead_code))]
 impl<H: SlotHandle<T, C>, T: Send + 'static, C: Clock + 'static> WorkerGuard<H, T, C> {
     fn new(handle: H) -> Self {
         Self { handle, _marker: std::marker::PhantomData }
@@ -60,7 +57,6 @@ impl<H: SlotHandle<T, C>, T: Send + 'static, C: Clock + 'static> Drop for Worker
     }
 }
 
-#[cfg_attr(target_os = "macos", allow(dead_code))]
 impl<T: Send + 'static, C: Clock + 'static> WarmSlot<T, C> {
     pub(crate) const fn new(clock: C) -> Self {
         Self {
@@ -78,7 +74,7 @@ impl<T: Send + 'static, C: Clock + 'static> WarmSlot<T, C> {
         self.lock().state.is_stopped()
     }
 
-    #[cfg_attr(not(any(target_os = "linux", test)), allow(dead_code))]
+    #[cfg(any(test, all(unix, not(target_os = "macos"), not(target_os = "ios"), not(target_os = "android"))))]
     pub(crate) fn has_ready(&self) -> bool {
         matches!(self.lock().state, State::Parked { .. })
     }
@@ -110,7 +106,7 @@ impl<T: Send + 'static, C: Clock + 'static> WarmSlot<T, C> {
         self.changed.notify_all();
     }
 
-    #[cfg(test)]
+    #[cfg(all(test, not(target_os = "macos")))]
     pub(crate) fn wake_and_wait_for(&self, settled: impl Fn(State) -> bool) -> State {
         let mut inner = self.lock();
         self.changed.notify_all();
@@ -183,6 +179,7 @@ impl<T: Send + 'static, C: Clock + 'static> WarmSlot<T, C> {
     }
 
     /// Spawns a tracked auxiliary worker (`name`) unless warm-up is cancelled/done.
+    #[cfg(any(test, not(target_os = "macos")))]
     pub(crate) fn spawn_attached<H: SlotHandle<T, C>>(
         handle: H,
         name: &str,
@@ -213,6 +210,7 @@ impl<T: Send + 'static, C: Clock + 'static> WarmSlot<T, C> {
     /// Starts a warm-up build (`make`, then optional `prepare`), or extends the linger deadline
     /// if one is already running or parked. No-op once cancelled/shut down.
     #[allow(clippy::type_complexity)]
+    #[cfg(any(test, all(unix, not(target_os = "macos"), not(target_os = "ios"), not(target_os = "android"))))]
     pub(crate) fn start_warm<H: SlotHandle<T, C>>(
         handle: H,
         linger: Duration,
@@ -231,6 +229,7 @@ impl<T: Send + 'static, C: Clock + 'static> WarmSlot<T, C> {
     /// Like [`Self::start_warm`], except `prepare` returns whether the built payload is still
     /// healthy to park: returning `false` drops the payload immediately instead of parking it.
     #[allow(clippy::type_complexity)]
+    #[cfg(any(test, not(target_os = "macos")))]
     pub(crate) fn start_warm_checked<H: SlotHandle<T, C>>(
         handle: H,
         linger: Duration,
@@ -296,7 +295,7 @@ impl<T: Send + 'static, C: Clock + 'static> WarmSlot<T, C> {
     /// offscreen while holding the slot in `Running`, re-parks the device, invokes `done`, and
     /// lingers until claimed or expired. If cancelled at any point before completion, skips
     /// `frame`, `done`, and linger wait, drops any local payload, and exits promptly.
-    #[cfg_attr(not(any(target_os = "linux", test)), allow(dead_code))]
+    #[cfg(any(test, all(unix, not(target_os = "macos"), not(target_os = "ios"), not(target_os = "android"))))]
     pub(crate) fn warm_then<H: SlotHandle<T, C>>(
         handle: H,
         linger: Duration,

@@ -38,6 +38,7 @@ fn a_launcher_can_wait_for_the_ready_file() {
     }
 
     failed("the GPU device was lost");
+    write_failed();
     assert!(read(&dir).get("error").is_none(), "a GPU lost after the process was ready changes nothing");
 
     clear();
@@ -50,6 +51,9 @@ fn a_launcher_learns_the_process_failed_before_it_was_ready() {
     let root = scratch("failed");
     in_dir(&root);
     failed("the GPU device was lost");
+    ready();
+    assert!(!root.exists(), "nothing is written until the UI thread's next turn");
+    write_failed();
     let json = read(&root);
     assert_eq!(json["pid"], std::process::id());
     assert_eq!(json["error"], "the GPU device was lost");
@@ -57,9 +61,20 @@ fn a_launcher_learns_the_process_failed_before_it_was_ready() {
     assert!(json.get("ready_ms").is_none());
 
     ready();
+    write_failed();
     assert_eq!(read(&root)["error"], "the GPU device was lost", "the first outcome stays");
     clear();
     std::fs::remove_dir_all(&root).ok();
+}
+
+#[test]
+fn a_failure_the_process_exits_before_writing_leaves_no_file() {
+    let root = scratch("exited");
+    in_dir(&root);
+    failed("the GPU device was lost");
+    clear();
+    write_failed();
+    assert!(!root.exists());
 }
 
 #[test]

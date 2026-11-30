@@ -115,7 +115,11 @@ impl RuneView {
         let link = unsafe {
             let link: Retained<AnyObject> = msg_send![class!(CADisplayLink), displayLinkWithTarget: self, selector: sel!(runeTick:)];
             let _: () = msg_send![&*link, setPaused: true];
-            let _: () = msg_send![&*link, setPreferredFrameRateRange: FRAME_RATES];
+            let rates = match crate::env::var("RUNE_IOS_MAX_FPS").and_then(|v| v.parse::<f32>().ok()) {
+                Some(fps) => FrameRateRange { minimum: fps, maximum: fps, preferred: fps },
+                None => FRAME_RATES,
+            };
+            let _: () = msg_send![&*link, setPreferredFrameRateRange: rates];
             let run_loop: Retained<AnyObject> = msg_send![class!(NSRunLoop), mainRunLoop];
             let _: () = msg_send![&*link, addToRunLoop: &*run_loop, forMode: NSRunLoopCommonModes];
             link

@@ -119,6 +119,9 @@ impl LayerHostCore {
         let (mut config, alpha) = crate::window::surface_config(&surface, &gpu.adapter, (px_w, px_h), srgb_blend)
             .ok_or_else(|| "CAMetalLayer has no supported wgpu surface configuration".to_owned())?;
         if transparent && let Some(alpha) = alpha { config.alpha_mode = alpha; }
+        if let Some(latency) = crate::env::var("RUNE_IOS_FRAME_LATENCY").and_then(|v| v.parse::<u32>().ok()) {
+            config.desired_maximum_frame_latency = latency.clamp(1, 2);
+        }
         crate::window::configure(&surface, &gpu, &config)?;
         let target_format = config.format.remove_srgb_suffix();
         crate::marks::mark("embed.renderer.begin");

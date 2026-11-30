@@ -1269,6 +1269,9 @@ Staying fast afterwards is "Fast apps" (`site/src/FastApps.tsx`) and "Smooth scr
   native-surface slots blank, linear blending in sRGB) instead of freezing the window. Frames
   requiring `FontSmoothing::Slug`, Slug outline glyphs, unknown instance kinds, or a mismatched
   target hold the previous frame until the GPU takes over, and frame 1 stays cloaked until drawn.
+  With `WGPU_ADAPTER_NAME` pinned to WARP, an opaque window opened while another already draws with
+  it opens on `CpuPainter` and builds its renderer on that device off the UI thread before handing
+  over, instead of holding every window while its shaders compile.
   On Windows, `RUNE_CLOAK_LOG=1` prints each step of a window's way on screen to stderr, timed from
   each show: the frames it presents cloaked, when the GPU finishes them, when the compositor takes
   one (with DWM's frame count), the uncloak and its reason, and the first presents after it;

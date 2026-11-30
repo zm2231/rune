@@ -137,6 +137,26 @@ pub(super) fn idle_handover_action(
     IdleHandover::Start { defer_software: false }
 }
 
+/// Where a CPU window's GPU job builds the window's surface and renderer.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(super) enum HandoverDevice {
+    /// On the live device the app's other windows draw with (`gpu_pool`).
+    Shared,
+    /// On a device of its own, made on the job's thread.
+    Own,
+}
+
+/// A pinned adapter (`WGPU_ADAPTER_NAME`) makes the device every window draws with: a CPU
+/// window's job builds on it while the pool holds it live with the features the window needs.
+/// Under automatic selection the job picks an adapter afresh, as the pool's device may be one a
+/// transparent window or an overlay settled for.
+pub(super) const fn handover_device(policy: Policy, pool_live: bool, has_features: bool) -> HandoverDevice {
+    match policy {
+        Policy::Pinned if pool_live && has_features => HandoverDevice::Shared,
+        Policy::Pinned | Policy::Automatic => HandoverDevice::Own,
+    }
+}
+
 /// Whether `prepare` should abort and defer when the picked adapter is a software GPU.
 pub(super) const fn should_defer_prepared_adapter(
     defer_software: bool,
@@ -198,7 +218,7 @@ const TRIES: u8 = 3;
 /// What the GPU thread makes for a window. `handover` is `Some` on DirectComposition and
 /// `None` when `WGPU_DX12_PRESENTATION_SYSTEM=hwnd` selects a plain HWND swap chain (opaque only).
 pub(in crate::window) struct Prepared {
-    gpu: Gpu,
+    gpu: Arc<Gpu>,
     renderer: Renderer,
     surface: wgpu::Surface<'static>,
     config: wgpu::SurfaceConfiguration,
@@ -337,10 +357,14 @@ impl Host {
         let latest = Arc::new(Mutex::new(warm_instances(&self.app.rt().instances)));
         let instances = latest.clone();
         let features = self.app.compositor_features();
+        let pool = self.gpu_pool.borrow().upgrade().filter(|gpu| !gpu.is_lost());
+        let shared = pool.filter(|gpu| {
+            handover_device(crate::gpu::pick::env_policy(), true, gpu.device.features().contains(features)) == HandoverDevice::Shared
+        });
         let hwnd = hwnd as isize;
         let spawned = std::thread::Builder::new().name("rune-gpu-window".into()).spawn(move || {
             if below { lower_priority(); }
-            let made = prepare(hwnd, size, srgb, features, &instances, defer_software);
+            let made = prepare(hwnd, size, srgb, features, &instances, defer_software, shared);
             *out.lock().unwrap_or_else(|e| e.into_inner()) = Some(made);
             handle.send(WakeEvent::GpuReady);
         });
@@ -396,7 +420,6 @@ impl Host {
         };
         crate::marks::mark("gpu.window.ready");
         let Prepared { gpu, mut renderer, surface, mut config, handover } = prepared;
-        let gpu = Arc::new(gpu);
         if self.terminal_loss.is_terminal() {
             if gpu.is_lost() || gpu.sample_removal() {
                 drop((surface, renderer, gpu));
@@ -733,8 +756,10 @@ enum SetupOutcome {
     SoftwareDeferred,
 }
 
+/// Makes what `start_gpu_with` hands over to, on `shared` (the app's device, `handover_device`)
+/// or on a device of its own.
 #[allow(unsafe_code)]
-fn prepare(hwnd: isize, size: (u32, u32), srgb: bool, features: wgpu::Features, latest: &Mutex<Vec<crate::render::Instance>>, defer_software: bool) -> PrepareOutcome {
+fn prepare(hwnd: isize, size: (u32, u32), srgb: bool, features: wgpu::Features, latest: &Mutex<Vec<crate::render::Instance>>, defer_software: bool, shared: Option<Arc<Gpu>>) -> PrepareOutcome {
     let handover = match Gpu::dx12_swapchain_kind() {
         wgpu::Dx12SwapchainKind::DxgiFromHwnd => None,
         wgpu::Dx12SwapchainKind::DxgiFromVisual => match Handover::new(hwnd).map_err(with_wine_hwnd_hint) {
@@ -742,41 +767,46 @@ fn prepare(hwnd: isize, size: (u32, u32), srgb: bool, features: wgpu::Features, 
             Err(error) => return PrepareOutcome::Failed(error),
         },
     };
-    let setup = Gpu::for_surface_setup(
-        features,
-        false,
-        |instance| match &handover {
-            Some(handover) => {
-                // SAFETY: the visual stays alive while the surface does: the surface takes its own
-                // reference to it, and the window keeps the `Handover` as long as it keeps the surface.
-                unsafe { instance.create_surface_unsafe(wgpu::SurfaceTargetUnsafe::CompositionVisual(handover.visual())) }
-                    .map_err(|e| e.to_string())
+    let make_surface = |instance: &wgpu::Instance| match &handover {
+        Some(handover) => {
+            // SAFETY: the visual stays alive while the surface does: the surface takes its own
+            // reference to it, and the window keeps the `Handover` as long as it keeps the surface.
+            unsafe { instance.create_surface_unsafe(wgpu::SurfaceTargetUnsafe::CompositionVisual(handover.visual())) }
+                .map_err(|e| e.to_string())
+        }
+        None => create_hwnd_surface(instance, hwnd),
+    };
+    let setup = |gpu: &Gpu, surface: &wgpu::Surface<'static>, prewarmed: Option<Renderer>| {
+        // Belt-and-suspenders: if an automatic idle handover on a non-D3D12 virtual adapter
+        // fell through to a software GPU (WARP), stop before configuring any swap chain or
+        // compiling shaders.
+        if should_defer_prepared_adapter(defer_software, gpu.adapter.get_info().device_type) {
+            return Ok(SetupOutcome::SoftwareDeferred);
+        }
+        let size = drawable_size(None, size, max_surface_dim(Some(gpu)));
+        let (config, _) = surface_config(surface, &gpu.adapter, size, srgb)
+            .ok_or_else(|| SurfaceSetupError::unsupported("the GPU can't present to this window"))?;
+        configure_checked(surface, gpu, &config).map_err(|error| SurfaceSetupError::from_configure("", error))?;
+        let target_format = if srgb { config.format.remove_srgb_suffix() } else { config.format };
+        let mut renderer = match prewarmed {
+            Some(mut renderer) => {
+                renderer.try_set_format(&gpu.device, target_format).map_err(SurfaceSetupError::from_shader)?;
+                renderer
             }
-            None => create_hwnd_surface(instance, hwnd),
-        },
-        |gpu, surface, prewarmed| {
-            // Belt-and-suspenders: if an automatic idle handover on a non-D3D12 virtual adapter
-            // fell through to a software GPU (WARP), stop before configuring any swap chain or
-            // compiling shaders.
-            if should_defer_prepared_adapter(defer_software, gpu.adapter.get_info().device_type) {
-                return Ok(SetupOutcome::SoftwareDeferred);
-            }
-            let size = drawable_size(None, size, max_surface_dim(Some(gpu)));
-            let (config, _) = surface_config(surface, &gpu.adapter, size, srgb)
-                .ok_or_else(|| SurfaceSetupError::unsupported("the GPU can't present to this window"))?;
-            configure_checked(surface, gpu, &config).map_err(|error| SurfaceSetupError::from_configure("", error))?;
-            let target_format = if srgb { config.format.remove_srgb_suffix() } else { config.format };
-            let mut renderer = match prewarmed {
-                Some(mut renderer) => {
-                    renderer.try_set_format(&gpu.device, target_format).map_err(SurfaceSetupError::from_shader)?;
-                    renderer
-                }
-                None => Renderer::try_new_classified(&gpu.device, target_format).map_err(SurfaceSetupError::from_shader)?,
-            };
-            renderer.attach_gpu(gpu);
-            Ok(SetupOutcome::Ready(Box::new((config, renderer))))
-        },
-    ).map_err(format_window_setup_error);
+            None => Renderer::try_new_classified(&gpu.device, target_format).map_err(SurfaceSetupError::from_shader)?,
+        };
+        renderer.attach_gpu(gpu);
+        Ok(SetupOutcome::Ready(Box::new((config, renderer))))
+    };
+    let setup = match shared {
+        Some(gpu) => make_surface(&gpu.instance)
+            .map_err(|message| SurfaceSetupError { kind: rune_gpu::fallback::Failure::SurfaceCreate, message })
+            .and_then(|surface| setup(&gpu, &surface, None).map(|outcome| (gpu, surface, outcome)))
+            .map_err(format_window_setup_error),
+        None => Gpu::for_surface_setup(features, false, make_surface, setup)
+            .map(|(gpu, surface, outcome)| (Arc::new(gpu), surface, outcome))
+            .map_err(format_window_setup_error),
+    };
     let (gpu, surface, outcome) = match setup {
         Ok(res) => res,
         Err(error) => return PrepareOutcome::Failed(error),
@@ -821,7 +851,7 @@ pub(crate) fn warm_gpu_cache() -> Result<(), String> {
     if hwnd.is_null() { return Err("no window could be made to warm the GPU on".into()); }
     // What a window's hand-over makes: the device, the frame and fill pipelines for its swap
     // chain's format, then (started by the warm frame's prepare) the pinned ones.
-    let made = prepare(hwnd as isize, (1280, 800), true, wgpu::Features::empty(), &Mutex::new(Vec::new()), false);
+    let made = prepare(hwnd as isize, (1280, 800), true, wgpu::Features::empty(), &Mutex::new(Vec::new()), false, None);
     let result = match made {
         PrepareOutcome::Ready(mut prepared) => { prepared.renderer.wait_pinned(); Ok(()) }
         PrepareOutcome::SoftwareDeferred => Ok(()),

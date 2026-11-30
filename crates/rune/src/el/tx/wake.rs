@@ -9,7 +9,8 @@ impl Tx {
     /// poll that asks `wake_after(d)` on every run starts a new chain of wakes each time
     /// something else makes it run, and an idle window polls more and more often (debug
     /// builds say so once a poll asks again while its last wake is pending, several runs in
-    /// a row). To repeat, either ask only when arming the timer, or ask [`Tx::wake_at`] on a
+    /// a row). To repeat, either ask only when arming the timer, ask [`Tx::wake_after_for`]
+    /// with the timer's key, which replaces its last deadline, or ask [`Tx::wake_at`] on a
     /// fixed schedule, which a repeat of the same deadline doesn't add to:
     ///
     /// ```
@@ -23,8 +24,8 @@ impl Tx {
     /// }
     /// ```
     ///
-    /// For debounce, keep the latest due time in app state and reschedule the remaining
-    /// duration when an earlier wake arrives.
+    /// For debounce, ask [`Tx::wake_after_for`] on each change: the timer fires once, a delay
+    /// after the last one.
     ///
     /// `wake_after(Duration::ZERO)` from the poll asks for the next frame: a poll that steps
     /// its own animation from the frame clock keeps a shown window or overlay drawing at the
@@ -35,7 +36,39 @@ impl Tx {
     pub fn wake_after(&mut self, duration: std::time::Duration) {
         #[cfg(feature = "frame-profile")]
         crate::frame::live_log::waker(std::panic::Location::caller(), duration);
-        self.wakes.push(crate::runtime::Wake::After(duration));
+        self.wakes.push(crate::runtime::Wake::after(duration));
+    }
+
+    /// [`Tx::wake_after`] for the timer `key` names: asking again with the same key replaces
+    /// its pending deadline instead of adding one, so only the latest fires. A key is any
+    /// hashable value (a name, an enum, a row's id) and belongs to the window; keyed and
+    /// unkeyed wakes never replace each other. Once a keyed timer fired, asking with its key
+    /// arms it again. A poll may ask on every run or only when it arms the timer: a deadline
+    /// stays pending until it fires or the same key asks again.
+    ///
+    /// ```
+    /// use std::time::Duration;
+    /// # struct Draft { text: String, save_at: Option<f64> }
+    /// # fn save(_: &str) {}
+    /// fn edited(s: &mut Draft, text: String, tx: &mut rune::Tx) {
+    ///     s.text = text;
+    ///     s.save_at = Some(tx.clock() + 0.5);
+    ///     tx.wake_after_for("autosave", Duration::from_millis(500));
+    /// }
+    ///
+    /// fn poll(s: &mut Draft, clock: f64, _: &mut rune::Tx) -> bool {
+    ///     if s.save_at.is_some_and(|at| clock >= at) {
+    ///         s.save_at = None;
+    ///         save(&s.text);
+    ///     }
+    ///     false
+    /// }
+    /// ```
+    #[cfg_attr(feature = "frame-profile", track_caller)]
+    pub fn wake_after_for(&mut self, key: impl std::hash::Hash, duration: std::time::Duration) {
+        #[cfg(feature = "frame-profile")]
+        crate::frame::live_log::waker(std::panic::Location::caller(), duration);
+        self.wakes.push(crate::runtime::Wake::after(duration).keyed(key));
     }
 
     /// Ask for `poll` to run again for work queued in state.
@@ -88,9 +121,34 @@ impl Tx {
         #[cfg(feature = "frame-profile")]
         crate::frame::live_log::waker(std::panic::Location::caller(), std::time::Duration::try_from_secs_f64((due - self.clock).max(0.0)).unwrap_or(std::time::Duration::MAX));
         if due.is_nan() {
-            self.wakes.push(crate::runtime::Wake::At(self.clock));
+            self.wakes.push(crate::runtime::Wake::at(self.clock));
         } else if due < f64::INFINITY {
-            self.wakes.push(crate::runtime::Wake::At(due));
+            self.wakes.push(crate::runtime::Wake::at(due));
         }
+    }
+
+    /// [`Tx::wake_at`] for the timer `key` names: asking again with the same key replaces its
+    /// pending deadline, so a poll that re-arms one timer to a new time on each run leaves only
+    /// the latest armed. A positive-infinite `due` cancels the key's pending deadline, and a
+    /// NaN one wakes the next frame. Keys work as [`Tx::wake_after_for`]'s do, and share its
+    /// keys: either form replaces a deadline the other asked for with the same key.
+    ///
+    /// ```
+    /// # struct Clock { minute: u64 }
+    /// # fn wall_seconds() -> f64 { 0.0 }
+    /// fn poll(s: &mut Clock, clock: f64, tx: &mut rune::Tx) -> bool {
+    ///     let wall = wall_seconds();
+    ///     let minute = (wall / 60.0) as u64;
+    ///     let changed = std::mem::replace(&mut s.minute, minute) != minute;
+    ///     tx.wake_at_for("minute", clock + (60.0 - wall % 60.0));
+    ///     changed
+    /// }
+    /// ```
+    #[cfg_attr(feature = "frame-profile", track_caller)]
+    pub fn wake_at_for(&mut self, key: impl std::hash::Hash, due: f64) {
+        #[cfg(feature = "frame-profile")]
+        crate::frame::live_log::waker(std::panic::Location::caller(), std::time::Duration::try_from_secs_f64((due - self.clock).max(0.0)).unwrap_or(std::time::Duration::MAX));
+        let due = if due.is_nan() { self.clock } else { due };
+        self.wakes.push(crate::runtime::Wake::at(due).keyed(key));
     }
 }

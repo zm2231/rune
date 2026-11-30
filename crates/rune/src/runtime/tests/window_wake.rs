@@ -582,3 +582,82 @@ fn a_handler_that_queues_work_or_requests_a_poll_has_its_work_polled_in_the_same
         assert_eq!(rt.wake_deadline(), None, "request={request}: no extra wake is left armed");
     }
 }
+
+fn rearmed_every_poll(keyed: bool) -> Runtime<(bool, usize)> {
+    fn view(_: &(bool, usize), _: &mut Cx<(bool, usize)>) -> El { el() }
+    fn poll(s: &mut (bool, usize), clock: f64, tx: &mut Tx) -> bool {
+        s.1 += 1;
+        let due = clock + 0.25 + s.1 as f64 * 1e-3;
+        if s.0 { tx.wake_at_for("save", due) } else { tx.wake_at(due) }
+        false
+    }
+    let mut rt = Runtime::new((keyed, 0), view, (100.0, 100.0), Env::new(true, 1.0));
+    rt.poll = Some(poll);
+    rt.frame(0.0);
+    for _ in 0..10 { rt.frame(0.03); }
+    rt
+}
+
+#[test]
+fn a_keyed_timer_rearmed_on_every_poll_leaves_only_its_latest_deadline() {
+    let rt = rearmed_every_poll(true);
+    let latest = rt.clock() + 0.25 + rt.state.1 as f64 * 1e-3;
+    assert_eq!(rt.frame.wake_deadlines().len(), 1, "{:?}", rt.frame.wake_deadlines());
+    assert!((rt.frame.wake_deadlines()[0] - latest).abs() < 1e-9, "{:?}", rt.frame.wake_deadlines());
+    let rt = rearmed_every_poll(false);
+    assert!(rt.frame.wake_deadlines().len() > 5, "unkeyed wakes stack: {:?}", rt.frame.wake_deadlines());
+}
+
+#[test]
+fn a_poll_asking_wake_after_for_on_every_run_keeps_one_chain() {
+    fn poll(s: &mut (usize, f64), _: f64, tx: &mut Tx) -> bool {
+        s.0 += 1;
+        tx.wake_after_for("tick", std::time::Duration::from_millis(250));
+        false
+    }
+    let rt = busy_then_idle(poll);
+    assert!(rt.state.0 <= 21, "four polls a second: {} polls", rt.state.0);
+    assert_eq!(rt.frame.app_wake_count(), 1);
+    assert!(!rt.frame.polls_stacking());
+}
+
+#[test]
+fn a_keyed_timer_asked_once_when_armed_fires_though_later_polls_ask_nothing() {
+    fn view(_: &Vec<f64>, _: &mut Cx<Vec<f64>>) -> El { el() }
+    fn poll(seen: &mut Vec<f64>, clock: f64, _: &mut Tx) -> bool {
+        seen.push((clock * 1000.0).round() / 1000.0);
+        false
+    }
+    let mut rt = Runtime::new(Vec::new(), view, (100.0, 100.0), Env::new(true, 1.0));
+    rt.poll = Some(poll);
+    rt.frame(0.0);
+    rt.update(|_, tx| tx.wake_after_for("hold", std::time::Duration::from_millis(300)));
+    rt.update(|_, tx| tx.wake_at_for("blink", 0.45));
+    for _ in 0..6 { rt.frame(0.1); }
+    assert!(rt.state.contains(&0.3) && rt.state.contains(&0.45), "{:?}", rt.state);
+    assert_eq!(rt.wake_deadline(), None);
+}
+
+#[test]
+fn keys_replace_only_their_own_deadline_and_infinity_cancels_one() {
+    fn view(_: &(), _: &mut Cx<()>) -> El { el() }
+    let mut rt = Runtime::new((), view, (100.0, 100.0), Env::new(true, 1.0));
+    rt.frame(0.0);
+    rt.update(|_, tx| {
+        tx.wake_at(0.4);
+        tx.wake_at(0.6);
+        tx.wake_at_for("a", 0.5);
+        tx.wake_after_for("b", std::time::Duration::from_millis(800));
+        tx.wake_after_for("a", std::time::Duration::from_millis(700));
+    });
+    rt.frame(0.0);
+    assert_eq!(rt.frame.wake_deadlines(), [0.4, 0.6, 0.7, 0.8]);
+    rt.update(|_, tx| tx.wake_at_for("b", f64::INFINITY));
+    rt.frame(0.0);
+    assert_eq!(rt.frame.wake_deadlines(), [0.4, 0.6, 0.7]);
+    rt.frame(1.0);
+    assert_eq!(rt.wake_deadline(), None);
+    rt.update(|_, tx| tx.wake_at_for("a", 1.5));
+    rt.frame(0.0);
+    assert_eq!(rt.frame.wake_deadlines(), [1.5], "a fired key arms again");
+}

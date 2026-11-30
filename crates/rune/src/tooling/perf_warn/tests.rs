@@ -549,3 +549,30 @@ fn a_poll_that_keeps_its_wake_at_or_asks_once_when_arming_stays_quiet() {
     for _ in 0..300 { rt.frame(1.0 / 60.0); }
     assert_eq!(take_log(), Vec::<String>::new());
 }
+
+#[test]
+fn a_poll_that_moves_a_keyed_wake_on_every_run_leaves_one_deadline_and_stays_quiet() {
+    let _clock = FakeStallClock::new();
+    take_log();
+    fn view(_: &f64, _: &mut Cx<f64>) -> El {
+        col().size(200.0, 200.0).child(row().size(20.0, 20.0).fill(crate::Color::WHITE))
+    }
+    let mut rt = titled(50.0f64, view, "wall-minute-keyed", |wall, clock, tx| {
+        *wall += 0.03;
+        tx.wake_at_for("minute", clock + ((*wall / 60.0).floor() * 60.0 + 60.0 - *wall));
+        false
+    });
+    let due = (0..6000).filter(|_| {
+        let due = rt.wake_deadline().is_some_and(|d| d <= rt.clock() + 1.0 / 60.0);
+        rt.frame(1.0 / 60.0);
+        due
+    }).count();
+    assert!(due < 10, "only minute boundaries come due: {due}");
+    let mut rt = titled(0u32, still, "keyed-after", |n, _, tx| {
+        *n += 1;
+        tx.wake_after_for("tick", std::time::Duration::from_millis(250));
+        false
+    });
+    for _ in 0..300 { rt.frame(1.0 / 60.0); }
+    assert_eq!(take_log(), Vec::<String>::new());
+}

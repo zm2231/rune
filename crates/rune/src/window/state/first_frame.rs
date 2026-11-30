@@ -8,7 +8,7 @@
 //! reveal of cached pixels older than the state. Hiding cancels that intent, including when the
 //! GPU frame completes later. `on_ready` runs at the first frame, or at its fallback when there is
 //! none to wait for: the window is covered, occluded or hidden, or no frame came within
-//! `READY_FALLBACK` of opening.
+//! `READY_FALLBACK` of opening. A frame the GPU is still finishing is one to wait for.
 //!
 //! A presented frame counts once the GPU has finished it. The UI thread doesn't wait for that:
 //! the device is shared, so on a software adapter another window's queued work can hold it for
@@ -289,11 +289,13 @@ impl FirstFrame {
     /// A frame went by undrawn because the window isn't on screen, which may last until it is
     /// uncovered: `on_ready` stops waiting for a drawn one.
     pub(in crate::window) fn skipped(&mut self, now: Instant) { self.step(FirstFrameEvent::Skipped { now }); }
-    /// When `on_ready` runs without a first frame, until it has run.
+    /// When `on_ready` runs without a first frame, until it has run. None while the GPU works on
+    /// a presented frame: that frame runs it when it finishes, or, given up, gives the fallback
+    /// back.
     pub(in crate::window) fn ready_deadline(&self) -> Option<Instant> {
-        match self.on_ready {
-            OnReady::Waiting { fallback } => fallback,
-            OnReady::Ran => None,
+        match (self.on_ready, self.frame) {
+            (OnReady::Waiting { .. }, Frame::Finishing { .. }) | (OnReady::Ran, _) => None,
+            (OnReady::Waiting { fallback }, _) => fallback,
         }
     }
     /// `on_ready` is owed without a first frame.

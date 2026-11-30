@@ -1013,7 +1013,10 @@ impl<S: 'static> App<S> {
     /// First-frame readiness, once per native creation. Launcher panels call this while
     /// hidden, after GPU completion of its cached surface frame. A window that isn't on screen
     /// (covered, occluded, hidden or on another Space) doesn't wait to draw: this runs at its
-    /// first frame skipped for that, or a second after it opens with no frame at all.
+    /// first frame skipped for that, or a second after it opens with no frame at all. A frame
+    /// presented and still being finished by the GPU holds it until it finishes: on a slow GPU
+    /// (a software adapter such as WARP or llvmpipe) that can be seconds after the window is on
+    /// screen, so work started here (network, indexing) starts that much later.
     /// Headless tooling skips this unless `--realtime` is passed, which runs it after
     /// the first frame. May queue a show through the supplied handle.
     pub fn on_ready(mut self, f: impl FnMut(&crate::WindowHandle) + 'static) -> Self {

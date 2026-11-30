@@ -194,7 +194,7 @@ pub(crate) fn clamp_max_native_materials(max: usize) -> usize {
 ///   `FollowsWindowActiveState` (0).
 /// - `Popover` (and any non-Glass fallback): `NSVisualEffectMaterialPopover` (6),
 ///   `BehindWindow` (0), `Active` (1).
-#[cfg_attr(not(any(test, target_os = "macos")), allow(dead_code))]
+#[cfg(any(test, target_os = "macos"))]
 pub(crate) fn visual_effect_config(material: SystemMaterial) -> (isize, isize, isize) {
     match material {
         SystemMaterial::Sidebar => (7, 0, 0),
@@ -271,7 +271,7 @@ pub struct MaterialFrame<'a> {
 }
 
 impl<'a> MaterialFrame<'a> {
-    #[cfg_attr(any(target_arch = "wasm32", target_os = "ios"), allow(dead_code))]
+    #[cfg(any(test, not(any(target_arch = "wasm32", target_os = "ios"))))]
     pub(crate) fn new(draws: &'a [MaterialDraw], scale: f32) -> Self { Self { draws, scale } }
 
     /// The frame's material elements in paint order, in physical pixels; empty when none are
@@ -303,7 +303,7 @@ impl<S: 'static> crate::Runtime<S> {
 /// The native material draws and window backing scale to hand to the platform material host.
 /// `MaterialDraw` rects and radii are in physical device pixels, while native material views
 /// sit in window points, so this uses `window_scale()` rather than `env.scale` (`window_scale * zoom`).
-#[cfg_attr(any(target_arch = "wasm32", target_os = "ios"), allow(dead_code))]
+#[cfg(any(test, not(any(target_arch = "wasm32", target_os = "ios"))))]
 pub(crate) fn present_draws(rt: &crate::runtime::RuntimeCore) -> (&[MaterialDraw], f32) {
     (rt.paint.materials(), rt.window_scale())
 }
@@ -317,11 +317,10 @@ pub(crate) fn windows_present_draws(rt: &crate::runtime::RuntimeCore) -> &[Mater
 }
 
 /// Callback registered by [`ConfiguredOverlay::on_materials`](crate::ConfiguredOverlay::on_materials).
-#[cfg_attr(target_arch = "wasm32", allow(dead_code))]
 pub(crate) type OnMaterials = Box<dyn FnMut(MaterialFrame<'_>)>;
 
 /// Hands a frame about to present to `ConfiguredOverlay::on_materials`, when one is set.
-#[cfg_attr(any(target_arch = "wasm32", target_os = "ios"), allow(dead_code))]
+#[cfg(any(test, not(any(target_arch = "wasm32", target_os = "ios"))))]
 pub(crate) fn announce(hook: &mut Option<OnMaterials>, rt: &crate::runtime::RuntimeCore) {
     if let Some(hook) = hook {
         let (draws, scale) = present_draws(rt);
@@ -332,7 +331,7 @@ pub(crate) fn announce(hook: &mut Option<OnMaterials>, rt: &crate::runtime::Runt
 /// Which existing view each draw takes: the view that showed the same element, else a free view
 /// of the same material, else none (the caller makes one). `views` holds each view's material
 /// and the element it showed last; `draws` each draw's material and element.
-#[cfg_attr(not(any(test, target_os = "macos", all(target_os = "windows", feature = "windows-system-material"))), allow(dead_code))]
+#[cfg(any(test, target_os = "macos", all(target_os = "windows", feature = "windows-system-material")))]
 pub(crate) fn assign(views: &[(SystemMaterial, Option<NodeId>)], draws: &[(SystemMaterial, NodeId)]) -> Vec<Option<usize>> {
     let mut taken = vec![false; views.len()];
     let mut out = vec![None; draws.len()];
@@ -354,7 +353,7 @@ pub(crate) fn assign(views: &[(SystemMaterial, Option<NodeId>)], draws: &[(Syste
 
 /// The Metal layer's `presentsWithTransaction`, which native materials, a moving window frame
 /// and a live resize all need. One owner, so none turns it off under another.
-#[cfg_attr(not(target_os = "macos"), allow(dead_code))]
+#[cfg(any(test, target_os = "macos"))]
 #[derive(Clone, Copy, Debug, Default)]
 pub(crate) struct PresentFlag {
     moving: bool,
@@ -364,9 +363,10 @@ pub(crate) struct PresentFlag {
     written: bool,
 }
 
-#[cfg_attr(not(target_os = "macos"), allow(dead_code))]
+#[cfg(any(test, target_os = "macos"))]
 impl PresentFlag {
     /// Whether the layer presents with transactions.
+    #[cfg(target_os = "macos")]
     pub(crate) fn written(&self) -> bool {
         self.written
     }
@@ -384,6 +384,7 @@ impl PresentFlag {
     }
 
     /// `El::native_view` elements started or stopped showing. The value to write, when it changed.
+    #[cfg(target_os = "macos")]
     pub(crate) fn hosts(&mut self, on: bool) -> Option<bool> {
         self.hosts = on;
         self.write()
@@ -417,6 +418,7 @@ pub(crate) fn fallback_fill(fill: Color, dark: bool) -> Color {
 /// How the shell hosts materials, from `RUNE_SYSTEM_MATERIAL`: unset for native views synced
 /// with the drawable; `legacy` forces the pre-26 `NSVisualEffectView` path; `unsynced` moves
 /// native views outside the drawable's transaction (to compare); `off` draws the fallback.
+#[cfg(any(test, target_os = "macos", all(target_os = "windows", feature = "windows-system-material"), all(unix, not(target_os = "ios"), not(target_os = "android"))))]
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub(crate) enum Mode {
     #[default]
@@ -426,6 +428,7 @@ pub(crate) enum Mode {
     Off,
 }
 
+#[cfg(any(test, target_os = "macos", all(target_os = "windows", feature = "windows-system-material"), all(unix, not(target_os = "ios"), not(target_os = "android"))))]
 impl Mode {
     pub(crate) fn parse(value: Option<&str>) -> Mode {
         match value.map(str::trim) {
@@ -436,7 +439,7 @@ impl Mode {
         }
     }
 
-    #[cfg_attr(not(any(target_os = "macos", all(target_os = "windows", feature = "windows-system-material"), all(unix, not(target_os = "ios"), not(target_os = "android")))), allow(dead_code))]
+    #[cfg(any(target_os = "macos", all(target_os = "windows", feature = "windows-system-material"), all(unix, not(target_os = "ios"), not(target_os = "android"))))]
     pub(crate) fn from_env() -> Mode {
         Mode::parse(rune_core::env::var("RUNE_SYSTEM_MATERIAL").as_deref())
     }
@@ -444,7 +447,7 @@ impl Mode {
     /// Resolves which native material backs `material` given whether `NSGlassEffectView` is
     /// available: `Glass` falls back to `Popover` before macOS 26 and in legacy mode, while
     /// `Popover` and `Sidebar` stay as requested.
-    #[cfg_attr(not(any(test, target_os = "macos")), allow(dead_code))]
+    #[cfg(any(test, target_os = "macos"))]
     pub(crate) fn resolve_with(self, material: SystemMaterial, has_glass: bool) -> SystemMaterial {
         match material {
             SystemMaterial::Glass if self == Mode::Legacy || !has_glass => SystemMaterial::Popover,

@@ -64,7 +64,7 @@ pub(crate) fn write_failed() { with_process(write_failed_in) }
 #[cfg(not(target_os = "ios"))]
 static WRITTEN: Mutex<Written> = Mutex::new(Written::NotYet);
 
-#[cfg(test)]
+#[cfg(all(test, not(target_os = "ios")))]
 static TEST_DIR: Mutex<Option<std::ffi::OsString>> = Mutex::new(None);
 
 #[cfg(not(target_os = "ios"))]

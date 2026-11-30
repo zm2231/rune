@@ -221,21 +221,21 @@ impl Gpu {
 
     /// Whether this process has fallen back from direct Linux Vulkan driver loading to an
     /// unlimited instance with all installed drivers.
-    #[cfg_attr(not(target_os = "linux"), allow(dead_code))]
+    #[cfg(not(target_os = "windows"))]
     pub(crate) fn direct_vulkan_bypassed() -> bool {
         DIRECT_VULKAN_BYPASSED.load(Ordering::Acquire)
     }
 
     /// Latches that subsequent Linux Vulkan instances should load all installed drivers instead
     /// of restricting to the compositor's driver via `VK_LUNARG_direct_driver_loading`.
-    #[cfg_attr(target_arch = "wasm32", allow(dead_code))]
+    #[cfg(not(target_arch = "wasm32"))]
     pub(crate) fn mark_direct_vulkan_bypassed() {
         DIRECT_VULKAN_BYPASSED.store(true, Ordering::Release);
     }
 
     /// Whether `instance` was created with `VK_LUNARG_direct_driver_loading` (single-driver
     /// exclusive mode on Linux).
-    #[cfg_attr(target_arch = "wasm32", allow(dead_code))]
+    #[cfg(not(target_arch = "wasm32"))]
     pub(crate) fn is_direct_driver_instance(instance: &wgpu::Instance) -> bool {
         #[cfg(target_os = "linux")]
         {
@@ -616,7 +616,7 @@ impl Gpu {
     /// adapter, so machines with a conformant adapter never expose non-conformant drivers. Only
     /// when the conformant instance finds no adapters at all does it retry with
     /// `ALLOW_UNDERLYING_NONCOMPLIANT_ADAPTER` (Apple silicon Linux Asahi/Aurora Honeykrisp).
-    #[cfg_attr(not(target_os = "linux"), allow(dead_code))]
+    #[cfg(any(test, all(unix, not(target_os = "macos"), not(target_os = "ios"), not(target_os = "android"))))]
     fn select_wgpu_instance<I>(
         mut build: impl FnMut(bool) -> I,
         mut has_adapters: impl FnMut(&I) -> bool,

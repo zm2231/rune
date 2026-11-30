@@ -30,7 +30,7 @@ pub(super) enum Verdict {
     /// It answered at once: the error it caught, or none.
     Now(Option<String>),
     /// It will answer here.
-    #[cfg_attr(not(target_arch = "wasm32"), allow(dead_code))]
+    #[cfg_attr(not(any(target_arch = "wasm32", test)), allow(dead_code))]
     Later(Answer),
 }
 
@@ -153,7 +153,7 @@ const FEATURES: [Feature; 3] = [Feature::Isolation, Feature::PlusLighter, Featur
 impl Renderer {
     /// Whether an async browser error-scope check (primary uber shader or lazy feature breaker)
     /// is still waiting for `popErrorScope()` to resolve.
-    #[cfg_attr(not(any(target_arch = "wasm32", test)), allow(dead_code))]
+    #[cfg(any(test, target_arch = "wasm32"))]
     pub(crate) fn checking_gpu(&self) -> bool {
         self.breakers.checking()
             || self.uber_check.checking()
@@ -162,7 +162,7 @@ impl Renderer {
 
     /// Advances any lazy feature breakers whose async browser error-scope check has answered,
     /// without encoding a GPU frame. Returns `true` when at least one breaker settled.
-    #[cfg_attr(not(any(target_arch = "wasm32", test)), allow(dead_code))]
+    #[cfg(any(test, target_arch = "wasm32"))]
     pub(crate) fn poll_breaker_checks(&mut self, device: &wgpu::Device) -> bool {
         let mut settled = false;
         for feature in FEATURES {

@@ -112,7 +112,6 @@ const _: () = Layout::<ABI_MATCHES>::check();
 struct Layout<const MATCHES: bool>;
 
 #[cfg(target_os = "windows")]
-#[allow(dead_code)]
 impl Layout<true> {
     const fn check() {}
 }

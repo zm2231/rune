@@ -415,7 +415,6 @@ pub(super) fn take() -> Option<(Gpu, Renderer)> {
 pub(super) fn start() {}
 
 /// Non-blocking discard: what's parked goes, and a thread still making one drops it when done.
-#[cfg_attr(test, allow(dead_code))]
 pub(super) fn discard() {
     SLOT.discard();
 }

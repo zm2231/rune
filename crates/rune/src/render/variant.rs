@@ -115,7 +115,7 @@ pub(crate) const fn windfoil_abi_hash() -> u64 {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum Source {
     /// The bytecode Rune ships for it (DXBC on Windows, a metallib on macOS).
-    #[cfg_attr(not(any(target_os = "macos", target_os = "windows")), allow(dead_code))]
+    #[cfg_attr(not(any(target_os = "windows", target_vendor = "apple")), allow(dead_code))]
     Precompiled,
     /// Its WGSL, compiled at run time.
     Compiled,
@@ -633,7 +633,7 @@ impl Renderer {
     }
     /// Waits for the pinned pipelines a thread is making (`start_pinned`): a process that only
     /// warms the driver's cache has no later frame to take them in.
-    #[cfg_attr(not(target_os = "windows"), allow(dead_code))]
+    #[cfg(not(target_arch = "wasm32"))]
     pub(crate) fn wait_pinned(&mut self) {
         let Some((format, done)) = self.pinned_building.take() else { return };
         let pinned = done.recv().unwrap_or_default();

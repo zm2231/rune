@@ -395,6 +395,7 @@ impl Cache {
         }
     }
 
+    #[cfg(any(test, target_arch = "wasm32"))]
     pub(super) fn checking(&self) -> bool {
         #[cfg(target_arch = "wasm32")]
         {

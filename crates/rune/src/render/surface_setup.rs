@@ -46,7 +46,7 @@ impl SurfaceSetupError {
 /// Appends the explicit DX12 HWND presentation hint when a DirectComposition failure reaches a
 /// window error under Wine or Proton. Never switches presentation automatically, and never probes
 /// Wine on the happy path.
-#[cfg_attr(not(any(target_os = "windows", test)), allow(dead_code))]
+#[cfg(any(test, target_os = "windows"))]
 pub(crate) fn append_wine_hwnd_hint(
     message: String,
     swapchain: wgpu::Dx12SwapchainKind,

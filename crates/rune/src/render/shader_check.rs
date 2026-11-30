@@ -189,6 +189,7 @@ impl UberCheck {
         }
     }
 
+    #[cfg(any(test, target_arch = "wasm32"))]
     pub(crate) fn checking(&self) -> bool {
         matches!(self, Self::Checking { .. })
     }

@@ -8,11 +8,13 @@
 //! `GPUDevice.lost`, Bevy's `RenderErrorPolicy::StopRendering`, and GPUI's permanent stop on
 //! device loss.
 
+#[cfg(not(target_arch = "wasm32"))]
 use std::sync::{
     Arc, Mutex, Weak,
     atomic::{AtomicBool, Ordering},
 };
 
+#[cfg(not(target_arch = "wasm32"))]
 use crate::machine::Effects;
 
 #[cfg(not(target_arch = "wasm32"))]
@@ -73,23 +75,26 @@ pub enum GpuLossPolicy {
 
 /// Classification of the first failure recorded by [`GpuLossLatch`].
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
-#[cfg_attr(target_arch = "wasm32", allow(dead_code))]
 pub(crate) enum GpuFailureKind {
     /// `Device::set_device_lost_callback` fired (`Unknown` or `Destroyed` while armed).
     DeviceLost,
     /// D3D12 `ID3D12Device::GetDeviceRemovedReason` reported removal before wgpu's callback ran.
+    #[cfg(not(target_arch = "wasm32"))]
     DeviceRemoved,
     /// Uncaptured `wgpu::Error` (`Validation`, `OutOfMemory`, or `Internal`).
+    #[cfg(not(target_arch = "wasm32"))]
     UncapturedError,
     /// Initial GPU/surface creation failed in `Host::try_create`.
+    #[cfg(not(target_arch = "wasm32"))]
     InitFailed,
     /// Same-device surface recreation or `configure_checked` failed unrecoverably.
+    #[cfg(not(target_arch = "wasm32"))]
     SurfaceFailed,
 }
 
 /// Explicit state machine for a [`GpuLossPolicy::Terminal`] failure latch.
+#[cfg(not(target_arch = "wasm32"))]
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
-#[cfg_attr(target_arch = "wasm32", allow(dead_code))]
 pub(crate) enum LatchState {
     /// Watching the current GPU device; any failure transitions permanently to [`Self::Failed`].
     #[default]
@@ -106,8 +111,8 @@ pub(crate) enum LatchState {
 }
 
 /// Inputs to [`step`].
+#[cfg(not(target_arch = "wasm32"))]
 #[derive(Clone, Debug, PartialEq, Eq)]
-#[cfg_attr(target_arch = "wasm32", allow(dead_code))]
 pub(crate) enum LatchEvent {
     /// `Device::set_device_lost_callback` fired. `destroyed` is `true` for
     /// `DeviceLostReason::Destroyed`.
@@ -128,8 +133,8 @@ pub(crate) enum LatchEvent {
 }
 
 /// Side effect emitted once when [`LatchState`] first enters [`LatchState::Failed`].
+#[cfg(not(target_arch = "wasm32"))]
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-#[cfg_attr(target_arch = "wasm32", allow(dead_code))]
 pub(crate) enum LatchEffect {
     /// Wake the event loop once so the host and app observe the latched failure immediately.
     Wake,
@@ -240,7 +245,7 @@ pub(crate) const fn should_present_after_submit(gpu_lost: bool, terminal_failed:
 }
 
 /// Advances `state` on `event`, returning at most a one-shot [`LatchEffect::Wake`].
-#[cfg_attr(target_arch = "wasm32", allow(dead_code))]
+#[cfg(not(target_arch = "wasm32"))]
 pub(crate) fn step(state: &mut LatchState, event: LatchEvent) -> Effects<LatchEffect> {
     match (&*state, event) {
         // Terminal state: first failure wins permanently; ignore every subsequent event.
@@ -289,15 +294,18 @@ pub(crate) fn step(state: &mut LatchState, event: LatchEvent) -> Effects<LatchEf
 }
 
 /// Truncates `message` to at most [`MAX_REASON_BYTES`] on a valid UTF-8 character boundary.
-#[cfg_attr(target_arch = "wasm32", allow(dead_code))]
 pub(crate) fn truncate_reason(message: &str, kind: GpuFailureKind) -> String {
     let trimmed = message.trim();
     if trimmed.is_empty() {
         return match kind {
             GpuFailureKind::DeviceLost => "the GPU device was lost".into(),
+            #[cfg(not(target_arch = "wasm32"))]
             GpuFailureKind::DeviceRemoved => "the GPU device was removed".into(),
+            #[cfg(not(target_arch = "wasm32"))]
             GpuFailureKind::UncapturedError => "an uncaptured GPU error occurred".into(),
+            #[cfg(not(target_arch = "wasm32"))]
             GpuFailureKind::InitFailed => "GPU initialization failed".into(),
+            #[cfg(not(target_arch = "wasm32"))]
             GpuFailureKind::SurfaceFailed => "GPU surface configuration failed".into(),
         };
     }
@@ -315,24 +323,24 @@ pub(crate) fn truncate_reason(message: &str, kind: GpuFailureKind) -> String {
     out
 }
 
-#[cfg_attr(target_arch = "wasm32", allow(dead_code))]
+#[cfg(not(target_arch = "wasm32"))]
 type WakeHook = Arc<dyn Fn(&str) + Send + Sync>;
 
 /// Identifier for a wake hook registered on [`GpuLossLatch`]. `WakeId(0)` represents a hook that
 /// fired immediately because the latch was already failed and was never stored.
-#[cfg_attr(target_arch = "wasm32", allow(dead_code))]
+#[cfg(not(target_arch = "wasm32"))]
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub(crate) struct WakeId(u64);
 
 /// RAII guard that unregisters its wake hook from [`GpuLossLatch`] when dropped.
 #[must_use = "dropping the WakeGuard unregisters the wake hook"]
-#[cfg_attr(target_arch = "wasm32", allow(dead_code))]
+#[cfg(not(target_arch = "wasm32"))]
 pub(crate) struct WakeGuard {
     latch: Weak<GpuLossLatch>,
     id: WakeId,
 }
 
-#[cfg_attr(target_arch = "wasm32", allow(dead_code))]
+#[cfg(not(target_arch = "wasm32"))]
 impl Drop for WakeGuard {
     fn drop(&mut self) {
         if let Some(latch) = self.latch.upgrade() {
@@ -341,7 +349,7 @@ impl Drop for WakeGuard {
     }
 }
 
-#[cfg_attr(target_arch = "wasm32", allow(dead_code))]
+#[cfg(not(target_arch = "wasm32"))]
 struct WakeList {
     next_id: u64,
     hooks: Vec<(u64, WakeHook)>,
@@ -354,14 +362,14 @@ struct WakeList {
 /// allocations). First transition into `LatchState::Failed` stores `failed = true` with `Release`
 /// ordering and invokes every registered wake hook (publishing `SharedCore::window_error` before
 /// sending `WakeEvent::App`) once.
-#[cfg_attr(target_arch = "wasm32", allow(dead_code))]
+#[cfg(not(target_arch = "wasm32"))]
 pub(crate) struct GpuLossLatch {
     failed: AtomicBool,
     state: Mutex<LatchState>,
     wakes: Mutex<WakeList>,
 }
 
-#[cfg_attr(target_arch = "wasm32", allow(dead_code))]
+#[cfg(not(target_arch = "wasm32"))]
 impl GpuLossLatch {
     pub(crate) fn new() -> Arc<Self> {
         Arc::new(Self {

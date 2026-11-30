@@ -263,7 +263,7 @@ pub(super) fn restart() {
     parked().discard();
     GLOBAL.restart();
 }
-#[cfg_attr(test, allow(dead_code))]
+#[cfg(not(test))]
 pub(super) fn discard() {
     parked().discard();
     GLOBAL.discard();

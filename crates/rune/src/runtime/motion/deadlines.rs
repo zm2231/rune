@@ -9,10 +9,10 @@ pub(crate) enum Due {
     At(f64),
 }
 
-#[derive(Clone, Copy, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq)]
 pub(crate) struct Wake {
     due: Due,
-    key: Option<u64>,
+    key: Option<Box<str>>,
 }
 
 impl Wake {
@@ -24,33 +24,30 @@ impl Wake {
         Wake { due: Due::At(due), key: None }
     }
 
-    pub(crate) fn keyed(self, key: impl std::hash::Hash) -> Wake {
-        use std::hash::Hasher;
-        let mut hasher = std::hash::DefaultHasher::new();
-        key.hash(&mut hasher);
-        Wake { key: Some(hasher.finish()), ..self }
+    pub(crate) fn keyed(self, key: String) -> Wake {
+        Wake { key: Some(key.into_boxed_str()), ..self }
     }
 
-    pub(crate) fn deadline(self, from: f64) -> f64 {
+    pub(crate) fn deadline(&self, from: f64) -> f64 {
         match self.due {
             Due::After(delay) => from + delay.as_secs_f64(),
             Due::At(due) => due,
         }
     }
 
-    pub(crate) fn due_by(self, from: f64, clock: f64) -> bool {
+    pub(crate) fn due_by(&self, from: f64, clock: f64) -> bool {
         self.deadline(from) <= clock
     }
 
     #[cfg(feature = "test-support")]
-    pub(crate) fn left(self, from: f64) -> Option<Duration> {
+    pub(crate) fn left(&self, from: f64) -> Option<Duration> {
         match self.due {
             Due::After(delay) => Some(delay),
             Due::At(due) => Duration::try_from_secs_f64((due - from).max(0.0)).ok(),
         }
     }
 
-    fn unkeyed(self) -> Option<Due> {
+    fn unkeyed(&self) -> Option<Due> {
         self.key.is_none().then_some(self.due)
     }
 }
@@ -58,7 +55,7 @@ impl Wake {
 #[derive(Debug, Default)]
 pub(crate) struct Deadlines {
     app: Vec<f64>,
-    keyed: Vec<(u64, f64)>,
+    keyed: Vec<(Box<str>, f64)>,
     timers: Vec<f64>,
     poll_after: Vec<(Duration, f64)>,
     stacked_polls: u32,
@@ -79,7 +76,7 @@ impl Deadlines {
             if insert(&mut self.app, deadline) { self.note_asked(deadline); }
             return;
         };
-        let slot = self.keyed.iter().position(|&(k, _)| k == key);
+        let slot = self.keyed.iter().position(|(k, _)| *k == key);
         if let Some(i) = slot {
             let left = self.keyed[i].1;
             if (left - deadline).abs() <= SAME_INSTANT { return; }
@@ -158,7 +155,7 @@ impl Deadlines {
     }
 
     pub(crate) fn first(&self) -> Option<f64> {
-        let keyed = self.keyed.iter().map(|&(_, t)| t);
+        let keyed = self.keyed.iter().map(|(_, t)| *t);
         self.app.first().into_iter().chain(self.timers.first()).copied().chain(keyed).min_by(f64::total_cmp)
     }
 
@@ -176,13 +173,13 @@ impl Deadlines {
             let due = list.partition_point(|t| *t <= clock);
             list.drain(..due);
         }
-        self.keyed.retain(|&(_, t)| t > clock);
+        self.keyed.retain(|(_, t)| *t > clock);
     }
 
     #[cfg(test)]
     pub(crate) fn all(&self) -> Vec<f64> {
         let mut all = [self.app.as_slice(), self.timers.as_slice()].concat();
-        all.extend(self.keyed.iter().map(|&(_, t)| t));
+        all.extend(self.keyed.iter().map(|(_, t)| *t));
         all.sort_by(f64::total_cmp);
         all.dedup_by(|a, b| (*a - *b).abs() <= SAME_INSTANT);
         all

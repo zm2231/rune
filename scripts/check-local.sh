@@ -18,9 +18,10 @@ Default steps:
   4. cargo clippy --lib --bins (default workspace members)
 
 Options:
-  --wasm        Also run cargo check-wasm and cargo check-webgl (warnings warn)
+  --wasm        Also run cargo check-wasm, cargo check-webgl and cargo check-wasm-tests (rune's unit and
+                integration tests built for wasm32; warnings warn)
   --ios         Also run cargo clippy -p rune --lib and type-check its tests for the iOS simulator (aarch64-apple-ios-sim)
-  --strict      Run strict web lints (cargo lint-wasm and cargo lint-webgl, warnings denied)
+  --strict      Run strict web lints (cargo lint-wasm, cargo lint-webgl and cargo lint-wasm-tests, warnings denied)
   --hot         Also run cargo check-hot (rune with --features hot)
   --features    Also check optional/no-default feature sets (gpu counters, Linux noop, rune optional features, rune-kit --all-features)
   --docs        Also run cargo doc on rune, rune-kit and rune-core, denying broken, private and redundant doc links
@@ -159,9 +160,11 @@ fi
 if [ "$run_strict" -eq 1 ]; then
   run_step "cargo lint-wasm" cargo lint-wasm
   run_step "cargo lint-webgl" cargo lint-webgl
+  run_step "cargo lint-wasm-tests" cargo lint-wasm-tests
 elif [ "$run_wasm" -eq 1 ]; then
   run_step "cargo check-wasm" cargo check-wasm
   run_step "cargo check-webgl" cargo check-webgl
+  run_step "cargo check-wasm-tests" cargo check-wasm-tests
 fi
 
 if [ "$run_ios" -eq 1 ]; then

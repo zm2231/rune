@@ -9,7 +9,7 @@ mod stage;
 mod ui;
 
 use knobs::{ALL, Scene, specs};
-use reshow::Reshow;
+use reshow::{Gone, Reshow};
 use rune::{AppSpec, Key, KeyEvent, Modifier, Tx};
 use rune_motion::{Animated, Spring, Vec2, VelocityTracker};
 
@@ -229,9 +229,11 @@ fn main() {
             .modifier_keys();
         let (_, window) = app.window(rune::WindowSpec::from_app("second", second));
         reshow::set_second(window);
-        let first = match rune::env::var("LAB_RESHOW_AT").and_then(|v| std::time::Duration::try_from_secs_f64(v.parse().ok()?).ok()) {
-            Some(after) => Reshow::Hide(started + after),
-            None => Reshow::Idle,
+        let at = |name: &str| rune::env::var(name).and_then(|v| std::time::Duration::try_from_secs_f64(v.parse().ok()?).ok());
+        let first = match (at("LAB_RESHOW_AT"), at("LAB_REOPEN_AT")) {
+            (Some(after), _) => Reshow::Hide(started + after, Gone::Hidden),
+            (None, Some(after)) => Reshow::Hide(started + after, Gone::Closed),
+            (None, None) => Reshow::Idle,
         };
         app = app.init(move || Lab { reshow: first, ..Lab::new() });
     }

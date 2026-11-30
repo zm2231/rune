@@ -136,6 +136,7 @@ fn r3(v: f64) -> f64 {
 }
 
 impl Presents {
+    #[cfg(any(test, target_os = "macos"))]
     pub(crate) fn new(source: Arc<dyn Source>, start: Instant) -> Self {
         Self { source, start, pending: VecDeque::new(), cadence: Cadence::Broken, scratch: Vec::new() }
     }

@@ -1,5 +1,5 @@
 //! The lib test binary's allocator: the system one, counting this thread's allocations and
-//! its live and peak bytes, so a test can assert what a call allocates.
+//! its live bytes, so a test can assert what a call allocates.
 
 #![allow(unsafe_code)]
 
@@ -18,17 +18,13 @@ struct Counting;
 thread_local! {
     static ALLOCS: Cell<usize> = const { Cell::new(0) };
     static LIVE: Cell<isize> = const { Cell::new(0) };
-    static PEAK: Cell<isize> = const { Cell::new(0) };
     static WATCH_PTR: Cell<usize> = const { Cell::new(0) };
     static WATCH_LEN: Cell<usize> = const { Cell::new(0) };
     static WATCH_RESULT: Cell<ReleaseCheck> = const { Cell::new(ReleaseCheck::NotReleased) };
 }
 fn track(allocs: usize, bytes: isize) {
     ALLOCS.try_with(|c| c.set(c.get() + allocs)).ok();
-    LIVE.try_with(|live| {
-        live.set(live.get() + bytes);
-        PEAK.try_with(|peak| peak.set(peak.get().max(live.get()))).ok();
-    }).ok();
+    LIVE.try_with(|live| live.set(live.get() + bytes)).ok();
 }
 /// Checks whether `p` is the watched buffer on this thread and records if its watched prefix is all
 /// zero before the allocation is freed or reallocated.
@@ -88,14 +84,4 @@ pub(crate) fn watch_release<T>(ptr: *const u8, len: usize, f: impl FnOnce() -> T
     let _reset = Reset;
     let out = f();
     (out, WATCH_RESULT.with(Cell::get))
-}
-
-/// Runs `f`, returning its result and the most bytes it held allocated at once on this thread
-/// beyond what was live when it started.
-#[allow(dead_code)]
-pub(crate) fn peak<T>(f: impl FnOnce() -> T) -> (T, usize) {
-    let start = LIVE.with(Cell::get);
-    PEAK.with(|p| p.set(start));
-    let out = f();
-    (out, (PEAK.with(Cell::get) - start).max(0) as usize)
 }

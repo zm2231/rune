@@ -3,8 +3,6 @@
 use std::collections::{HashMap, HashSet};
 use std::io::Write;
 
-use crate::time::Instant;
-
 use super::*;
 
 pub(crate) struct Trace {
@@ -157,8 +155,8 @@ impl Trace {
 
     /// Holds each frame's line until its present time arrives from `source`, then writes
     /// it with `present_ms` and `present_dt_ms`. `start` is the trace clock's zero.
-    #[cfg_attr(not(target_os = "macos"), allow(dead_code))]
-    pub(crate) fn record_presents(&mut self, source: std::sync::Arc<dyn crate::frame::present_time::Source>, start: Instant) {
+    #[cfg(any(test, target_os = "macos"))]
+    pub(crate) fn record_presents(&mut self, source: std::sync::Arc<dyn crate::frame::present_time::Source>, start: crate::time::Instant) {
         self.presents = Some(crate::frame::present_time::Presents::new(source, start));
     }
 

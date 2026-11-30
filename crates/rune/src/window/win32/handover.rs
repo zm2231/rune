@@ -147,7 +147,9 @@ pub(super) enum HandoverDevice {
 }
 
 /// A pinned adapter (`WGPU_ADAPTER_NAME`) makes the device every window draws with: a CPU
-/// window's job builds on it while the pool holds it live with the features the window needs.
+/// window's job builds on it while the pool holds it live with every feature the window needs
+/// that its adapter has (`has_features`), as a device of the window's own on that adapter would
+/// have no more.
 /// Under automatic selection the job picks an adapter afresh when the pool's device is a software
 /// one a transparent window or an overlay settled for while a hardware adapter exists
 /// (`has_hardware`, asked only then). With no hardware adapter a fresh pick lands on the same
@@ -377,11 +379,25 @@ impl Host {
         let instances = latest.clone();
         let features = self.app.compositor_features();
         let pool = self.gpu_pool.borrow().upgrade().filter(|gpu| !gpu.is_lost());
-        let shared = pool.filter(|gpu| {
-            let software = gpu.adapter.get_info().device_type == wgpu::DeviceType::Cpu;
-            handover_device(crate::gpu::pick::env_policy(), true, gpu.device.features().contains(features), software, crate::gpu::pick::dxgi_has_hardware_adapter)
-                == HandoverDevice::Shared
-        });
+        let shared = match pool {
+            None => {
+                crate::platform::win32::gpu_step(|| hwnd as usize, || "hand-over device: Own, no live app device".to_owned());
+                None
+            }
+            Some(gpu) => {
+                let software = gpu.adapter.get_info().device_type == wgpu::DeviceType::Cpu;
+                let has_features = gpu.device.features().contains(features & gpu.adapter.features());
+                let device = handover_device(crate::gpu::pick::env_policy(), true, has_features, software, crate::gpu::pick::dxgi_has_hardware_adapter);
+                crate::platform::win32::gpu_step(|| hwnd as usize, || format!(
+                    "hand-over device: {device:?}, {:?}, app's device {} software, wanted {features:?}, its adapter lacks {:?}, the device lacks {:?}",
+                    crate::gpu::pick::env_policy(),
+                    if software { "is" } else { "isn't" },
+                    features - gpu.adapter.features(),
+                    features - gpu.device.features(),
+                ));
+                (device == HandoverDevice::Shared).then_some(gpu)
+            }
+        };
         let hwnd = hwnd as isize;
         let spawned = std::thread::Builder::new().name("rune-gpu-window".into()).spawn(move || {
             if below { lower_priority(); }

@@ -4,3 +4,6 @@
   frames: about 0.5 s with a compositor, against about 0.1 s on the device the other windows
   already use. With no hardware adapter it now builds on that live device, as it does with a
   pinned adapter.
+  The device is shared when it has every feature the window asks for that its adapter offers, so
+  a compositor asking for one the adapter lacks no longer makes the
+  window build a second device on the same adapter, with a pinned adapter too.

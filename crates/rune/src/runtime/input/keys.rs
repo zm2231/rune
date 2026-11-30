@@ -621,6 +621,7 @@ impl RuntimeCore {
     }
 
     /// The focused field's text around its selection, for the platform's input method.
+    #[cfg(not(target_arch = "wasm32"))]
     pub(crate) fn ime_text(&self) -> Option<crate::edit::ImeText> {
         if self.focused_input_read_only() || self.focused_input_disabled() { return None; }
         self.focused_input().and_then(|i| i.edit.ime_text())

@@ -174,7 +174,9 @@ pub use commit::path::{child_path, path_segment};
 pub use scroll::watch::scroll_watch_state;
 #[cfg(not(target_os = "windows"))]
 pub(crate) use scroll::x::LINE_POINTS;
-pub(crate) use scroll::x::{SHIFT_TURNS_WHEEL, wheel_delta};
+#[cfg(not(target_arch = "wasm32"))]
+pub(crate) use scroll::x::SHIFT_TURNS_WHEEL;
+pub(crate) use scroll::x::wheel_delta;
 use scroll::{
     bottom as scroll_bottom, edge as scroll_edge, mode as scroll_mode, nudge as scroll_nudge,
     offset as scroll_offset, requests, sticky, touch as scroll_touch, watch as scroll_watch,

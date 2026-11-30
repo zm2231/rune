@@ -129,16 +129,16 @@ impl DirectCommit {
 
 /// Publishes the focused field's text for the input method (reconversion). On Wayland and X11
 /// winit gives the input method no text to read (text-input-v3's surrounding text, XIM's
-/// string conversion), and the web's field holds its own.
-#[cfg(not(any(target_os = "windows", target_os = "macos")))]
+/// string conversion).
+#[cfg(not(any(target_os = "windows", target_os = "macos", target_arch = "wasm32")))]
 pub(crate) fn sync(_window: &winit::window::Window, _text: Option<crate::edit::ImeText>) {}
 
 /// The clauses the platform gave composition `preedit`: none where winit doesn't pass them.
-#[cfg(not(any(target_os = "windows", target_os = "macos")))]
+#[cfg(not(any(target_os = "windows", target_os = "macos", target_arch = "wasm32")))]
 pub(crate) fn take_clauses(_window: &winit::window::Window, _preedit: &str) -> Vec<crate::edit::Clause> { Vec::new() }
 
 /// A reconversion's range of the field's text.
-#[cfg(not(any(target_os = "windows", target_os = "macos")))]
+#[cfg(not(any(target_os = "windows", target_os = "macos", target_arch = "wasm32")))]
 pub(crate) fn take_select(_window: &winit::window::Window) -> Option<std::ops::Range<usize>> { None }
 
 /// Drops the window's open composition, if any.
@@ -182,9 +182,8 @@ pub(crate) fn cancel(window: &winit::window::Window) {
     }
 }
 
-/// Wayland's and X11's input methods end the composition when winit turns them off, as the
-/// web's text field does when it blurs.
-#[cfg(not(any(target_os = "windows", target_os = "macos")))]
+/// Wayland's and X11's input methods end the composition when winit turns them off.
+#[cfg(not(any(target_os = "windows", target_os = "macos", target_arch = "wasm32")))]
 pub(crate) fn cancel(_window: &winit::window::Window) {}
 
 /// Whether a Windows primary language ID (`PRIMARYLANGID(LOWORD(hkl))`) belongs to a

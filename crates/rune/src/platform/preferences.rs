@@ -665,7 +665,7 @@ pub(crate) fn full_keyboard_access() -> bool {
     }
 }
 
-#[cfg(not(target_os = "macos"))]
+#[cfg(not(any(target_os = "macos", target_arch = "wasm32")))]
 pub(crate) fn full_keyboard_access() -> bool { true }
 
 #[cfg(test)]

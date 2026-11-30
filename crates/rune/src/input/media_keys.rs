@@ -10,29 +10,20 @@
 use crate::edit::{MediaKey, Mods};
 
 /// `NX_SUBTYPE_AUX_CONTROL_BUTTONS` (media, volume, brightness, eject).
-#[cfg_attr(not(any(target_os = "macos", test)), allow(dead_code))]
 pub(crate) const SUBTYPE_AUX_CONTROL_BUTTONS: i16 = 8;
 
 /// `IOKit/hidsystem/ev_keymap.h` hardware media key codes.
-#[cfg_attr(not(any(target_os = "macos", test)), allow(dead_code))]
 pub(crate) const NX_KEYTYPE_PLAY: u32 = 16;
-#[cfg_attr(not(any(target_os = "macos", test)), allow(dead_code))]
 pub(crate) const NX_KEYTYPE_NEXT: u32 = 17;
-#[cfg_attr(not(any(target_os = "macos", test)), allow(dead_code))]
 pub(crate) const NX_KEYTYPE_PREVIOUS: u32 = 18;
-#[cfg_attr(not(any(target_os = "macos", test)), allow(dead_code))]
 pub(crate) const NX_KEYTYPE_FAST: u32 = 19;
-#[cfg_attr(not(any(target_os = "macos", test)), allow(dead_code))]
 pub(crate) const NX_KEYTYPE_REWIND: u32 = 20;
 
 /// Key state inside `data1`'s low 16 bits (`(data1 & 0xFF00) >> 8`).
-#[cfg_attr(not(any(target_os = "macos", test)), allow(dead_code))]
 pub(crate) const NX_KEYDOWN: u32 = 0x0A;
-#[cfg_attr(not(any(target_os = "macos", test)), allow(dead_code))]
 pub(crate) const NX_KEYUP: u32 = 0x0B;
 
 /// A decoded macOS `NSEventTypeSystemDefined` media key transition.
-#[cfg_attr(not(any(target_os = "macos", test)), allow(dead_code))]
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) struct DecodedMediaKey {
     pub(crate) key: MediaKey,
@@ -44,7 +35,6 @@ pub(crate) struct DecodedMediaKey {
 ///
 /// Returns `None` for other subtypes, non-media aux keys (volume, brightness, backlight, eject),
 /// or key states other than `NX_KEYDOWN` (`0x0A`) and `NX_KEYUP` (`0x0B`).
-#[cfg_attr(not(any(target_os = "macos", test)), allow(dead_code))]
 pub(crate) const fn decode_system_defined(subtype: i16, data1: isize) -> Option<DecodedMediaKey> {
     if subtype != SUBTYPE_AUX_CONTROL_BUTTONS {
         return None;
@@ -71,7 +61,6 @@ pub(crate) const fn decode_system_defined(subtype: i16, data1: isize) -> Option<
 }
 
 /// Decodes macOS `NSEventModifierFlags` into Rune `Mods` (where Command sets both `cmd` and `logo`).
-#[cfg_attr(not(any(target_os = "macos", test)), allow(dead_code))]
 pub(crate) const fn mods_from_macos_flags(flags: usize) -> Mods {
     const SHIFT: usize = 1 << 17;
     const CONTROL: usize = 1 << 18;
@@ -89,7 +78,6 @@ pub(crate) const fn mods_from_macos_flags(flags: usize) -> Mods {
 
 /// Delivers one decoded media key transition into `RuntimeCore`. Returns whether a redraw is
 /// needed. Does nothing when `rt.media_keys()` is false.
-#[cfg_attr(not(any(target_os = "macos", test)), allow(dead_code))]
 pub(crate) fn deliver_decoded(
     rt: &mut crate::runtime::RuntimeCore,
     app: &mut dyn crate::runtime::AppDriver,

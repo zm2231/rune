@@ -40,7 +40,7 @@ pub(crate) struct Decoded {
     pub width: u32,
     pub height: u32,
     pub hot: [u32; 2],
-    #[cfg_attr(not(target_os = "macos"), allow(dead_code))]
+    #[cfg(target_os = "macos")]
     pub scale: f32,
 }
 
@@ -62,7 +62,7 @@ pub(crate) fn decode(image: CursorImage, scale: f32) -> Result<Decoded, String> 
         (false, false) => resample(src, width, height),
     };
     let hot = [(image.hot()[0], width), (image.hot()[1], height)].map(|(p, side)| ((p * scale).floor().max(0.0) as u32).min(side - 1));
-    Ok(Decoded { rgba, width, height, hot, scale })
+    Ok(Decoded { rgba, width, height, hot, #[cfg(target_os = "macos")] scale })
 }
 
 /// Resizes in premultiplied alpha, so transparent pixels' colour doesn't bleed into edges.

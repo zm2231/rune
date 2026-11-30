@@ -31,7 +31,7 @@ pub(crate) fn arrived_now() -> Scope {
 
 /// Whether a browser `dom_event` `kind` is live user input that stamps `Tx::input_time` and
 /// [`last_input`]. (`"touch_hold"` is stamped separately only when it fires a hold.)
-#[cfg_attr(not(any(target_arch = "wasm32", test)), allow(dead_code))]
+#[cfg(any(test, target_arch = "wasm32"))]
 pub(crate) fn is_web_dom_input(kind: &str) -> bool {
     matches!(
         kind,
@@ -121,7 +121,7 @@ fn native(_: Kind) -> Option<Instant> { None }
 /// The `Instant` of an `NSEvent` timestamp, in seconds since boot like `uptime`, the system
 /// uptime read at `now`. Both count `mach_absolute_time`, as `Instant` does on macOS. An
 /// event stamped after `uptime` (or unreadable) arrived `now`.
-#[cfg_attr(not(target_os = "macos"), allow(dead_code))]
+#[cfg(any(test, target_os = "macos"))]
 fn since_boot(now: Instant, uptime: f64, timestamp: f64) -> Instant {
     let age = uptime - timestamp;
     if !age.is_finite() || age <= 0.0 { return now; }

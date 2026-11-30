@@ -33,19 +33,28 @@ pub(super) fn worker_started() -> bool { WORKER.get().is_some() }
 pub(super) struct Worker {
     pub(super) sender: mpsc::Sender<Request>,
     latest_write: Arc<AtomicU64>,
-    #[cfg_attr(target_os = "ios", allow(dead_code))]
+    #[cfg(not(target_os = "ios"))]
     join: Mutex<Option<(std::thread::JoinHandle<()>, mpsc::Receiver<()>)>>,
 }
 impl Worker {
     pub(super) fn spawn<B: Backend + 'static>(open: impl FnMut() -> Option<B> + Send + 'static) -> Self {
         let (sender, recv) = mpsc::channel();
+        #[cfg(not(target_os = "ios"))]
         let (done, completed) = mpsc::channel();
         let handle = std::thread::Builder::new().name("rune-clipboard".into()).spawn(move || {
             run_worker(recv, open);
             // Backend dropped (including Linux handoff) before acknowledging completion.
+            #[cfg(not(target_os = "ios"))]
             done.send(()).ok();
         }).expect("clipboard worker");
-        Self { sender, latest_write: Arc::new(AtomicU64::new(0)), join: Mutex::new(Some((handle, completed))) }
+        #[cfg(target_os = "ios")]
+        drop(handle);
+        Self {
+            sender,
+            latest_write: Arc::new(AtomicU64::new(0)),
+            #[cfg(not(target_os = "ios"))]
+            join: Mutex::new(Some((handle, completed))),
+        }
     }
     pub(super) fn send_write(&self, mut copy: ClipboardWrite, notify: Option<Notify>, revision_before: Option<u64>) {
         let generation = self.latest_write.fetch_add(1, Ordering::AcqRel) + 1;

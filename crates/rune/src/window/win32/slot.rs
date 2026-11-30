@@ -32,21 +32,22 @@ pub(crate) type Slot = Room<Wait>;
 
 impl Room<Wait> {
     /// Takes room on `surface`'s swap chain, polling or waiting on its DX12 waitable object;
-    /// `wake` asks the loop for the frame from the thread-pool thread.
-    pub(crate) fn take_surface(&mut self, surface: &wgpu::Surface, wake: impl Fn() + Send + 'static) -> Take {
-        self.take_object(waitable(surface), wake)
+    /// `wake` asks the loop for the frame from the thread-pool thread; `device` is the one the
+    /// surface's frames are drawn on.
+    pub(crate) fn take_surface(&mut self, surface: &wgpu::Surface, device: Option<&wgpu::Device>, wake: impl Fn() + Send + 'static) -> Take {
+        self.take_object(waitable(surface), device, wake)
     }
 
     /// `take_surface` on the swap chain's object, `waitable`.
-    pub(crate) fn take_object(&mut self, waitable: Option<HANDLE>, wake: impl Fn() + Send + 'static) -> Take {
+    pub(crate) fn take_object(&mut self, waitable: Option<HANDLE>, device: Option<&wgpu::Device>, wake: impl Fn() + Send + 'static) -> Take {
         let object = waitable.map(|handle| Object { handle, wake: Cell::new(Some(Box::new(wake))) });
-        self.take(object.as_ref())
+        self.take(object.as_ref(), || poll(device))
     }
 
     /// Whether the compositor has taken the frame `surface` owes, without waiting.
-    pub(crate) fn poll_surface(&mut self, surface: &wgpu::Surface) -> bool {
+    pub(crate) fn poll_surface(&mut self, surface: &wgpu::Surface, device: Option<&wgpu::Device>) -> bool {
         let object = waitable(surface).map(|handle| Object { handle, wake: Cell::new(None) });
-        self.poll_taken(object.as_ref())
+        self.poll_taken(object.as_ref(), || poll(device))
     }
 
     /// A frame was presented on `queue`'s device: the GPU says when it finished it.
@@ -54,6 +55,11 @@ impl Room<Wait> {
         let drawn = self.presented();
         queue.on_submitted_work_done(move || drawn.finish());
     }
+}
+
+/// Drives `device`'s callbacks, as `Drawn`'s, without waiting.
+pub(crate) fn poll(device: Option<&wgpu::Device>) {
+    if let Some(device) = device { rune_gpu::health::poll(device, wgpu::PollType::Poll).ok(); }
 }
 
 fn waitable(surface: &wgpu::Surface) -> Option<HANDLE> {

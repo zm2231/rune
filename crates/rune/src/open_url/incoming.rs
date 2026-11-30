@@ -34,6 +34,8 @@
 //! passes them here with `ios::open_url`.
 // The web build runs no native window, so nothing here is reached there.
 use std::path::PathBuf;
+#[cfg(not(target_arch = "wasm32"))]
+#[cfg(not(target_arch = "wasm32"))]
 use std::sync::{Arc, Mutex};
 
 #[cfg(not(target_arch = "wasm32"))]
@@ -46,9 +48,11 @@ pub(crate) type OnOpenUrl<S> = fn(&mut S, &str, &mut Tx);
 /// `App::on_open_files`'s hook.
 pub(crate) type OnOpenFiles<S> = fn(&mut S, &[PathBuf], &mut Tx);
 
+#[cfg(not(target_arch = "wasm32"))]
 type Sink<T> = Arc<dyn Fn(T) + Send + Sync>;
 
 /// The platform's incoming-open handler.
+#[cfg(not(target_arch = "wasm32"))]
 pub(crate) trait Glue {
     /// Something else (the app itself) already handles these events.
     fn handled_elsewhere(&self) -> bool;
@@ -58,6 +62,7 @@ pub(crate) trait Glue {
 }
 
 /// Where an incoming link or file batch goes, from launch until every window has started.
+#[cfg(not(target_arch = "wasm32"))]
 enum Funnel<T> {
     /// Nothing installed here (or the handler can't be): deliveries are kept for the first window
     /// whose app has the hook, as on Windows before the loop starts.
@@ -71,16 +76,19 @@ enum Funnel<T> {
     Closed,
 }
 
+#[cfg(not(target_arch = "wasm32"))]
 struct State<T> {
     funnel: Funnel<T>,
     next: u64,
 }
 
 /// Where incoming links (`T = String`) or file batches (`T = Vec<PathBuf>`) go.
+#[cfg(not(target_arch = "wasm32"))]
 pub(crate) struct Inbox<T: Send + 'static = String> {
     state: Mutex<State<T>>,
 }
 
+#[cfg(not(target_arch = "wasm32"))]
 impl<T: Send + 'static> Inbox<T> {
     pub(crate) const fn new() -> Self {
         Inbox { state: Mutex::new(State { funnel: Funnel::Unprepared { kept: Vec::new() }, next: 0 }) }
@@ -157,6 +165,7 @@ impl<T: Send + 'static> Inbox<T> {
     }
 }
 
+#[cfg(not(target_arch = "wasm32"))]
 impl Inbox<String> {
     /// The links the app was launched with, ahead of any that arrived since.
     #[cfg(any(target_os = "windows", target_os = "linux"))]
@@ -184,6 +193,7 @@ impl Inbox<String> {
     }
 }
 
+#[cfg(not(target_arch = "wasm32"))]
 impl Inbox<Vec<PathBuf>> {
     /// Sends opened file batches to `app`'s hook while the returned guard lives, after the
     /// batches kept so far, if the app has the hook. Installs the handler if `prepare` didn't.
@@ -204,11 +214,13 @@ impl Inbox<Vec<PathBuf>> {
 }
 
 /// A window's place among one inbox's listeners; dropping it stops deliveries to that window.
+#[cfg(not(target_arch = "wasm32"))]
 pub(crate) struct Listening<T: Send + 'static = String> {
     inbox: &'static Inbox<T>,
     id: u64,
 }
 
+#[cfg(not(target_arch = "wasm32"))]
 impl<T: Send + 'static> Drop for Listening<T> {
     fn drop(&mut self) {
         if let Ok(mut state) = self.inbox.state.lock()

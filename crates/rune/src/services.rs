@@ -1,10 +1,11 @@
-#![cfg_attr(target_arch = "wasm32", allow(dead_code))]
-
 use std::path::PathBuf;
+#[cfg(not(target_arch = "wasm32"))]
 use std::sync::Arc;
 
+#[cfg(not(target_arch = "wasm32"))]
 use crate::app::{App, AppHandle};
 use crate::el::Tx;
+#[cfg(not(target_arch = "wasm32"))]
 use crate::open_url::incoming::{Glue, Inbox, Listening};
 
 #[cfg(target_os = "macos")]
@@ -64,24 +65,31 @@ impl ServiceInput {
 
 pub(crate) type OnService<S> = fn(&mut S, &ServiceInput, &mut Tx);
 
+#[cfg(not(target_arch = "wasm32"))]
 static INBOX: Inbox<ServiceInput> = Inbox::new();
 
+#[cfg(not(target_arch = "wasm32"))]
 struct Native;
 
+#[cfg(not(target_arch = "wasm32"))]
 impl Glue for Native {
     fn handled_elsewhere(&self) -> bool { platform::handled_elsewhere() }
     fn install(&self) -> bool { platform::install() }
     fn remove(&self) { platform::remove() }
 }
 
+#[cfg(not(target_arch = "wasm32"))]
 pub(crate) fn prepare() { INBOX.prepare(&Native); }
 
+#[cfg(not(target_arch = "wasm32"))]
 pub(crate) fn settle() { INBOX.settle(&Native); }
 
+#[cfg(not(target_arch = "wasm32"))]
 pub(crate) fn listen<S: 'static>(app: &App<S>) -> Option<Listening<ServiceInput>> {
     listen_in(&INBOX, app, &Native)
 }
 
+#[cfg(not(target_arch = "wasm32"))]
 pub(crate) fn listen_in<S: 'static>(inbox: &'static Inbox<ServiceInput>, app: &App<S>, glue: &dyn Glue) -> Option<Listening<ServiceInput>> {
     let hook = app.on_service?;
     let handle: AppHandle<S> = app.handle();
@@ -98,7 +106,7 @@ pub(crate) fn listen_in<S: 'static>(inbox: &'static Inbox<ServiceInput>, app: &A
 #[cfg(target_os = "macos")]
 use macos as platform;
 
-#[cfg(not(target_os = "macos"))]
+#[cfg(not(any(target_os = "macos", target_arch = "wasm32")))]
 mod platform {
     pub(super) fn handled_elsewhere() -> bool { false }
     pub(super) fn install() -> bool { false }

@@ -1,11 +1,13 @@
-#![cfg_attr(target_arch = "wasm32", allow(dead_code))]
-
+#[cfg(any(test, target_vendor = "apple"))]
 use std::collections::VecDeque;
 use std::path::PathBuf;
+#[cfg(not(target_arch = "wasm32"))]
 use std::sync::Arc;
 
+#[cfg(not(target_arch = "wasm32"))]
 use crate::app::{App, AppHandle};
 use crate::el::Tx;
+#[cfg(not(target_arch = "wasm32"))]
 use crate::open_url::incoming::{Glue, Inbox, Listening};
 
 #[cfg(target_vendor = "apple")]
@@ -19,7 +21,7 @@ pub const SEARCH_INDEX_PENDING: usize = 4096;
 /// The largest thumbnail file an item may name; a larger one is left out of the item.
 pub const SEARCH_THUMBNAIL_BYTES: u64 = 1 << 20;
 
-#[cfg_attr(not(target_vendor = "apple"), allow(dead_code))]
+#[cfg(target_vendor = "apple")]
 pub(crate) const SPOTLIGHT_ACTIVITY: &str = "com.apple.corespotlightitem";
 
 /// An item for the system's search (Spotlight on macOS and iOS), opened in the app with
@@ -120,6 +122,7 @@ pub(crate) enum IndexOp {
 }
 
 impl IndexOp {
+    #[cfg(any(test, target_vendor = "apple"))]
     pub(crate) fn weight(&self) -> usize {
         match self {
             Self::Index(items) => items.len(),
@@ -130,13 +133,14 @@ impl IndexOp {
 }
 
 #[derive(Default)]
+#[cfg(any(test, target_vendor = "apple"))]
 pub(crate) struct Queue {
     ops: VecDeque<IndexOp>,
     weight: usize,
 }
 
+#[cfg(any(test, target_vendor = "apple"))]
 impl Queue {
-    #[cfg_attr(not(any(test, target_vendor = "apple")), allow(dead_code))]
     pub(crate) fn admit(&mut self, ops: Vec<IndexOp>) -> usize {
         let mut dropped = 0;
         for op in ops {
@@ -151,7 +155,6 @@ impl Queue {
         dropped
     }
 
-    #[cfg_attr(not(target_vendor = "apple"), allow(dead_code))]
     pub(crate) fn next(&mut self) -> Option<IndexOp> {
         let op = self.ops.pop_front()?;
         self.weight -= op.weight();
@@ -162,36 +165,45 @@ impl Queue {
 pub(crate) type OnOpen<S> = fn(&mut S, &str, &mut Tx);
 pub(crate) type OnError<S> = fn(&mut S, &SearchIndexError, &mut Tx);
 
+#[cfg(not(target_arch = "wasm32"))]
 static OPENED: Inbox<String> = Inbox::new();
+#[cfg(not(target_arch = "wasm32"))]
 static ERRORS: Inbox<SearchIndexError> = Inbox::new();
 
+#[cfg(not(target_arch = "wasm32"))]
 struct Always;
 
+#[cfg(not(target_arch = "wasm32"))]
 impl Glue for Always {
     fn handled_elsewhere(&self) -> bool { false }
     fn install(&self) -> bool { cfg!(target_vendor = "apple") }
     fn remove(&self) {}
 }
 
+#[cfg(not(target_arch = "wasm32"))]
 pub(crate) fn prepare() {
     OPENED.prepare(&Always);
     ERRORS.prepare(&Always);
 }
 
+#[cfg(not(target_arch = "wasm32"))]
 pub(crate) fn settle() {
     OPENED.settle(&Always);
     ERRORS.settle(&Always);
 }
 
+#[cfg(not(target_arch = "wasm32"))]
 pub(crate) struct Listeners {
     _opened: Option<Listening<String>>,
     _errors: Option<Listening<SearchIndexError>>,
 }
 
+#[cfg(not(target_arch = "wasm32"))]
 pub(crate) fn listen<S: 'static>(app: &App<S>) -> Listeners {
     Listeners { _opened: listen_opened(&OPENED, app, &Always), _errors: listen_errors(&ERRORS, app, &Always) }
 }
 
+#[cfg(not(target_arch = "wasm32"))]
 pub(crate) fn listen_opened<S: 'static>(inbox: &'static Inbox<String>, app: &App<S>, glue: &dyn Glue) -> Option<Listening<String>> {
     let hook = app.on_open_search_item?;
     let handle: AppHandle<S> = app.handle();
@@ -205,6 +217,7 @@ pub(crate) fn listen_opened<S: 'static>(inbox: &'static Inbox<String>, app: &App
     }))
 }
 
+#[cfg(not(target_arch = "wasm32"))]
 pub(crate) fn listen_errors<S: 'static>(inbox: &'static Inbox<SearchIndexError>, app: &App<S>, glue: &dyn Glue) -> Option<Listening<SearchIndexError>> {
     let hook = app.on_search_index_error?;
     let handle: AppHandle<S> = app.handle();
@@ -218,10 +231,10 @@ pub(crate) fn listen_errors<S: 'static>(inbox: &'static Inbox<SearchIndexError>,
     }))
 }
 
-#[cfg_attr(not(target_vendor = "apple"), allow(dead_code))]
+#[cfg(target_vendor = "apple")]
 pub(crate) fn opened(id: String) { OPENED.receive(id); }
 
-#[cfg_attr(not(target_vendor = "apple"), allow(dead_code))]
+#[cfg(target_vendor = "apple")]
 pub(crate) fn failed(error: SearchIndexError) {
     eprintln!("rune: {error}");
     ERRORS.receive(error);

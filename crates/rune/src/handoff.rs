@@ -1,10 +1,11 @@
-#![cfg_attr(target_arch = "wasm32", allow(dead_code))]
-
 use std::collections::BTreeMap;
+#[cfg(not(target_arch = "wasm32"))]
 use std::sync::Arc;
 
+#[cfg(not(target_arch = "wasm32"))]
 use crate::app::{App, AppHandle};
 use crate::el::Tx;
+#[cfg(not(target_arch = "wasm32"))]
 use crate::open_url::incoming::{Glue, Inbox, Listening};
 
 #[cfg(target_vendor = "apple")]
@@ -65,22 +66,29 @@ impl Activity {
 
 pub(crate) type OnContinue<S> = fn(&mut S, &Activity, &mut Tx);
 
+#[cfg(not(target_arch = "wasm32"))]
 static INBOX: Inbox<Activity> = Inbox::new();
 
+#[cfg(not(target_arch = "wasm32"))]
 struct Native;
 
+#[cfg(not(target_arch = "wasm32"))]
 impl Glue for Native {
     fn handled_elsewhere(&self) -> bool { platform::handled_elsewhere() }
     fn install(&self) -> bool { platform::install() }
     fn remove(&self) { platform::remove() }
 }
 
+#[cfg(not(target_arch = "wasm32"))]
 pub(crate) fn prepare() { INBOX.prepare(&Native); }
 
+#[cfg(not(target_arch = "wasm32"))]
 pub(crate) fn settle() { INBOX.settle(&Native); }
 
+#[cfg(not(target_arch = "wasm32"))]
 pub(crate) fn listen<S: 'static>(app: &App<S>) -> Option<Listening<Activity>> { listen_in(&INBOX, app, &Native) }
 
+#[cfg(not(target_arch = "wasm32"))]
 pub(crate) fn listen_in<S: 'static>(inbox: &'static Inbox<Activity>, app: &App<S>, glue: &dyn Glue) -> Option<Listening<Activity>> {
     let hook = app.on_continue_activity?;
     let handle: AppHandle<S> = app.handle();
@@ -94,13 +102,13 @@ pub(crate) fn listen_in<S: 'static>(inbox: &'static Inbox<Activity>, app: &App<S
     }))
 }
 
-#[cfg_attr(not(target_vendor = "apple"), allow(dead_code))]
+#[cfg(target_vendor = "apple")]
 pub(crate) fn receive(activity: Activity) { INBOX.receive(activity); }
 
 #[cfg(target_os = "macos")]
 use macos as platform;
 
-#[cfg(not(target_os = "macos"))]
+#[cfg(not(any(target_os = "macos", target_arch = "wasm32")))]
 mod platform {
     pub(super) fn handled_elsewhere() -> bool { false }
     pub(super) fn install() -> bool { cfg!(target_os = "ios") }

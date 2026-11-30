@@ -41,6 +41,7 @@ pub(crate) enum GateKind {
     Skip,
     Draw,
     QuietTimer,
+    #[cfg(any(feature = "tooling", debug_assertions))]
     PreStepped,
 }
 
@@ -57,7 +58,7 @@ pub(crate) enum Gate {
     QuietTimer,
     /// Multi-window tooling host whose runtime step already ran before compositing visible
     /// windows in z-order.
-    #[cfg_attr(not(any(feature = "tooling", debug_assertions)), allow(dead_code))]
+    #[cfg(any(feature = "tooling", debug_assertions))]
     PreStepped(StepInfo),
 }
 
@@ -68,6 +69,7 @@ impl Gate {
             Gate::Skip => GateKind::Skip,
             Gate::Draw => GateKind::Draw,
             Gate::QuietTimer => GateKind::QuietTimer,
+            #[cfg(any(feature = "tooling", debug_assertions))]
             Gate::PreStepped(_) => GateKind::PreStepped,
         }
     }
@@ -247,6 +249,7 @@ pub(crate) fn step(phase: &mut Phase, event: Event) -> Effects<Effect> {
             *phase = Phase::QuietStepping;
             Effects::one(Effect::QuietStep)
         }
+        #[cfg(any(feature = "tooling", debug_assertions))]
         (Phase::Gating, Event::Gate(GateKind::PreStepped)) => {
             *phase = Phase::PreReblending { stepped: true };
             Effects::one(Effect::PreReblend)
@@ -517,6 +520,7 @@ pub(crate) fn run<H: FrameHost>(host: &mut H) -> Outcome {
                 _ => unreachable!(),
             }
         }
+        #[cfg(any(feature = "tooling", debug_assertions))]
         Effects::One(Effect::PreReblend) => {
             let Gate::PreStepped(info) = gate else { unreachable!() };
             if !run_pre_reblend(&mut phase, host) {

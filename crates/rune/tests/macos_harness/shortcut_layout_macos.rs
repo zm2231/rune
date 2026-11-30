@@ -65,6 +65,7 @@ pub fn main() {
     const K: u32 = 40;
 
     let shortcut: rune::Shortcut = "super+q".parse().unwrap();
+    layout_macos::force(None);
     let current = layout_macos::label(Q, CMD).expect("current keyboard layout has Unicode data");
     assert_eq!(shortcut.keycaps().last(), Some(&current.to_uppercase()));
 

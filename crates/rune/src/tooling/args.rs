@@ -136,7 +136,7 @@ fn process_argv() -> Vec<String> {
     decode_argv(std::env::args_os().skip(1))
 }
 
-#[cfg_attr(target_arch = "wasm32", allow(dead_code))]
+#[cfg(not(target_arch = "wasm32"))]
 pub(crate) fn decode_argv(args: impl IntoIterator<Item = std::ffi::OsString>) -> Vec<String> {
     args.into_iter().map(|a| a.to_string_lossy().into_owned()).collect()
 }

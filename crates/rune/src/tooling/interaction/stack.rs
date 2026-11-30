@@ -6,7 +6,7 @@
 //!
 //! Apple Silicon Macs only (their ABI keeps frame pointers in every frame); elsewhere a
 //! [`Target`] is never made and the watchdog doesn't start.
-#![cfg_attr(not(all(target_os = "macos", target_arch = "aarch64")), allow(dead_code))]
+#![cfg_attr(not(any(test, all(target_os = "macos", target_arch = "aarch64"))), allow(dead_code))]
 #![allow(unsafe_code)]
 
 use std::sync::Arc;
@@ -70,8 +70,9 @@ fn unresolved(raw: &Raw) -> Vec<Frame> {
 }
 
 #[cfg(all(target_os = "macos", target_arch = "aarch64"))]
-#[cfg_attr(test, allow(unused_imports))]
-pub(crate) use mac::{Target, watch_unloads};
+pub(crate) use mac::Target;
+#[cfg(all(target_os = "macos", target_arch = "aarch64", not(test)))]
+pub(crate) use mac::watch_unloads;
 
 #[cfg(all(target_os = "macos", target_arch = "aarch64"))]
 mod mac {
@@ -130,11 +131,11 @@ mod mac {
     /// Images unloaded since [`watch_unloads`]. dyld reports an unload before unmapping it.
     static UNLOADS: AtomicU64 = AtomicU64::new(0);
 
-    #[cfg_attr(test, allow(dead_code))]
+    #[cfg(not(test))]
     extern "C" fn unloaded(_: *const c_void, _: isize) { UNLOADS.fetch_add(1, Ordering::SeqCst); }
 
     /// Starts counting unloaded images, for the life of the process. Call once, before sampling.
-    #[cfg_attr(test, allow(dead_code))]
+    #[cfg(not(test))]
     pub(crate) fn watch_unloads() {
         // SAFETY: `unloaded` lives for the process and touches only an atomic.
         unsafe { _dyld_register_func_for_remove_image(unloaded) };

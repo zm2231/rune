@@ -180,7 +180,6 @@ pub fn set_app_id(id: &'static str) {
     APP_ID.set(id).ok();
 }
 
-#[cfg_attr(not(target_os = "linux"), allow(dead_code))]
 pub(crate) fn app_id() -> Option<&'static str> {
     APP_ID.get().copied()
 }
@@ -354,7 +353,6 @@ pub(crate) const WITHOUT_TOOLING: &str = "this build has no agent tooling (--sna
 /// CLI `run*` entry points keep their exit codes.
 pub(crate) enum StartError {
     Window(String),
-    #[cfg_attr(target_arch = "wasm32", allow(dead_code))]
     Headless(String),
 }
 

@@ -1,5 +1,5 @@
 //! The lib test binary's allocator: the system one, counting this thread's allocations and
-//! its live and peak bytes, so a test can assert what a call allocates.
+//! its live bytes, so a test can assert what a call allocates.
 
 #![allow(unsafe_code)]
 
@@ -18,17 +18,13 @@ struct Counting;
 thread_local! {
     static ALLOCS: Cell<usize> = const { Cell::new(0) };
     static LIVE: Cell<isize> = const { Cell::new(0) };
-    static PEAK: Cell<isize> = const { Cell::new(0) };
     static WATCH_PTR: Cell<usize> = const { Cell::new(0) };
     static WATCH_LEN: Cell<usize> = const { Cell::new(0) };
     static WATCH_RESULT: Cell<ReleaseCheck> = const { Cell::new(ReleaseCheck::NotReleased) };
 }
 fn track(allocs: usize, bytes: isize) {
     ALLOCS.try_with(|c| c.set(c.get() + allocs)).ok();
-    LIVE.try_with(|live| {
-        live.set(live.get() + bytes);
-        PEAK.try_with(|peak| peak.set(peak.get().max(live.get()))).ok();
-    }).ok();
+    LIVE.try_with(|live| live.set(live.get() + bytes)).ok();
 }
 /// Checks whether `p` is the watched buffer on this thread and records if its watched prefix is all
 /// zero before the allocation is freed or reallocated.

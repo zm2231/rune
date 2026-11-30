@@ -24,10 +24,10 @@ struct Launch {
 static LAUNCH: Mutex<Launch> = Mutex::new(Launch { run: None, init: None, view: None, done: false });
 
 /// `App::run` starts a window.
+#[cfg(not(target_arch = "wasm32"))]
 #[inline(always)]
-#[cfg_attr(target_arch = "wasm32", allow(dead_code))]
 pub(crate) fn run_starts() {
-    #[cfg(all(debug_assertions, not(target_arch = "wasm32")))]
+    #[cfg(debug_assertions)]
     {
         super::warm();
         let age = process_age();
@@ -76,10 +76,10 @@ impl Drop for FirstView {
 }
 
 /// The first window's first frame is ready.
+#[cfg(not(target_arch = "wasm32"))]
 #[inline(always)]
-#[cfg_attr(target_arch = "wasm32", allow(dead_code))]
 pub(crate) fn first_frame() {
-    #[cfg(all(debug_assertions, not(target_arch = "wasm32")))]
+    #[cfg(debug_assertions)]
     {
         let mut launch = LAUNCH.lock().unwrap();
         let Some((run, age)) = launch.run.filter(|_| !launch.done) else { return };

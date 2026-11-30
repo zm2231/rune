@@ -1,146 +1,136 @@
-//! What a renderer's first frames cost the GPU, step by step, to tell a cost each renderer pays
-//! from one each device or queue pays, and the first run of a pipeline from the first use of a
-//! texture. Each line times the CPU's part (upload, encode, submit) and how long the GPU then
-//! takes to finish the frame.
+//! Which first frame costs a software GPU seconds: a window's frame with no text, then an
+//! overlay's text on the same device, as overlay-lab's overlay-stall draws them, in the format
+//! their surfaces have. Each line times the CPU's part (upload, encode, submit) and how long the
+//! GPU then takes to finish the frame.
 //!
 //! Run with `--profile perf` (never opens a window):
 //! ```sh
 //! WGPU_ADAPTER_NAME="Microsoft Basic Render Driver" cargo run --profile perf -p rune --example first_draw_cost
 //! ```
 //!
-//! Each renderer draws into a target of its own and keeps one runtime per scene, so a frame after
-//! its first uploads no glyphs again. Renderer a, once warm, draws new words twice, with their glyph
-//! upload and then without, on pipelines that have run already. Renderer c draws a rect
-//! with no text before its first text. `FIRST_DRAW_SETTLE_MS`
-//! (default 3000) is how long renderer d waits between a clear-only frame, which starts the
-//! pipelines it builds on threads, and its first drawn frame. Renderers e and f are on wgpu
-//! devices of their own. On Direct3D 12 these share the process's one native device per adapter,
-//! each with a queue of its own. While f's first frame runs on its queue, renderer a draws on the
-//! first device, to show whether that frame holds another queue's work.
+//! The window's renderer draws its bar twice, then again once the pipelines it builds on threads
+//! have settled (`FIRST_DRAW_SETTLE_MS`, default 1000). Then, with `FIRST_DRAW_MODE`:
+//! - `window` (default): the window's renderer draws the overlay's text itself, then a second
+//!   renderer on the same device draws it as an overlay would;
+//! - `overlay`: only the second renderer draws the text, as overlay-stall's overlay does;
+//! - `side`: a renderer on a wgpu device of its own (on Direct3D 12, the same native device with a
+//!   queue of its own) draws the text first, while the window's renderer goes on drawing its bar
+//!   and the longest of those frames is printed (at most 2000 frames, said when it stops there);
+//!   then the second renderer draws the text.
 
 use std::time::Duration;
 
-use rune::render::{Gpu, OFFSCREEN_FORMAT, Offscreen, Renderer};
+use rune::render::{Gpu, Offscreen, Renderer};
+use rune::time::Instant;
 use rune::{Color, Cx, El, Env, Runtime, el, text};
 
-const W: u32 = 640;
-const H: u32 = 360;
+const W: u32 = 420;
+const H: u32 = 200;
+const FORMAT: wgpu::TextureFormat = wgpu::TextureFormat::Bgra8Unorm;
+const CAP: u32 = 2000;
 
 #[derive(Clone, Copy)]
 enum Scene {
-    Clear,
-    Rect,
+    Bar,
     Pill,
-    Words,
 }
 
 fn view(scene: &Scene, _: &mut Cx<Scene>) -> El {
-    let card = Color { r: 0.1, g: 0.12, b: 0.16, a: 0.95 };
     match scene {
-        Scene::Clear => el().w_full().h_full(),
-        Scene::Rect => el().w_full().h_full().padding(40.0).child(el().size(200.0, 60.0).fill(card)),
-        Scene::Pill => el().w_full().h_full().padding(40.0).child(
-            el().padding(16.0).radius(16.0).shadow(4.0, 12.0, Color { r: 0.0, g: 0.0, b: 0.0, a: 0.4 })
-                .fill(card)
-                .child(text("first draw").color(Color::WHITE)),
-        ),
-        Scene::Words => el().w_full().h_full().padding(40.0).child(
-            el().padding(16.0).radius(16.0).shadow(4.0, 12.0, Color { r: 0.0, g: 0.0, b: 0.0, a: 0.4 })
-                .fill(card)
-                .child(text("Quick zephyrs blow, vexing daft Jim: 0123456789").color(Color::WHITE)),
-        ),
+        Scene::Bar => el().w_full().h_full().fill(Color { r: 0.02, g: 0.03, b: 0.04, a: 1.0 })
+            .child(el().size(40.0, 40.0).radius(8.0).fill(Color { r: 0.2, g: 0.6, b: 1.0, a: 1.0 }).pin(Some(40.0), Some(80.0), None, None)),
+        Scene::Pill => el().padding(12.0).radius(16.0).fill(Color { r: 0.1, g: 0.12, b: 0.16, a: 0.95 })
+            .child(text("overlay").color(Color::WHITE)),
     }
 }
 
-fn ms(from: rune::time::Instant, to: rune::time::Instant) -> f64 {
+fn ms(from: Instant, to: Instant) -> f64 {
     to.saturating_duration_since(from).as_secs_f64() * 1e3
 }
 
 struct Probe {
     renderer: Renderer,
     target: Offscreen,
-    runtimes: [Runtime<Scene>; 4],
+    runtimes: [Runtime<Scene>; 2],
 }
 
 impl Probe {
     fn new(gpu: &Gpu, what: &str) -> Probe {
         let start = rune::time::now();
-        let renderer = Renderer::new(&gpu.device, OFFSCREEN_FORMAT);
-        println!("first-draw {what:<44} made in {:.1} ms", ms(start, rune::time::now()));
+        let renderer = Renderer::new(&gpu.device, FORMAT);
+        println!("first-draw {what:<48} made in {:.1} ms", ms(start, rune::time::now()));
         let runtime = |scene| Runtime::new(scene, view, (W as f32, H as f32), Env::new(true, 1.0));
-        Probe {
-            renderer,
-            target: Offscreen::with_format(&gpu.device, W, H, OFFSCREEN_FORMAT),
-            runtimes: [runtime(Scene::Clear), runtime(Scene::Rect), runtime(Scene::Pill), runtime(Scene::Words)],
-        }
+        Probe { renderer, target: Offscreen::with_format(&gpu.device, W, H, FORMAT), runtimes: [runtime(Scene::Bar), runtime(Scene::Pill)] }
     }
 
-    fn submit(&mut self, gpu: &Gpu, scene: Scene, other: Option<&Offscreen>) -> (f64, rune::time::Instant) {
+    fn submit(&mut self, gpu: &Gpu, scene: Scene) -> (f64, Instant) {
         let Probe { renderer, target, runtimes } = self;
         let rt = &mut runtimes[scene as usize];
         rt.frame(0.0);
         let start = rune::time::now();
-        renderer.render_runtime_to_offscreen(&gpu.device, &gpu.queue, other.unwrap_or(target), rt);
+        renderer.render_runtime_to_offscreen(&gpu.device, &gpu.queue, target, rt);
         let submitted = rune::time::now();
         (ms(start, submitted), submitted)
     }
 
     fn frame(&mut self, gpu: &Gpu, scene: Scene, step: &str) {
-        let (cpu, submitted) = self.submit(gpu, scene, None);
+        let (cpu, submitted) = self.submit(gpu, scene);
         wait(gpu, step, cpu, submitted);
     }
 }
 
-fn wait(gpu: &Gpu, step: &str, cpu: f64, submitted: rune::time::Instant) {
+fn wait(gpu: &Gpu, step: &str, cpu: f64, submitted: Instant) {
     match gpu.device.poll(wgpu::PollType::wait_indefinitely()) {
-        Ok(_) => println!("first-draw {step:<44} cpu {cpu:>8.1} ms  gpu {:>8.1} ms", ms(submitted, rune::time::now())),
-        Err(error) => println!("first-draw {step:<44} cpu {cpu:>8.1} ms  gpu wait failed: {error}"),
+        Ok(_) => println!("first-draw {step:<48} cpu {cpu:>8.1} ms  gpu {:>8.1} ms", ms(submitted, rune::time::now())),
+        Err(error) => println!("first-draw {step:<48} cpu {cpu:>8.1} ms  gpu wait failed: {error}"),
     }
 }
 
+fn side(gpu: &Gpu, window: &mut Probe) {
+    let side_gpu = Gpu::headless();
+    let mut warm = Probe::new(&side_gpu, "side renderer, own wgpu device");
+    let (cpu, submitted) = warm.submit(&side_gpu, Scene::Pill);
+    let (mut frames, mut worst) = (0_u32, 0.0_f64);
+    let running = || !matches!(side_gpu.device.poll(wgpu::PollType::Poll), Ok(wgpu::PollStatus::QueueEmpty));
+    while running() && frames < CAP {
+        let (bar_cpu, bar_submitted) = window.submit(gpu, Scene::Bar);
+        let took = match gpu.device.poll(wgpu::PollType::wait_indefinitely()) {
+            Ok(_) => bar_cpu + ms(bar_submitted, rune::time::now()),
+            Err(_) => f64::NAN,
+        };
+        worst = worst.max(took);
+        frames += 1;
+        std::thread::sleep(Duration::from_millis(8));
+    }
+    let capped = if frames == CAP && running() { ", stopped at the cap with the side text still running" } else { "" };
+    println!("first-draw {:<48} {frames} frames, longest {worst:.1} ms{capped}", "window: bars while the side text runs");
+    wait(&side_gpu, "side: the text, from its submit", cpu, submitted);
+}
+
 fn main() {
-    let settle = rune::env::var("FIRST_DRAW_SETTLE_MS").and_then(|v| v.parse().ok()).unwrap_or(3000);
+    let settle = rune::env::var("FIRST_DRAW_SETTLE_MS").and_then(|v| v.parse().ok()).unwrap_or(1000);
+    let mode = rune::env::var("FIRST_DRAW_MODE").unwrap_or_else(|| "window".to_owned());
     let gpu = Gpu::headless();
     let info = gpu.adapter.get_info();
-    println!("first-draw adapter {:?} {} ({:?})", info.backend, info.name, info.device_type);
+    println!("first-draw adapter {:?} {} ({:?}), mode {mode}", info.backend, info.name, info.device_type);
 
-    let mut a = Probe::new(&gpu, "renderer a");
-    a.frame(&gpu, Scene::Pill, "a: first frame");
-    a.frame(&gpu, Scene::Pill, "a: second frame");
-    let fresh = Offscreen::with_format(&gpu.device, W, H, OFFSCREEN_FORMAT);
-    let (cpu, submitted) = a.submit(&gpu, Scene::Pill, Some(&fresh));
-    wait(&gpu, "a: into a new target", cpu, submitted);
-    a.frame(&gpu, Scene::Words, "a: new words, with their glyph upload");
-    a.frame(&gpu, Scene::Words, "a: the same words, no upload");
-
-    let mut b = Probe::new(&gpu, "renderer b, same device");
-    b.frame(&gpu, Scene::Pill, "b: first frame");
-    b.frame(&gpu, Scene::Pill, "b: second frame");
-
-    let mut c = Probe::new(&gpu, "renderer c, same device");
-    c.frame(&gpu, Scene::Clear, "c: first frame, clear only");
-    c.frame(&gpu, Scene::Rect, "c: a rect, no text, its first draw");
-    c.frame(&gpu, Scene::Pill, "c: then the pill");
-    c.frame(&gpu, Scene::Pill, "c: the pill again");
-
-    let mut d = Probe::new(&gpu, "renderer d, same device");
-    d.frame(&gpu, Scene::Clear, "d: clear only, starts its pipelines");
+    let mut window = Probe::new(&gpu, "window renderer");
+    window.frame(&gpu, Scene::Bar, "window: bar, first frame");
+    window.frame(&gpu, Scene::Bar, "window: bar, second frame");
     std::thread::sleep(Duration::from_millis(settle));
-    d.frame(&gpu, Scene::Pill, "d: the pill, pipelines settled");
-    d.frame(&gpu, Scene::Pill, "d: the pill again");
+    window.frame(&gpu, Scene::Bar, "window: bar, pipelines settled");
 
-    let second = Gpu::headless();
-    let mut e = Probe::new(&second, "renderer e, second wgpu device");
-    e.frame(&second, Scene::Pill, "e: first frame, own queue");
-    e.frame(&second, Scene::Pill, "e: second frame");
-
-    let third = Gpu::headless();
-    let mut f = Probe::new(&third, "renderer f, third wgpu device");
-    let (f_cpu, f_submitted) = f.submit(&third, Scene::Pill, None);
-    for round in 1..=3 {
-        a.frame(&gpu, Scene::Pill, &format!("a: while f's first frame runs, {round}"));
+    match mode.as_str() {
+        "window" => {
+            window.frame(&gpu, Scene::Pill, "window: the overlay's text, first time");
+            window.frame(&gpu, Scene::Pill, "window: the overlay's text again");
+        }
+        "side" => side(&gpu, &mut window),
+        _ => {}
     }
-    wait(&third, "f: first frame, from its submit", f_cpu, f_submitted);
 
-    a.frame(&gpu, Scene::Pill, "a: again, last");
+    let mut overlay = Probe::new(&gpu, "overlay renderer, same device");
+    overlay.frame(&gpu, Scene::Pill, "overlay: text, first frame");
+    overlay.frame(&gpu, Scene::Pill, "overlay: text, second frame");
+    window.frame(&gpu, Scene::Bar, "window: bar, last");
 }

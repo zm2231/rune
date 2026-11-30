@@ -6,31 +6,40 @@
 //!
 //! Apple Silicon Macs only (their ABI keeps frame pointers in every frame); elsewhere a
 //! [`Target`] is never made and the watchdog doesn't start.
-#![cfg_attr(not(any(test, all(target_os = "macos", target_arch = "aarch64"))), allow(dead_code))]
 #![allow(unsafe_code)]
 
+#[cfg(not(target_arch = "wasm32"))]
 use std::sync::Arc;
 
+#[cfg(any(test, all(target_os = "macos", target_arch = "aarch64")))]
 use rustc_hash::FxHashMap;
 
 /// Return addresses kept per sample, innermost first.
+#[cfg(any(test, all(target_os = "macos", target_arch = "aarch64")))]
 pub(crate) const DEPTH: usize = 32;
 
 /// One look at a thread's stack.
+#[cfg(not(target_arch = "wasm32"))]
 pub(crate) struct Raw {
+    #[cfg(any(test, all(target_os = "macos", target_arch = "aarch64")))]
     pub pcs: [usize; DEPTH],
+    #[cfg(any(test, all(target_os = "macos", target_arch = "aarch64")))]
     pub len: usize,
     /// The thread was waiting (on IO, a lock, a sleep), not running or ready to run.
+    #[cfg(any(test, all(target_os = "macos", target_arch = "aarch64")))]
     pub waiting: bool,
     /// The thread's CPU time so far, in µs.
+    #[cfg(any(test, all(target_os = "macos", target_arch = "aarch64")))]
     pub cpu_us: u64,
     /// How many images had been unloaded just before the sample, for naming it later.
+    #[cfg(any(test, all(target_os = "macos", target_arch = "aarch64")))]
     pub images: u64,
 }
 
 /// A named frame: the function, and whether it's the app's own code (in the main executable,
 /// outside `std`, `core` and `alloc`).
 #[derive(Clone)]
+#[cfg(not(target_arch = "wasm32"))]
 pub(crate) struct Frame {
     pub name: Arc<str>,
     pub app: bool,
@@ -38,16 +47,19 @@ pub(crate) struct Frame {
 
 /// Function names for return addresses, remembered for as long as no image is unloaded.
 #[derive(Default)]
+#[cfg(any(test, all(target_os = "macos", target_arch = "aarch64")))]
 pub(crate) struct Symbols {
     generation: u64,
     known: FxHashMap<usize, Frame>,
 }
 
+#[cfg(any(test, all(target_os = "macos", target_arch = "aarch64")))]
 impl Symbols {
     /// `raw`'s frames, innermost first, `lookup` naming each address not yet known (the innermost
     /// is the instruction itself rather than a return address after a call). `generation` counts
     /// unloaded images: once it has moved since the sample, an address may hold another image's
     /// code, so the sample stays bare addresses rather than risk a wrong name.
+    #[cfg(any(test, all(target_os = "macos", target_arch = "aarch64")))]
     pub(crate) fn frames(&mut self, raw: &Raw, generation: impl Fn() -> u64, mut lookup: impl FnMut(usize) -> Frame) -> Vec<Frame> {
         let now = generation();
         if now != self.generation {
@@ -65,6 +77,7 @@ impl Symbols {
     }
 }
 
+#[cfg(any(test, all(target_os = "macos", target_arch = "aarch64")))]
 fn unresolved(raw: &Raw) -> Vec<Frame> {
     raw.pcs[..raw.len].iter().map(|pc| Frame { name: format!("{pc:#x}").into(), app: false }).collect()
 }
@@ -251,7 +264,7 @@ pub(crate) fn frames(raw: &Raw) -> Vec<Frame> {
 }
 
 /// Without a sampler there are no samples to name.
-#[cfg(not(all(target_os = "macos", target_arch = "aarch64")))]
+#[cfg(not(any(all(target_os = "macos", target_arch = "aarch64"), target_arch = "wasm32")))]
 pub(crate) fn frames(_: &Raw) -> Vec<Frame> { Vec::new() }
 
 /// `symbol` demangled, without its hash, cut to 160 characters.

@@ -14,30 +14,45 @@
 //!
 //! Started by the first armed frame, on the thread that armed it; frames on other threads (a
 //! second runtime on a worker) aren't watched. Apple Silicon Macs only (`stack`).
-#![cfg_attr(not(any(test, all(target_os = "macos", target_arch = "aarch64"))), allow(dead_code))]
 
+#[cfg(not(target_arch = "wasm32"))]
 use std::sync::Arc;
+#[cfg(any(test, all(target_os = "macos", target_arch = "aarch64")))]
 use std::sync::atomic::{AtomicBool, AtomicU64, AtomicUsize, Ordering};
+#[cfg(any(test, all(target_os = "macos", target_arch = "aarch64")))]
 use std::time::Duration;
 
-use super::stack::{DEPTH, Frame, Raw};
+#[cfg(not(target_arch = "wasm32"))]
+use super::stack::Raw;
+#[cfg(not(target_arch = "wasm32"))]
+use super::stack::Frame;
+#[cfg(any(test, all(target_os = "macos", target_arch = "aarch64")))]
+use super::stack::DEPTH;
+#[cfg(any(test, all(target_os = "macos", target_arch = "aarch64")))]
 use crate::machine::Effects;
 
 /// A frame this old is sampled.
+#[cfg(any(test, all(target_os = "macos", target_arch = "aarch64")))]
 pub(crate) const AFTER_MS: u32 = 12;
 /// A frame whose interaction was slow before is sampled from this age.
+#[cfg(any(test, all(target_os = "macos", target_arch = "aarch64")))]
 pub(crate) const HURRY_MS: u32 = 4;
 /// Samples per frame at most.
+#[cfg(any(test, all(target_os = "macos", target_arch = "aarch64")))]
 const MOST: usize = 64;
 /// Between samples of one long frame.
+#[cfg(any(test, all(target_os = "macos", target_arch = "aarch64")))]
 const EVERY: Duration = Duration::from_millis(4);
 /// Between looks for a new frame while frames are coming.
+#[cfg(any(test, all(target_os = "macos", target_arch = "aarch64")))]
 const IDLE_POLL: Duration = Duration::from_millis(8);
 /// No frame for this long and the watchdog parks until the next one unparks it.
+#[cfg(any(test, all(target_os = "macos", target_arch = "aarch64")))]
 const REST: Duration = Duration::from_secs(1);
 
 /// What a look read of the running frame.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[cfg(any(test, all(target_os = "macos", target_arch = "aarch64")))]
 struct Running {
     seq: u64,
     /// In ns on the watchdog's clock.
@@ -47,6 +62,7 @@ struct Running {
 
 /// How far the watchdog got with frame `seq`: `taken` samples tried, the next at `due`.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[cfg(any(test, all(target_os = "macos", target_arch = "aarch64")))]
 struct Progress {
     seq: u64,
     taken: usize,
@@ -55,6 +71,7 @@ struct Progress {
 
 /// What the watchdog's thread is doing. Clock values are ns.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[cfg(any(test, all(target_os = "macos", target_arch = "aarch64")))]
 enum Watch {
     /// It hasn't looked yet.
     Unarmed,
@@ -68,8 +85,10 @@ enum Watch {
     Parked { left: Option<Progress> },
 }
 
+#[cfg(any(test, all(target_os = "macos", target_arch = "aarch64")))]
 impl Watch {
     /// How far it got with frame `seq`, if it has tried to sample it.
+    #[cfg(any(test, all(target_os = "macos", target_arch = "aarch64")))]
     fn progress(self, seq: u64) -> Option<Progress> {
         match self {
             Watch::Sampling(p) | Watch::Quiet { left: Some(p), .. } | Watch::Parked { left: Some(p) } if p.seq == seq => Some(p),
@@ -79,6 +98,7 @@ impl Watch {
 }
 
 #[derive(Clone, Copy, Debug)]
+#[cfg(any(test, all(target_os = "macos", target_arch = "aarch64")))]
 enum Event {
     /// The thread looked at what's running.
     Look { frame: Option<Running>, now: u64 },
@@ -87,6 +107,7 @@ enum Event {
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[cfg(any(test, all(target_os = "macos", target_arch = "aarch64")))]
 enum Effect {
     /// Sleep this long, or until unparked, then look again.
     Sleep(Duration),
@@ -97,6 +118,7 @@ enum Effect {
     Sample { seq: u64, start: u64, at: u64 },
 }
 
+#[cfg(any(test, all(target_os = "macos", target_arch = "aarch64")))]
 fn step(watch: &mut Watch, event: Event) -> Effects<Effect> {
     match event {
         Event::Look { frame: None, now } => {
@@ -148,10 +170,12 @@ pub(crate) struct Stacks {
     /// more samples.
     pub cpu_share: Option<f64>,
     /// The samples' addresses, for [`Stacks::names`].
+    #[cfg(not(target_arch = "wasm32"))]
     pub raw: Vec<Raw>,
 }
 
 /// What a slow frame's samples say once named.
+#[cfg(not(target_arch = "wasm32"))]
 pub(crate) struct Names {
     /// The functions samples were in, by count: each sample's innermost app frame, else its
     /// innermost frame.
@@ -161,12 +185,14 @@ pub(crate) struct Names {
 }
 
 /// One sample.
+#[cfg(any(test, all(target_os = "macos", target_arch = "aarch64")))]
 pub(crate) struct Sampled {
     pub raw: Raw,
     pub at_ns: u64,
 }
 
 impl Stacks {
+    #[cfg(any(test, all(target_os = "macos", target_arch = "aarch64")))]
     pub(crate) fn of(samples: Vec<Sampled>) -> Option<Self> {
         let first = samples.first()?;
         let last = samples.last()?;
@@ -181,6 +207,7 @@ impl Stacks {
     }
 
     /// Names the samples with `frames`. Slow: never on the UI thread.
+    #[cfg(not(target_arch = "wasm32"))]
     pub(crate) fn names(&self, frames: impl FnMut(&Raw) -> Vec<Frame>) -> Names {
         let named: Vec<Vec<Frame>> = self.raw.iter().map(frames).collect();
         let spot = |s: &Vec<Frame>| s.iter().find(|f| f.app).or(s.first()).map(|f| f.name.clone());
@@ -200,6 +227,7 @@ impl Stacks {
 }
 
 /// The frame atomics, one call per atomic, so a test can land writes between any two.
+#[cfg(any(test, all(target_os = "macos", target_arch = "aarch64")))]
 trait Frames {
     fn start(&self) -> u64;
     fn seq(&self) -> u64;
@@ -210,6 +238,7 @@ trait Frames {
 }
 
 /// Reads what's running and decodes it. Past here, no frame is `None`, not a zero.
+#[cfg(any(test, all(target_os = "macos", target_arch = "aarch64")))]
 fn look(frames: &impl Frames) -> Option<Running> {
     let start = frames.start();
     if start == 0 { return None; }
@@ -218,6 +247,7 @@ fn look(frames: &impl Frames) -> Option<Running> {
 }
 
 /// A frame's writes when it starts.
+#[cfg(any(test, all(target_os = "macos", target_arch = "aarch64")))]
 fn begin(frames: &impl Frames, now: impl FnOnce() -> u64) {
     frames.next_seq();
     frames.set_after_us(AFTER_MS * 1000);
@@ -226,17 +256,20 @@ fn begin(frames: &impl Frames, now: impl FnOnce() -> u64) {
 
 /// Tries one sample of frame `seq`. `sample` stops the thread, calls its argument with the
 /// sample while it's stopped, and resumes it: a `disarm` right after must find the sample.
+#[cfg(any(test, all(target_os = "macos", target_arch = "aarch64")))]
 fn capture(samples: &Caught, taken: &AtomicBool, seq: u64, at: u64, sample: impl FnOnce(&dyn Fn(&Raw)) -> Option<Raw>) {
     sample(&|raw| samples.publish(taken, seq, at, raw));
 }
 
 /// What was caught of the frame that just ended; `seq` reads its number if anything was.
+#[cfg(any(test, all(target_os = "macos", target_arch = "aarch64")))]
 fn collected(samples: &Caught, taken: &AtomicBool, seq: impl FnOnce() -> u64) -> Option<Stacks> {
     if !taken.swap(false, Ordering::Acquire) { return None; }
     samples.collect(seq())
 }
 
 /// One stored sample.
+#[cfg(any(test, all(target_os = "macos", target_arch = "aarch64")))]
 struct Slot {
     pcs: [AtomicUsize; DEPTH],
     len: AtomicUsize,
@@ -246,11 +279,14 @@ struct Slot {
     images: AtomicU64,
 }
 
+#[cfg(any(test, all(target_os = "macos", target_arch = "aarch64")))]
 impl Slot {
+    #[cfg(any(test, all(target_os = "macos", target_arch = "aarch64")))]
     const fn new() -> Self {
         Self { pcs: [const { AtomicUsize::new(0) }; DEPTH], len: AtomicUsize::new(0), waiting: AtomicBool::new(false), cpu_us: AtomicU64::new(0), at_ns: AtomicU64::new(0), images: AtomicU64::new(0) }
     }
 
+    #[cfg(any(test, all(target_os = "macos", target_arch = "aarch64")))]
     fn write(&self, raw: &Raw, at: u64) {
         for (slot, &pc) in self.pcs.iter().zip(&raw.pcs[..raw.len]) { slot.store(pc, Ordering::Relaxed); }
         self.len.store(raw.len, Ordering::Relaxed);
@@ -260,6 +296,7 @@ impl Slot {
         self.images.store(raw.images, Ordering::Relaxed);
     }
 
+    #[cfg(any(test, all(target_os = "macos", target_arch = "aarch64")))]
     fn read(&self) -> Sampled {
         let len = self.len.load(Ordering::Relaxed);
         let mut pcs = [0; DEPTH];
@@ -272,17 +309,21 @@ impl Slot {
 /// is stopped inside its frame and `collect` only on that thread after it has ended the frame,
 /// so the two never overlap and neither takes a lock. A new frame's first sample replaces the
 /// last frame's.
+#[cfg(any(test, all(target_os = "macos", target_arch = "aarch64")))]
 struct Caught {
     seq: AtomicU64,
     count: AtomicUsize,
     slots: [Slot; MOST],
 }
 
+#[cfg(any(test, all(target_os = "macos", target_arch = "aarch64")))]
 impl Caught {
+    #[cfg(any(test, all(target_os = "macos", target_arch = "aarch64")))]
     const fn new() -> Self { Self { seq: AtomicU64::new(0), count: AtomicUsize::new(0), slots: [const { Slot::new() }; MOST] } }
 
     /// Stores a sample of frame `seq` and says one was caught, before the thread resumes: a
     /// `disarm` right after must find it. No lock or allocation.
+    #[cfg(any(test, all(target_os = "macos", target_arch = "aarch64")))]
     fn publish(&self, taken: &AtomicBool, seq: u64, at: u64, raw: &Raw) {
         let count = if self.seq.load(Ordering::Relaxed) == seq { self.count.load(Ordering::Relaxed) } else { 0 };
         let Some(slot) = self.slots.get(count) else { return };
@@ -293,6 +334,7 @@ impl Caught {
     }
 
     /// Frame `seq`'s samples, summarized. Other frames' are left behind.
+    #[cfg(any(test, all(target_os = "macos", target_arch = "aarch64")))]
     fn collect(&self, seq: u64) -> Option<Stacks> {
         if self.seq.load(Ordering::Relaxed) != seq { return None; }
         Stacks::of(self.slots[..self.count.load(Ordering::Relaxed)].iter().map(Slot::read).collect())

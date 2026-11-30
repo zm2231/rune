@@ -352,6 +352,13 @@ mod dxgi {
     /// `VendorId == 0x1414 && DeviceId == 0x008C`), `Some(false)` if only software adapters exist,
     /// or `None` if DXGI factory creation fails. Creates no D3D12 device and loads no GPU driver.
     pub(super) fn has_hardware_adapter() -> Option<bool> {
+        let adapters: Vec<_> = list()?.iter().map(|a| (a.vendor, a.device, a.software())).collect();
+        Some(super::has_hardware_dxgi_in(&adapters))
+    }
+
+    /// Every adapter DXGI lists, in its order, or `None` if DXGI factory creation fails. Makes
+    /// no D3D12 device.
+    pub(super) fn list() -> Option<Vec<super::DxgiAdapter>> {
         // SAFETY: a DXGI factory and its adapters, asked only for their descriptions.
         let factory = unsafe { CreateDXGIFactory1::<IDXGIFactory1>() }.ok()?;
         let mut adapters = Vec::new();
@@ -360,11 +367,22 @@ mod dxgi {
             let Ok(adapter) = (unsafe { factory.EnumAdapters1(i) }) else { break };
             // SAFETY: `adapter` is a live `IDXGIAdapter1` returned by `EnumAdapters1`.
             if let Ok(desc) = unsafe { adapter.GetDesc1() } {
-                let software_flag = desc.Flags & DXGI_ADAPTER_FLAG_SOFTWARE.0 as u32 != 0;
-                adapters.push((desc.VendorId, desc.DeviceId, software_flag));
+                let len = desc.Description.iter().position(|&c| c == 0).unwrap_or(desc.Description.len());
+                adapters.push(super::DxgiAdapter {
+                    description: String::from_utf16_lossy(&desc.Description[..len]),
+                    vendor: desc.VendorId,
+                    device: desc.DeviceId,
+                    subsys: desc.SubSysId,
+                    flags: desc.Flags,
+                });
             }
         }
-        Some(super::has_hardware_dxgi_in(&adapters))
+        Some(adapters)
+    }
+
+    impl super::DxgiAdapter {
+        /// DXGI marks it `DXGI_ADAPTER_FLAG_SOFTWARE`.
+        pub fn software(&self) -> bool { self.flags & DXGI_ADAPTER_FLAG_SOFTWARE.0 as u32 != 0 }
     }
 
     /// Picks a DXGI software adapter (`DXGI_ADAPTER_FLAG_SOFTWARE`, i.e. WARP) without creating a
@@ -449,6 +467,27 @@ pub fn has_hardware_dxgi_in(adapters: &[(u32, u32, bool)]) -> bool {
 #[doc(hidden)]
 pub fn dxgi_has_hardware_adapter() -> Option<bool> {
     dxgi::has_hardware_adapter()
+}
+
+/// One adapter as DXGI's `EnumAdapters1` describes it.
+#[cfg(target_os = "windows")]
+#[doc(hidden)]
+#[derive(Clone, Debug)]
+pub struct DxgiAdapter {
+    pub description: String,
+    pub vendor: u32,
+    pub device: u32,
+    pub subsys: u32,
+    /// `DXGI_ADAPTER_FLAG` bits.
+    pub flags: u32,
+}
+
+/// Every adapter DXGI lists, in its order, or `None` if DXGI factory creation fails. Makes no
+/// D3D12 device and loads no driver.
+#[cfg(target_os = "windows")]
+#[doc(hidden)]
+pub fn dxgi_adapters() -> Option<Vec<DxgiAdapter>> {
+    dxgi::list()
 }
 
 /// Fallback policy for an optional user-supplied adapter name (`WGPU_ADAPTER_NAME`).

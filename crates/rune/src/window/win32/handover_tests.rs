@@ -265,8 +265,10 @@ fn opaque_second_window_ignores_software_gpu_in_pool_under_auto_automatic() {
     // gpu_pool with WARP (DeviceType::Cpu): stays on CpuPainter under Auto + Automatic.
     assert!(win32_opens_on_cpu(CpuFirst::Auto, Policy::Automatic, false, false, Some(Cpu)));
 
-    // Pinned WARP (WGPU_ADAPTER_NAME): bit-identical reuse of pooled GPU.
-    assert!(!win32_opens_on_cpu(CpuFirst::Auto, Policy::Pinned, false, false, Some(Cpu)));
+    // Pinned WARP (WGPU_ADAPTER_NAME) in the pool: the second window opens on the CPU and builds
+    // its renderer on that device off the UI thread, rather than freezing every window while it
+    // compiles.
+    assert!(win32_opens_on_cpu(CpuFirst::Auto, Policy::Pinned, false, false, Some(Cpu)));
 
     // Hardware GPUs in gpu_pool: bit-identical reuse of pooled hardware GPU.
     for hw in [IntegratedGpu, DiscreteGpu, VirtualGpu] {
@@ -288,4 +290,15 @@ fn opaque_second_window_ignores_software_gpu_in_pool_under_auto_automatic() {
     assert!(!win32_opens_on_cpu(CpuFirst::Off, Policy::Automatic, false, false, Some(Cpu)));
     assert!(win32_opens_on_cpu(CpuFirst::Only, Policy::Automatic, false, false, Some(DiscreteGpu)));
     assert!(win32_opens_on_cpu(CpuFirst::Only, Policy::Automatic, false, false, Some(Cpu)));
+}
+
+#[test]
+fn a_cpu_window_builds_on_the_pinned_device_the_app_already_draws_with() {
+    use super::{HandoverDevice, handover_device};
+    use crate::gpu::fallback::Policy;
+
+    assert_eq!(handover_device(Policy::Pinned, true, true), HandoverDevice::Shared, "one device for every window on a pinned adapter");
+    assert_eq!(handover_device(Policy::Pinned, true, false), HandoverDevice::Own, "a device without the window's features isn't shared");
+    assert_eq!(handover_device(Policy::Pinned, false, true), HandoverDevice::Own, "no live device to share");
+    assert_eq!(handover_device(Policy::Automatic, true, true), HandoverDevice::Own, "automatic selection picks an adapter afresh");
 }

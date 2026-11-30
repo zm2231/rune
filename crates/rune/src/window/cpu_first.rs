@@ -31,7 +31,10 @@
 ///   blank, linear blending in sRGB) instead of freezing the window. Frames requiring
 ///   `FontSmoothing::Slug`, Slug outline glyphs, unknown instance kinds, or a mismatched target
 ///   hold the previous frame until the GPU takes over, and frame 1 stays cloaked until drawn.
-///   Hardware GPU machines, transparent windows, overlays, pinned `WGPU_ADAPTER_NAME` adapters, and
+///   With `WGPU_ADAPTER_NAME` pinned to a software adapter, an opaque window opened while another
+///   window already draws with it opens on `CpuPainter` too, and builds its renderer on that device
+///   off the UI thread before handing over, rather than holding every window while its shaders
+///   compile. Hardware GPU machines, transparent windows, overlays, other pinned adapters, and
 ///   [`CpuFirst::Off`] are unchanged. A window with an [`App::compositor`](crate::App::compositor)
 ///   hands over after its first frame in every mode, to WARP too: the CPU renderer never draws
 ///   what a compositor draws.

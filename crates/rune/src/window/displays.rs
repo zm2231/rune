@@ -21,7 +21,6 @@ thread_local! {
 }
 
 /// Forgets the previous run's windows and displays, at the start of a run.
-#[cfg_attr(target_arch = "wasm32", allow(dead_code))]
 pub(crate) fn reset() {
     WINDOWS.with(|windows| windows.borrow_mut().clear());
     LAST.with(|last| last.borrow_mut().clear());

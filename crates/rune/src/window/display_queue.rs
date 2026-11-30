@@ -98,11 +98,12 @@ pub fn watch_display_queue(
     #[cfg(not(target_arch = "wasm32"))]
     let id = register(Box::new(pending), Box::new(dispatch));
     #[cfg(target_arch = "wasm32")]
-    let id = {
-        let _ = (pending, dispatch);
-        0
-    };
-    DisplayQueueWatch { id, _not_send_sync: PhantomData }
+    let _ = (pending, dispatch);
+    DisplayQueueWatch {
+        #[cfg(not(target_arch = "wasm32"))]
+        id,
+        _not_send_sync: PhantomData,
+    }
 }
 
 /// Guard returned by [`watch_display_queue`]; dropping it immediately unregisters the secondary
@@ -120,7 +121,7 @@ pub fn watch_display_queue(
 /// ```
 #[must_use = "dropping DisplayQueueWatch immediately unregisters the display queue"]
 pub struct DisplayQueueWatch {
-    #[cfg_attr(target_arch = "wasm32", allow(dead_code))]
+    #[cfg(not(target_arch = "wasm32"))]
     id: u64,
     _not_send_sync: PhantomData<*const ()>,
 }

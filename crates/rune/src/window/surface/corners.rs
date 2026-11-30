@@ -57,10 +57,7 @@ impl Host {
 
 /// Converts a Wayland client-side frame's bottom corner radius (in logical window points) to
 /// device pixels. The frame draws at the window's backing scale, unaffected by `Cx::zoom`.
-#[cfg_attr(
-    not(any(test, all(unix, not(target_os = "macos"), not(target_os = "ios"), not(target_os = "android")))),
-    allow(dead_code)
-)]
+#[cfg(any(test, all(unix, not(target_os = "macos"), not(target_os = "ios"), not(target_os = "android"))))]
 pub(in crate::window) fn radius_in_device_pixels(radius_points: f32, rt: &crate::runtime::RuntimeCore) -> f32 {
     radius_points * rt.window_scale()
 }

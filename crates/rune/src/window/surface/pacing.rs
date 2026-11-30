@@ -203,7 +203,7 @@ impl TimerFrame {
     pub(crate) fn no_longer_quiet(&mut self) { self.quiet = false; }
 
     /// Only a timer asked for the frame that is next to draw.
-    #[cfg_attr(not(target_os = "macos"), allow(dead_code))]
+    #[cfg(any(test, target_os = "macos"))]
     pub(crate) fn quiet(&self) -> bool { self.quiet }
 
     /// The frame reaches its draw decision: whether only a timer asked for it.

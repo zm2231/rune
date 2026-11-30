@@ -10,6 +10,7 @@
 //! The parts that decide nothing about a live window are plain data, built on every platform so
 //! the tests run on all of them.
 
+#[cfg(any(test, all(unix, not(target_os = "macos"), not(target_os = "ios"), not(target_os = "android"))))]
 use std::sync::Mutex;
 
 use super::CaptionButton;
@@ -42,6 +43,7 @@ impl ButtonLayout {
     /// caption buttons (`appmenu`, `icon`, `spacer`) are skipped, and so is a button's second
     /// mention. The buttons sit together on the side that holds close, else the side with more
     /// of them: a layout that splits them across both sides draws that side's only.
+    #[cfg(any(test, all(unix, not(target_os = "macos"), not(target_os = "ios"), not(target_os = "android"), feature = "dbus")))]
     pub(crate) fn parse(layout: &str) -> Self {
         let side = |names: &str| -> Vec<CaptionButton> {
             names.split(',').filter_map(|name| match name.trim() {
@@ -88,6 +90,7 @@ impl Sides {
 }
 
 /// What the frame's caption needs of its window (`Caption::own_frame`).
+#[cfg(any(test, all(unix, not(target_os = "macos"), not(target_os = "ios"), not(target_os = "android"))))]
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) struct WindowState {
     pub maximized: bool,
@@ -102,11 +105,12 @@ pub(crate) struct WindowState {
 }
 
 /// The desktop's button layout, once the settings portal answered with one.
+#[cfg(any(test, all(unix, not(target_os = "macos"), not(target_os = "ios"), not(target_os = "android"))))]
 static DESKTOP: Mutex<Option<ButtonLayout>> = Mutex::new(None);
 
 /// Notes the desktop's `button-layout`, as the settings portal read or signalled it. Returns
 /// whether it is another layout than before: the windows then draw again.
-#[cfg_attr(not(feature = "dbus"), allow(dead_code))]
+#[cfg(any(test, all(unix, not(target_os = "macos"), not(target_os = "ios"), not(target_os = "android"), feature = "dbus")))]
 pub(crate) fn set_desktop_layout(layout: &str) -> bool {
     let layout = Some(ButtonLayout::parse(layout));
     let mut desktop = DESKTOP.lock().unwrap_or_else(|e| e.into_inner());
@@ -115,6 +119,7 @@ pub(crate) fn set_desktop_layout(layout: &str) -> bool {
 
 /// The layout the desktop asks for, or [`ButtonLayout::default`] where none says (no settings
 /// portal, or one without GNOME's key).
+#[cfg(any(test, all(unix, not(target_os = "macos"), not(target_os = "ios"), not(target_os = "android"))))]
 pub(crate) fn desktop_layout() -> ButtonLayout {
     let desktop = *DESKTOP.lock().unwrap_or_else(|e| e.into_inner());
     desktop.unwrap_or_default()
@@ -122,6 +127,7 @@ pub(crate) fn desktop_layout() -> ButtonLayout {
 
 /// What `RUNE_LINUX_FRAME` asks for: `0` keeps winit's frame, `1` draws Rune's under any
 /// Wayland compositor; anything else leaves it to what the compositor offers.
+#[cfg(any(test, all(unix, not(target_os = "macos"), not(target_os = "ios"), not(target_os = "android"))))]
 pub(crate) fn forced(value: Option<&str>) -> Option<bool> {
     match value {
         Some("0") => Some(false),
@@ -131,10 +137,12 @@ pub(crate) fn forced(value: Option<&str>) -> Option<bool> {
 }
 
 /// Whether this process's windows with `App::titlebar` get Rune's own frame (`choose`).
+#[cfg(all(unix, not(target_os = "macos"), not(target_os = "ios"), not(target_os = "android")))]
 static CHOSEN: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
 
 /// Whether windows with `App::titlebar` have Rune's own frame, as the first of them found
 /// (`choose`); false before any opened.
+#[cfg(all(unix, not(target_os = "macos"), not(target_os = "ios"), not(target_os = "android")))]
 pub(crate) fn chosen() -> bool {
     CHOSEN.get().copied().unwrap_or(false)
 }

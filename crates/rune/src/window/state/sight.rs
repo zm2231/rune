@@ -18,7 +18,7 @@ pub(crate) enum Cover {
     /// A drawable refused as occluded, before any notification said so.
     Surface = 2,
     /// Windows: other windows cover it whole, it's minimised, or it's on another virtual desktop.
-    #[cfg_attr(not(target_os = "windows"), allow(dead_code))]
+    #[cfg(target_os = "windows")]
     Windows = 4,
 }
 
@@ -36,7 +36,7 @@ impl Sight {
     pub(crate) fn covered(self) -> bool { matches!(self, Sight::Covered(_)) }
 
     /// Whether `cover` is among what covers it.
-    #[cfg_attr(not(target_os = "windows"), allow(dead_code))]
+    #[cfg(target_os = "windows")]
     pub(crate) fn has(self, cover: Cover) -> bool { matches!(self, Sight::Covered(set) if set.get() & cover as u8 != 0) }
 
     /// `cover` starts (`on`) or stops covering the window. A notification, either way,

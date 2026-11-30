@@ -24,7 +24,6 @@ use crate::runtime::{LockEffect, RuntimeCore};
 use crate::window::surface::Win;
 
 /// Outcome of applying a [`LockEffect`] through a window cursor-grab seam.
-#[cfg_attr(target_arch = "wasm32", allow(dead_code))]
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum GrabOutcome {
     /// Applied `CursorGrabMode::Locked`.
@@ -39,7 +38,6 @@ pub(crate) enum GrabOutcome {
 /// - `LockEffect::Grab`: tries `CursorGrabMode::Locked` first, falling back to
 ///   `CursorGrabMode::Confined`; returns `Err((locked_err, confined_err))` when both fail.
 /// - `LockEffect::Ungrab`: calls `CursorGrabMode::None`, ignoring errors.
-#[cfg_attr(target_arch = "wasm32", allow(dead_code))]
 pub(crate) fn apply_grab_with<E>(
     effect: LockEffect,
     mut set_grab: impl FnMut(CursorGrabMode) -> Result<(), E>,
@@ -61,7 +59,6 @@ pub(crate) fn apply_grab_with<E>(
 }
 
 /// Platform unit convention for `winit::event::DeviceEvent::MouseMotion`.
-#[cfg_attr(target_arch = "wasm32", allow(dead_code))]
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum MotionPlatform {
     /// macOS (`NSEvent` delta) and Wayland (`zwp_relative_pointer_v1`): already logical points.
@@ -71,7 +68,6 @@ pub(crate) enum MotionPlatform {
 }
 
 impl MotionPlatform {
-    #[cfg_attr(target_arch = "wasm32", allow(dead_code))]
     #[inline]
     pub(crate) const fn for_host(wayland: bool) -> Self {
         if cfg!(target_os = "macos") || wayland {
@@ -83,7 +79,6 @@ impl MotionPlatform {
 }
 
 /// Scales raw `DeviceEvent::MouseMotion` `(dx, dy)` into Rune points (`[f32; 2]`).
-#[cfg_attr(target_arch = "wasm32", allow(dead_code))]
 #[inline]
 pub(crate) fn scale_motion(
     dx: f64,

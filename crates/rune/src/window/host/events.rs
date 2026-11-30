@@ -236,15 +236,13 @@ impl Host {
             WakeEvent::FrameSlot(_) => {}
             #[cfg(any(target_os = "windows", target_os = "linux"))]
             WakeEvent::GpuReady(_) => self.gpu_ready(),
-            #[cfg(not(any(target_os = "windows", target_os = "linux")))]
-            WakeEvent::GpuReady(_) => {}
             #[cfg(target_os = "windows")]
             WakeEvent::ResizeSync(_) => self.handle_resize_sync_wake(),
-            #[cfg(not(target_os = "windows"))]
-            WakeEvent::ResizeSync(_) => {}
             #[cfg(all(target_os = "windows", feature = "windows-system-material"))]
             WakeEvent::MaterialPolicyChanged => {}
-            WakeEvent::Reopen | WakeEvent::Turn | WakeEvent::Quit(_) | WakeEvent::QuitRequest | WakeEvent::FileDrop | WakeEvent::LayerPending | WakeEvent::AppColorScheme => {}
+            #[cfg(all(unix, not(target_os = "macos"), not(target_os = "ios"), not(target_os = "android")))]
+            WakeEvent::FileDrop => {}
+            WakeEvent::Reopen | WakeEvent::Turn | WakeEvent::Quit(_) | WakeEvent::QuitRequest | WakeEvent::LayerPending | WakeEvent::AppColorScheme => {}
         }
     }
 

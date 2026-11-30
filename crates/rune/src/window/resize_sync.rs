@@ -77,9 +77,11 @@ pub enum ResizeSync {
 impl ResizeSync {
     /// Environment variable overriding [`App::resize_sync`](crate::App::resize_sync) and
     /// [`WindowSpec::resize_sync`](crate::WindowSpec::resize_sync) without a rebuild.
+    #[cfg(any(test, target_os = "windows"))]
     pub(crate) const ENV_VAR: &str = "RUNE_RESIZE_SYNC";
 
     /// Parses a `RUNE_RESIZE_SYNC` environment value.
+    #[cfg(any(test, target_os = "windows"))]
     pub(crate) fn parse_env(raw: &str) -> Option<Self> {
         let trimmed = raw.trim();
         if trimmed == "1"
@@ -104,12 +106,13 @@ impl ResizeSync {
     /// Resolves the effective mode from this builder value and an optional `RUNE_RESIZE_SYNC`
     /// override. A recognized override wins over `self` (so `0`/`false`/`no`/`off` is an
     /// unconditional kill switch over [`Self::On`]).
+    #[cfg(any(test, target_os = "windows"))]
     pub(crate) fn resolve(self, env: Option<&str>) -> Self {
         env.and_then(Self::parse_env).unwrap_or(self)
     }
 
     /// Effective mode for this window, resolving `RUNE_RESIZE_SYNC` over `self`.
-    #[cfg_attr(not(any(target_os = "windows", test)), allow(dead_code))]
+    #[cfg(any(test, target_os = "windows"))]
     pub(crate) fn effective(self) -> Self {
         self.resolve(crate::env::var(Self::ENV_VAR).as_deref())
     }
@@ -118,7 +121,7 @@ impl ResizeSync {
     ///
     /// Today [`Self::Auto`] resolves to `false`; [`Self::On`] resolves to `true`; [`Self::Off`]
     /// resolves to `false`.
-    #[cfg_attr(not(any(target_os = "windows", test)), allow(dead_code))]
+    #[cfg(any(test, target_os = "windows"))]
     pub(crate) const fn is_enabled(self) -> bool {
         matches!(self, Self::On)
     }

@@ -1,6 +1,8 @@
 #[cfg(test)]
 use crate::compose::Compositor;
-use crate::runtime::{Runtime, RuntimeCore};
+#[cfg(test)]
+use crate::runtime::Runtime;
+use crate::runtime::RuntimeCore;
 
 /// Whether a compositor draws motion of its own (`Compositor::animating`): its window never
 /// rests, and a due timer draws.
@@ -9,13 +11,6 @@ pub(in crate::window) fn composing<S: 'static>(comp: Option<&dyn Compositor<S>>)
     comp.is_some_and(|c| c.animating())
 }
 
-/// Whether a compositor drew anything of its own last frame (`Compositor::draws_own`): only then
-/// does its frame never count as the same as the one before.
-#[cfg(test)]
-#[allow(dead_code)]
-pub(in crate::window) fn composed<S: 'static>(comp: Option<&dyn Compositor<S>>) -> bool {
-    comp.is_some_and(|c| c.draws_own())
-}
 /// What an idle window's last frame drew. A timer that wakes the window builds a frame before
 /// taking a drawable; when it would draw these same pixels, nothing is acquired or presented.
 /// A compositor's frame lets the window rest but never counts as the same: it may draw
@@ -56,8 +51,8 @@ impl Presented {
         idle
     }
 
-    #[cfg_attr(not(test), allow(dead_code))]
     #[inline(always)]
+    #[cfg(test)]
     pub(crate) fn record<S: 'static>(this: &mut Option<Self>, rt: &Runtime<S>, config: &wgpu::SurfaceConfiguration, composed: bool) {
         Self::record_core(this, rt.core(), config, composed);
     }
@@ -83,8 +78,8 @@ impl Presented {
     /// Whether a timer frame `rt` built before taking a drawable can go without one: nothing
     /// moves or waits, no timer wants the display link's next tick (`next_tick`), and it draws
     /// what this frame did.
-    #[cfg_attr(not(test), allow(dead_code))]
     #[inline(always)]
+    #[cfg(test)]
     pub(crate) fn unchanged<S: 'static>(&self, rt: &Runtime<S>, config: &wgpu::SurfaceConfiguration, animating: bool,
         next_tick: Option<crate::time::Instant>) -> bool {
         self.unchanged_core(rt.core(), config, animating, next_tick)

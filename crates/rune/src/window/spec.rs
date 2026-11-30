@@ -503,7 +503,7 @@ impl MacWindowOptions {
 
     /// Returns a copy with portable `exclude_from_capture` taking precedence when set, falling
     /// back to `self.exclude_from_capture` when unset.
-    #[cfg_attr(not(any(target_os = "macos", test)), allow(dead_code))]
+    #[cfg(any(test, target_os = "macos"))]
     pub(crate) fn with_portable_exclude(&self, portable: Option<bool>) -> Self {
         let mut next = self.clone();
         if let Some(exclude) = portable {
@@ -515,7 +515,7 @@ impl MacWindowOptions {
     /// Returns a copy with runtime document state (`Tx::set_represented_file`,
     /// `Tx::set_document_edited`) overlaid when latched, preserving creation-time defaults when
     /// unset.
-    #[cfg_attr(not(any(target_os = "macos", test)), allow(dead_code))]
+    #[cfg(any(test, target_os = "macos"))]
     pub(crate) fn with_runtime_document(
         &self,
         represented_file: Option<&Option<std::path::PathBuf>>,
@@ -565,7 +565,7 @@ pub(crate) fn normalize_represented_file(
 /// Derives a window title from a represented file path without touching the filesystem.
 /// Returns the final path component when available, falling back to the full path string for
 /// root/dot paths, or `None` when empty.
-#[cfg_attr(not(any(target_os = "macos", test)), allow(dead_code))]
+#[cfg(any(test, target_os = "macos"))]
 pub(crate) fn represented_file_title(path: &std::path::Path) -> Option<String> {
     if path.as_os_str().is_empty() {
         return None;
@@ -579,7 +579,7 @@ pub(crate) fn represented_file_title(path: &std::path::Path) -> Option<String> {
 
 /// Whether `path` explicitly indicates a directory via a trailing slash, avoiding filesystem
 /// `stat` calls when constructing `NSURL::fileURLWithPath_isDirectory`.
-#[cfg_attr(not(any(target_os = "macos", test)), allow(dead_code))]
+#[cfg(any(test, target_os = "macos"))]
 pub(crate) fn represented_path_is_dir(path: &std::path::Path) -> bool {
     path.to_string_lossy().ends_with('/')
 }
@@ -680,7 +680,7 @@ impl WindowsWindowOptions {
 
     /// Effective capture exclusion, with portable `exclude_from_capture` taking precedence over
     /// `self.exclude_from_capture` when set.
-    #[cfg_attr(not(any(target_os = "windows", test)), allow(dead_code))]
+    #[cfg(any(test, target_os = "windows"))]
     pub(crate) fn effective_exclude_from_capture(&self, portable: Option<bool>) -> Option<bool> {
         portable.or(self.exclude_from_capture)
     }

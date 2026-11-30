@@ -96,7 +96,7 @@ impl FrameAnim {
 
     /// Moves the whole path by `(dx, dy)`: someone dragged the window mid-flight, and the
     /// size carries on from where they put it.
-    #[cfg_attr(not(target_os = "macos"), allow(dead_code))]
+    #[cfg(any(test, target_os = "macos"))]
     pub fn shift(&mut self, dx: f32, dy: f32) {
         for rect in [&mut self.from, &mut self.to] {
             rect[0] += dx;
@@ -118,7 +118,7 @@ pub(crate) fn snap(rect: [f32; 4], scale: f32) -> [f32; 4] {
 
 /// The drawable size a window takes when its scale changes from `from` to `to` and it keeps its
 /// logical size, rounded as winit rounds it.
-#[cfg_attr(not(target_os = "windows"), allow(dead_code))]
+#[cfg(any(test, target_os = "windows"))]
 pub(crate) fn rescaled(size: (u32, u32), from: f64, to: f64) -> (u32, u32) {
     let scale = |v: u32| (f64::from(v) / from * to).round() as u32;
     (scale(size.0), scale(size.1))
@@ -128,7 +128,7 @@ pub(crate) fn rescaled(size: (u32, u32), from: f64, to: f64) -> (u32, u32) {
 /// `inner_size` is still at `from` because winit resizes it after the event; a maximised or
 /// full-screen window keeps `size` because winit does not resize it and Windows already sent
 /// `Resized` with the new monitor's size.
-#[cfg_attr(not(target_os = "windows"), allow(dead_code))]
+#[cfg(any(test, target_os = "windows"))]
 pub(crate) fn scale_change_size(size: (u32, u32), from: f64, to: f64, maximized: bool, fullscreen: bool) -> (u32, u32) {
     if maximized || fullscreen { size } else { rescaled(size, from, to) }
 }

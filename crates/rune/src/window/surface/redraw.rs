@@ -13,7 +13,6 @@ use std::time::Duration;
 
 /// How long a window's asked-for paint may wait while the loop turns before the loop paints it
 /// itself: about a frame.
-#[cfg_attr(not(target_os = "windows"), allow(dead_code))]
 pub(in crate::window) const STARVE: Duration = Duration::from_millis(16);
 
 /// One window's next frame.
@@ -25,6 +24,7 @@ pub(in crate::window) enum Redraw {
     Asked { at: Instant },
     /// The system was asked for a paint, and a display tick or synchronous draw already drew
     /// that work before `RedrawRequested` arrived (macOS).
+    #[cfg_attr(not(any(test, target_os = "macos")), allow(dead_code))]
     Satisfied,
     /// The window paints, and nothing has asked for another frame since it started.
     Painting,
@@ -41,7 +41,7 @@ pub(in crate::window) enum RedrawEvent {
     Ask(Instant),
     /// A frame drew outside `RedrawRequested` (macOS `DisplayTick` or synchronous resize): an
     /// already-queued `RedrawRequested` is stale unless something asks again.
-    #[cfg_attr(not(any(test, target_os = "macos")), allow(dead_code))]
+    #[cfg(any(test, target_os = "macos"))]
     DrewOutsidePaint,
     /// A paint starts.
     #[cfg(not(target_os = "macos"))]
@@ -75,7 +75,9 @@ impl Redraw {
             (Idle | Satisfied, Ask(now)) => (Asked { at: now }, E::Request),
             #[cfg(any(not(target_os = "macos"), test))]
             (Wants, Ask(now)) => (Asked { at: now }, E::Request),
+            #[cfg(any(test, target_os = "macos"))]
             (Asked { .. }, DrewOutsidePaint) => (Satisfied, E::None),
+            #[cfg(any(test, target_os = "macos"))]
             (state, DrewOutsidePaint) => (state, E::None),
             #[cfg(not(target_os = "macos"))]
             (_, Paint) => (Painting, E::None),
@@ -94,7 +96,7 @@ impl Redraw {
 
     /// Consumes a macOS `RedrawRequested` on entry to `paint`, returning `true` when that
     /// `RedrawRequested` was already satisfied by a prior `DisplayTick` or synchronous draw.
-    #[cfg_attr(not(any(test, target_os = "macos")), allow(dead_code))]
+    #[cfg(any(test, target_os = "macos"))]
     pub(in crate::window) fn take_on_paint(self) -> (Redraw, bool) {
         match self {
             Redraw::Satisfied => (Redraw::Idle, true),

@@ -197,35 +197,29 @@ pub(crate) enum WakeEvent {
     Place(usize, crate::windows::PlaceRequest),
     Frame(usize, crate::window::frame::FrameRequest),
     /// Windows: the window's or an overlay's swap chain can take the frame it waits for (`slot`).
-    #[cfg_attr(not(target_os = "windows"), allow(dead_code))]
     FrameSlot(usize),
     /// The app was reopened (macOS: its Dock icon clicked; Windows: launched again while it
     /// runs, see `single_instance`); for `Windows`, not one host.
-    #[cfg_attr(not(any(target_os = "macos", target_os = "windows")), allow(dead_code))]
     Reopen,
     /// The system asks the app to quit (`crate::quit`): every window's `App::on_quit` runs;
     /// with `true` the session ends now and the windows close.
-    #[cfg_attr(not(target_os = "windows"), allow(dead_code))]
     Quit(bool),
     /// macOS `applicationShouldTerminate:` deferred to `App::on_quit_request` hooks.
     #[cfg(not(target_arch = "wasm32"))]
-    #[cfg_attr(not(target_os = "macos"), allow(dead_code))]
     QuitRequest,
     /// An assistive client asked something of a surface's accessibility tree (`crate::a11y`):
     /// the host answers at the end of the turn this wakes.
-    #[cfg_attr(not(feature = "accessibility"), allow(dead_code))]
     A11y(usize),
     /// A native menu's modal loop holds the event loop: run its idle turn (`Windows::turn`).
-    #[cfg_attr(not(target_os = "windows"), allow(dead_code))]
     Turn,
     /// Windows: the GPU a CPU-drawn window was waiting for is made, or failed (`cpu_frame`).
-    #[cfg_attr(not(any(target_os = "windows", target_os = "linux")), allow(dead_code))]
+    #[cfg(any(target_os = "windows", target_os = "linux"))]
     GpuReady(usize),
     /// Windows: `WM_EXITSIZEMOVE` arrived on a window using `RUNE_RESIZE_SYNC` (`resize_sync`).
-    #[cfg_attr(not(target_os = "windows"), allow(dead_code))]
+    #[cfg(target_os = "windows")]
     ResizeSync(usize),
     /// Wayland: native `wl_data_device` drop events or pipe reads are ready for `Host::flush_files`.
-    #[cfg_attr(not(all(unix, not(target_os = "macos"), not(target_os = "ios"), not(target_os = "android"))), allow(dead_code))]
+    #[cfg(all(unix, not(target_os = "macos"), not(target_os = "ios"), not(target_os = "android")))]
     FileDrop,
     /// Wayland: a live layer surface already has events queued in libwayland from a mid-turn read;
     /// wakes the immediate next turn so `about_to_wait` drains it without entering `ControlFlow::Poll`.
@@ -582,7 +576,11 @@ impl ApplicationHandler<WakeEvent> for Windows {
             let slot = match &event {
                 WakeEvent::DisplayTick(i) | WakeEvent::App(i) | WakeEvent::Live(i) | WakeEvent::Window(i, _) | WakeEvent::Focus(i)
                     | WakeEvent::Position(i, _) | WakeEvent::Level(i, _) | WakeEvent::ExcludeFromCapture(i, _) | WakeEvent::ColorScheme(i, _) | WakeEvent::WindowBackdrop(i, _) | WakeEvent::Place(i, _) | WakeEvent::Frame(i, _)
-                    | WakeEvent::A11y(i) | WakeEvent::FrameSlot(i) | WakeEvent::GpuReady(i) | WakeEvent::ResizeSync(i) => *i,
+                    | WakeEvent::A11y(i) | WakeEvent::FrameSlot(i) => *i,
+                #[cfg(any(target_os = "windows", target_os = "linux"))]
+                WakeEvent::GpuReady(i) => *i,
+                #[cfg(target_os = "windows")]
+                WakeEvent::ResizeSync(i) => *i,
                 WakeEvent::Reopen => {
                     this.reopen(event_loop);
                     this.cleanup(event_loop);
@@ -596,6 +594,7 @@ impl ApplicationHandler<WakeEvent> for Windows {
                 }
                 WakeEvent::QuitRequest => { this.quit_request(event_loop); this.cleanup(event_loop); return; }
                 WakeEvent::Turn => { #[cfg(not(target_arch = "wasm32"))] this.turn(event_loop); return; }
+                #[cfg(all(unix, not(target_os = "macos"), not(target_os = "ios"), not(target_os = "android")))]
                 WakeEvent::FileDrop => return,
                 WakeEvent::AppColorScheme => {
                     for host in this.hosts.iter_mut().flatten() {

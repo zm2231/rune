@@ -49,7 +49,7 @@ pub(crate) enum BackoffEvent {
     Uncovered,
     /// An overlay is shown or uncovered with a wait still set. It stands, so a covered frame's
     /// re-check runs on time, and the occluded wait starts over.
-    #[cfg_attr(target_os = "ios", allow(dead_code))]
+    #[cfg(not(target_os = "ios"))]
     Revealed,
     /// A frame presented: nothing waits, and both waits start over.
     Presented,
@@ -91,6 +91,7 @@ impl Backoff {
                 self.occluded = OCCLUDED_RETRY;
                 Effects::none()
             }
+            #[cfg(not(target_os = "ios"))]
             BackoffEvent::Revealed => {
                 self.occluded = OCCLUDED_RETRY;
                 Effects::none()

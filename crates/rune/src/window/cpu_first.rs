@@ -94,6 +94,7 @@ pub enum CpuFirst {
 
 impl CpuFirst {
     /// Parses a `RUNE_CPU_FIRST` environment or browser-global value.
+    #[cfg(any(test, not(target_vendor = "apple")))]
     pub(crate) fn parse_env(raw: &str) -> Option<Self> {
         let trimmed = raw.trim();
         if trimmed == "0" || trimmed.eq_ignore_ascii_case("off") {
@@ -109,12 +110,13 @@ impl CpuFirst {
 
     /// Resolves the effective mode from this builder value and an optional `RUNE_CPU_FIRST`
     /// override. A recognized override wins over `self`.
+    #[cfg(any(test, not(target_vendor = "apple")))]
     pub(crate) fn resolve(self, env: Option<&str>) -> Self {
         env.and_then(Self::parse_env).unwrap_or(self)
     }
 
     /// Effective mode on desktop, resolving `RUNE_CPU_FIRST` over `self`.
-    #[cfg_attr(not(any(target_os = "windows", target_os = "linux", test)), allow(dead_code))]
+    #[cfg(any(test, target_os = "windows", all(unix, not(target_os = "macos"), not(target_os = "ios"), not(target_os = "android"))))]
     pub(crate) fn effective(self) -> Self {
         self.resolve(crate::env::var("RUNE_CPU_FIRST").as_deref())
     }
@@ -125,7 +127,7 @@ impl CpuFirst {
     /// - `Auto`: opaque, no own GPU, and no live shared GPU (unchanged default).
     /// - `Only`: opaque and no own GPU, even if another window already holds a live GPU.
     /// - `Off`: never opens on the CPU.
-    #[cfg_attr(not(any(target_os = "windows", target_os = "linux", test)), allow(dead_code))]
+    #[cfg(any(test, target_os = "windows", all(unix, not(target_os = "macos"), not(target_os = "ios"), not(target_os = "android"))))]
     pub(crate) const fn opens_on_cpu(self, transparent: bool, has_gpu: bool, live_pool_gpu: bool) -> bool {
         if transparent || has_gpu {
             return false;
@@ -139,13 +141,13 @@ impl CpuFirst {
 
     /// Whether a CPU-opened desktop window should start background GPU handover on idle once its
     /// first frame is ready and any retry backoff has elapsed.
-    #[cfg_attr(not(any(target_os = "windows", target_os = "linux", test)), allow(dead_code))]
+    #[cfg(any(test, target_os = "windows", all(unix, not(target_os = "macos"), not(target_os = "ios"), not(target_os = "android"))))]
     pub(crate) const fn gpu_owed(self, ready_and_due: bool, compositor: bool) -> bool {
         ready_and_due && (compositor || !matches!(self, Self::Only))
     }
 
     #[cfg(not(target_arch = "wasm32"))]
-    #[cfg_attr(not(any(target_os = "windows", target_os = "linux", test)), allow(dead_code))]
+    #[cfg(any(test, not(target_vendor = "apple")))]
     pub(crate) const fn idle_defers_software(self, policy: crate::gpu::fallback::Policy, compositor: bool) -> bool {
         !compositor && matches!(self, Self::Auto) && matches!(policy, crate::gpu::fallback::Policy::Automatic)
     }
@@ -159,7 +161,7 @@ impl CpuFirst {
     /// - Returns `true` only under `CpuFirst::Auto` or `CpuFirst::Only` with `Policy::Automatic`
     ///   on pre-swapchain failures (`SurfaceCreate`, `DeviceCreate`, `SurfaceUnsupported`).
     #[cfg(not(target_arch = "wasm32"))]
-    #[cfg_attr(not(any(target_os = "linux", test)), allow(dead_code))]
+    #[cfg(any(test, all(unix, not(target_os = "macos"), not(target_os = "ios"), not(target_os = "android"))))]
     pub(crate) const fn transparent_gpu_fallback(
         self,
         visible: bool,
@@ -182,7 +184,7 @@ impl CpuFirst {
 
     /// Whether a Linux CPU window whose GPU job permanently failed (`GpuJob::Failed`) should paint
     /// a degradable `NeedsGpu` frame without its GPU-only modifier instead of aborting forever.
-    #[cfg_attr(not(any(target_os = "linux", test)), allow(dead_code))]
+    #[cfg(any(test, all(unix, not(target_os = "macos"), not(target_os = "ios"), not(target_os = "android"))))]
     pub(crate) const fn linux_degraded_when_gpu_failed(
         gpu_failed: bool,
         reason: crate::render::cpu_boot::NeedsGpu,
@@ -194,7 +196,7 @@ impl CpuFirst {
     ///
     /// Document and inline embedded canvases always start on the GPU; full-window apps follow
     /// `self`.
-    #[cfg_attr(not(any(target_arch = "wasm32", test)), allow(dead_code))]
+    #[cfg(any(test, target_arch = "wasm32"))]
     pub(crate) const fn web_start(self, document: bool, embedded: bool) -> WebStart {
         if document || embedded {
             return WebStart::GpuFirst;
@@ -210,8 +212,8 @@ impl CpuFirst {
 /// How a web page's frames start: on the CPU until WebGPU/WebGL2 takes over (a full-window app
 /// under `CpuFirst::Auto`), on the CPU only (`CpuFirst::Only`), or on the GPU from the first
 /// frame (`CpuFirst::Off`, or a document/inline canvas).
-#[cfg_attr(not(any(target_arch = "wasm32", test)), allow(dead_code))]
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[cfg(any(test, target_arch = "wasm32"))]
 pub(crate) enum WebStart {
     GpuFirst,
     CpuFirst,

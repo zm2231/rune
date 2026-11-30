@@ -68,7 +68,6 @@ pub(in crate::window) struct Damage {
     atlas_rasterized: u64,
     scratch: Scratch,
     /// The last change seen, however much was drawn (frame-profile).
-    #[cfg_attr(not(feature = "frame-profile"), allow(dead_code))]
     pub(in crate::window) seen: Option<[u32; 4]>,
 }
 

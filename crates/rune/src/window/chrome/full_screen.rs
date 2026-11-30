@@ -7,7 +7,6 @@
 //! flips `Cx::is_full_screen()` at the `Will*` notifications so custom titlebars adapt before
 //! AppKit's Space animation starts, and reconciles on `Did*` and OS state sync when a
 //! transition settles or fails.
-#![cfg_attr(not(any(test, target_os = "macos")), allow(dead_code))]
 
 use crate::machine::Effects;
 

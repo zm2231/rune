@@ -20,7 +20,7 @@ pub(super) struct FileDrop {
 #[derive(Clone, Debug, PartialEq)]
 pub(crate) enum FileStep {
     Enter(Vec<PathBuf>, Option<(f32, f32)>),
-    #[cfg_attr(not(any(test, target_os = "windows", all(unix, not(target_os = "ios"), not(target_os = "android")))), allow(dead_code))]
+    #[cfg(any(test, not(target_os = "ios")))]
     Move((f32, f32)),
     Drop(Vec<PathBuf>, Option<(f32, f32)>),
     Leave,
@@ -40,7 +40,6 @@ impl FileDrop {
     /// Feeds gathered live file drag/drop steps into `rt` inside a live arrival-time scope so
     /// drop handlers see `Tx::input_time()` and `last_input()` updates. Returns whether any step
     /// queued work for the next frame.
-    #[cfg_attr(target_arch = "wasm32", allow(dead_code))]
     pub(in crate::window) fn dispatch_steps(
         &mut self,
         rt: &mut crate::runtime::RuntimeCore,
@@ -61,6 +60,7 @@ impl FileDrop {
                     rt.drag_files(paths, at);
                     true
                 }
+                #[cfg(any(test, not(target_os = "ios")))]
                 FileStep::Move(p) => rt.drag_files_to(Some(view_at(p))),
                 FileStep::Drop(paths, Some(p)) => { rt.drop_files(paths, Some(view_at(p))); true }
                 FileStep::Drop(paths, None) => {

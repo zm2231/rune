@@ -255,7 +255,7 @@ impl RuntimeCore {
 
     /// The platform lost the release of a held press, so nothing was dropped: a held drag ends
     /// cancelled at (x, y), and any other press is released there.
-    #[cfg_attr(not(target_os = "macos"), allow(dead_code))]
+    #[cfg(any(test, target_os = "macos"))]
     pub(crate) fn pointer_release_lost(&mut self, app: &dyn ViewDriver, x: f32, y: f32) {
         self.pointer.note_button_up(crate::PointerButton::Primary);
         if self.cancel_app_drag_with(false) {

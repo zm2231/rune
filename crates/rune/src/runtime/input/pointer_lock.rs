@@ -637,6 +637,7 @@ impl RuntimeCore {
     /// Marks whether the current host supports pointer lock capture (disabled on iOS, Android,
     /// embedded hosts, and native overlays).
     #[inline]
+    #[cfg(not(target_arch = "wasm32"))]
     pub(crate) fn set_pointer_lock_supported(&mut self, supported: bool) {
         let policy = if supported {
             LockPolicy::default_for_target()

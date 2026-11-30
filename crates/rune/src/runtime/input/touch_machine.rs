@@ -211,6 +211,7 @@ impl TouchState {
     }
 
     #[inline]
+    #[cfg(any(test, target_arch = "wasm32"))]
     pub(super) fn single(&self) -> Option<&Finger> {
         match self {
             Self::Single(f) => Some(f),
@@ -219,6 +220,7 @@ impl TouchState {
     }
 
     #[inline]
+    #[cfg(any(test, target_arch = "wasm32"))]
     pub(super) fn in_menu(&self) -> bool {
         matches!(self, Self::Single(f) if f.mode == Mode::Menu)
     }

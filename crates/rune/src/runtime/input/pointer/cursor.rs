@@ -155,6 +155,7 @@ impl RuntimeCore {
     /// a held press's origin in window points, so a drag that moves its own window still reports
     /// pointer travel in `Drag::dx`/`dy`.
     #[inline]
+    #[cfg(any(test, not(target_arch = "wasm32")))]
     pub(crate) fn window_moved(&mut self, dx: f32, dy: f32) {
         self.pointer.window_moved(dx, dy);
     }

@@ -6,6 +6,7 @@ impl RuntimeCore {
     /// A drag-out the pointer move just delivered asked for. The shell must start the OS
     /// session before returning from that move event.
     /// The drag to start, its rects and press in window points (the view's times its zoom).
+    #[cfg(not(target_arch = "wasm32"))]
     pub(crate) fn take_drag_out(&mut self) -> Option<crate::drag_out::DragOutStart> {
         let k = self.host.zoom();
         self.pointer.drag_out_request.take().map(|s| crate::drag_out::DragOutStart {
@@ -17,6 +18,7 @@ impl RuntimeCore {
     }
 
     /// Where the host reports how a drag-out ended; delivered to `on_drag_end` next frame.
+    #[cfg(not(target_arch = "wasm32"))]
     pub(crate) fn drag_end_sink(&self) -> crate::drag_out::DragEnds { self.pointer.drag_ends.clone() }
     pub(crate) fn drag_ends_pending(&self) -> bool { !self.pointer.drag_ends.borrow().is_empty() || self.has_app_drag_pending() }
 

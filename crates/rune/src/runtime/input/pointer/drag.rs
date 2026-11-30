@@ -57,6 +57,7 @@ impl RuntimeCore {
     }
 
     /// [`Self::cancel_drag`], its last report at `point`, or where the press began.
+    #[cfg(any(test, target_os = "macos"))]
     pub(super) fn cancel_drag_at(&mut self, point: Option<(f32, f32)>) -> bool {
         self.cancel_drag_at_with(point, false)
     }
@@ -130,8 +131,8 @@ impl RuntimeCore {
     }
 
     /// The button is up, so the held press can no longer start a drag-out; it stays a press.
-    #[cfg_attr(not(target_os = "macos"), allow(dead_code))]
     #[inline]
+    #[cfg(not(target_arch = "wasm32"))]
     pub(crate) fn disarm_drag_out(&mut self) {
         self.pointer.disarm_drag_out();
     }
@@ -146,15 +147,19 @@ impl RuntimeCore {
         let Some(i) = self.live_index(&path) else { return false };
         let Some(f) = self.tree.nodes[i].handlers.drag_out.clone() else { return false };
         let Some(item) = f(app.states_ref()).filter(|item| !item.is_empty()) else { return false };
+        #[cfg(not(target_arch = "wasm32"))]
         let n = &self.tree.nodes[i];
         let r = self.paint.drawn.get(i).copied().unwrap_or_else(|| self.target_rect_in_window(i));
+        #[cfg(not(target_arch = "wasm32"))]
         let clip = self.screen_clip_of_parent(n.parent).map(|v| v / self.env.scale);
+        #[cfg(not(target_arch = "wasm32"))]
         let (x0, y0) = (r[0].max(clip[0]), r[1].max(clip[1]));
+        #[cfg(not(target_arch = "wasm32"))]
         let rect = [x0, y0, ((r[0] + r[2]).min(clip[2]) - x0).max(0.0), ((r[1] + r[3]).min(clip[3]) - y0).max(0.0)];
         log_event!(self, "drag-out {path}");
         self.drop_drag_out_request();
         self.frame.queue.push(Action::DragStart(path.clone()));
-        self.pointer.drag_out_request = Some(crate::drag_out::DragOutStart { path, item, rect, bounds: r, press });
+        self.pointer.drag_out_request = Some(crate::drag_out::DragOutStart { path, item, #[cfg(not(target_arch = "wasm32"))] rect, bounds: r, press });
         self.drop_press();
         self.pointer_leave();
         true

@@ -63,8 +63,8 @@ pub(super) const fn outside_secondary_policy(
 
 impl capture::PointerState {
     /// The secondary press went to the browser's own menu: its release opens none of Rune's.
-    #[cfg_attr(not(target_arch = "wasm32"), allow(dead_code))]
     #[inline]
+    #[cfg(target_arch = "wasm32")]
     pub(in crate::runtime) fn abandon_secondary(&mut self) {
         self.clear_secondary();
         self.note_button_up(crate::PointerButton::Secondary);
@@ -271,7 +271,7 @@ impl RuntimeCore {
     /// What the secondary press being held is on, for a browser that shows its own context
     /// menu: `"app"` when an element's menu or a link's takes it (Rune draws that), `"field"` on
     /// a text field, `"text"` on selectable text alone, `""` on nothing of Rune's.
-    #[cfg_attr(not(target_arch = "wasm32"), allow(dead_code))]
+    #[cfg(any(test, target_arch = "wasm32"))]
     pub(crate) fn secondary_claim(&self) -> &'static str {
         if self.pointer.press.held().is_some_and(|h| h.button == crate::PointerButton::Secondary) {
             return "app";
@@ -305,7 +305,7 @@ impl RuntimeCore {
     }
 
     /// The pointer is over a word field `path`'s spell checker marks.
-    #[cfg_attr(not(target_arch = "wasm32"), allow(dead_code))]
+    #[cfg(any(test, target_arch = "wasm32"))]
     fn on_misspelled_word(&self, path: &str) -> bool {
         let Some(i) = self.live(path) else { return false };
         let n = &self.tree.nodes[i];
@@ -317,8 +317,8 @@ impl RuntimeCore {
     }
 
     /// The secondary press went to the browser's own menu: its release opens none of Rune's.
-    #[cfg_attr(not(target_arch = "wasm32"), allow(dead_code))]
     #[inline]
+    #[cfg(target_arch = "wasm32")]
     pub(crate) fn secondary_abandon(&mut self) {
         self.pointer.abandon_secondary();
     }

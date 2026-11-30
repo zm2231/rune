@@ -5,7 +5,8 @@
 //! timed from the first show): each present and the rectangles it names, when the GPU finishes
 //! it, each wait for the compositor to take a window's last frame and how it came back, so a
 //! window whose frames stop shows where they stop, and when the GPU was seen to finish the frame
-//! a new window is ready with.
+//! a new window is ready with. `rune-gpu` lines log which adapters DXGI lists and which one each
+//! window's device is on, and each step that decides whether a window goes to the GPU.
 
 use std::cell::Cell;
 use std::sync::OnceLock;
@@ -157,6 +158,46 @@ pub(crate) fn frame_take(window: &winit::window::Window, take: Take) {
         Take::Later => "waits for the compositor to take the last frame",
     };
     frame_line(window_id(window), what);
+}
+
+fn gpu_line(hwnd: usize, what: &str) {
+    let now = crate::time::now();
+    eprintln!("rune-gpu {hwnd:#x} t={:.3}s {what}", now.saturating_duration_since(origin()).as_secs_f64());
+}
+
+/// Logs, once a process and on a thread of its own, every adapter DXGI lists: its description,
+/// ids and flags.
+fn gpu_adapters() {
+    static LOGGED: OnceLock<()> = OnceLock::new();
+    LOGGED.get_or_init(|| {
+        let spawned = std::thread::Builder::new().name("rune-cloak-log".into()).spawn(|| match crate::gpu::pick::dxgi_adapters() {
+            None => gpu_line(0, "dxgi: no factory"),
+            Some(adapters) => {
+                for (i, a) in adapters.iter().enumerate() {
+                    gpu_line(0, &format!(
+                        "dxgi adapter {i}: {:?} {:04x}:{:04x} subsys {:#010x} flags {:#x} software flag {}",
+                        a.description, a.vendor, a.device, a.subsys, a.flags, if a.software() { "set" } else { "not set" },
+                    ));
+                }
+            }
+        });
+        if spawned.is_err() { gpu_line(0, "dxgi: no thread to list the adapters on"); }
+    });
+}
+
+/// Logs a step of a window's way to the GPU (`what`) for the window `hwnd` names; neither is
+/// asked unless the log is on.
+pub(crate) fn gpu_step(hwnd: impl FnOnce() -> usize, what: impl FnOnce() -> String) {
+    if on() { gpu_line(hwnd(), &what()); }
+}
+
+/// Logs the adapter a window's device is on (`what` says which device), as wgpu describes it,
+/// with every adapter DXGI lists the first time.
+pub(crate) fn gpu_device(hwnd: impl FnOnce() -> usize, what: &str, adapter: &wgpu::Adapter) {
+    if !on() { return; }
+    gpu_adapters();
+    let info = adapter.get_info();
+    gpu_line(hwnd(), &format!("{what}: {:?} {:04x}:{:04x} wgpu {:?}", info.name, info.vendor, info.device, info.device_type));
 }
 
 /// Logs how a window's wait for the compositor came back.

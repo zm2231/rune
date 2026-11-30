@@ -281,13 +281,21 @@ impl Host {
         if self.poll_gpu_loss() { return; }
         let now = crate::time::now();
         let due = self.win.as_ref().is_some_and(|w| matches!(w.native.mode, SurfaceMode::Cpu { job: GpuJob::Waiting { retry_at, .. }, .. } if retry_at.is_none_or(|at| at <= now)) && w.first_frame.ready());
-        match idle_handover_action(
+        let mut probed = None;
+        let action = idle_handover_action(
             self.effective_cpu_first(),
             crate::gpu::pick::env_policy(),
             due,
             self.app.has_compositor(),
-            crate::gpu::pick::dxgi_has_hardware_adapter,
-        ) {
+            || *probed.insert(crate::gpu::pick::dxgi_has_hardware_adapter()),
+        );
+        if action != IdleHandover::Skip {
+            crate::platform::win32::gpu_step(|| self.hwnd_id(), || {
+                let probe = probed.map_or_else(|| "not asked".to_owned(), |p| format!("{p:?}"));
+                format!("idle hand-over: {action:?}, {:?} {:?}, dxgi hardware adapter {probe}", self.effective_cpu_first(), crate::gpu::pick::env_policy())
+            });
+        }
+        match action {
             IdleHandover::Skip => {}
             IdleHandover::DeferSoftware => {
                 if let Some(w) = self.win.as_mut()
@@ -299,6 +307,11 @@ impl Host {
             }
             IdleHandover::Start { defer_software } => self.start_gpu_with(true, false, defer_software),
         }
+    }
+
+    /// The window's HWND as a number, for `RUNE_CLOAK_LOG` lines; 0 without one.
+    fn hwnd_id(&self) -> usize {
+        self.win.as_ref().and_then(|w| crate::platform::win32::hwnd(&w.window)).map_or(0, |h| h as usize)
     }
 
     /// Whether the GPU is due to start now (`cpu_idle`).
@@ -341,6 +354,7 @@ impl Host {
             self.native_handle.send(WakeEvent::GpuReady);
         }
         if should_start {
+            crate::platform::win32::gpu_step(|| self.hwnd_id(), || "a frame needs the GPU: starts it, software allowed".to_owned());
             self.start_gpu_with(false, true, false);
         }
     }
@@ -809,6 +823,7 @@ fn prepare(hwnd: isize, size: (u32, u32), srgb: bool, features: wgpu::Features, 
         renderer.attach_gpu(gpu);
         Ok(SetupOutcome::Ready(Box::new((config, renderer))))
     };
+    let on_shared = shared.is_some();
     let setup = match shared {
         Some(gpu) => make_surface(&gpu.instance)
             .map_err(|message| SurfaceSetupError { kind: rune_gpu::fallback::Failure::SurfaceCreate, message })
@@ -822,9 +837,11 @@ fn prepare(hwnd: isize, size: (u32, u32), srgb: bool, features: wgpu::Features, 
         Ok(res) => res,
         Err(error) => return PrepareOutcome::Failed(error),
     };
+    crate::platform::win32::gpu_device(|| hwnd as usize, if on_shared { "hand-over on the app's device" } else { "hand-over on its own device" }, &gpu.adapter);
     let (config, mut renderer) = match outcome {
         SetupOutcome::Ready(ready) => *ready,
         SetupOutcome::SoftwareDeferred => {
+            crate::platform::win32::gpu_step(|| hwnd as usize, || "hand-over: a software adapter, deferred".to_owned());
             drop((surface, gpu, handover));
             return PrepareOutcome::SoftwareDeferred;
         }

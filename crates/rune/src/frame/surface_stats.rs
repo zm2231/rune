@@ -214,7 +214,7 @@ impl SurfaceMeter {
     }
 
     pub(crate) fn shared(&self) -> Arc<Mutex<SurfaceStats>> { self.shared.clone() }
-    #[cfg_attr(not(any(test, target_os = "macos")), allow(dead_code))]
+    #[cfg(any(test, target_os = "macos"))]
     pub(crate) fn totals(&self) -> SurfaceCounts { self.totals }
 
     /// A redraw. `paced` when a display tick or vsync paces it; otherwise it's unpaced unless
@@ -240,7 +240,6 @@ impl SurfaceMeter {
         self.tick(crate::time::now());
     }
 
-    #[cfg_attr(not(target_os = "macos"), allow(dead_code))]
     pub(crate) fn skipped(&mut self) {
         self.totals.skipped += 1;
         self.tick(crate::time::now());

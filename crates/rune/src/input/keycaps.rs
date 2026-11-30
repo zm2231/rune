@@ -13,15 +13,21 @@ use crate::runtime::{Cx, Env, Runtime};
 use crate::{Color, Transition, oklcha};
 
 /// Typing within this many seconds of the last key joins its cap.
+#[cfg(any(debug_assertions, feature = "keys-overlay"))]
 const BURST: f64 = 1.0;
 /// A cap stays this long after its last key, then fades out.
+#[cfg(any(debug_assertions, feature = "keys-overlay"))]
 const HOLD: f64 = 1.5;
 /// Caps on screen at once; older ones leave early.
+#[cfg(any(debug_assertions, feature = "keys-overlay"))]
 const SHOWN: usize = 3;
 /// Typed characters a cap shows before eliding the oldest.
+#[cfg(any(debug_assertions, feature = "keys-overlay"))]
 const TYPED: usize = 24;
 /// A ripple holds this long before it expands and fades.
+#[cfg(any(debug_assertions, feature = "keys-overlay"))]
 const RIPPLE: f64 = 0.12;
+#[cfg(any(debug_assertions, feature = "keys-overlay"))]
 const MARGIN: f32 = 24.0;
 
 /// Where the caps sit.
@@ -51,6 +57,7 @@ impl Corner {
 }
 
 /// One keycap: a burst of typing, or a chord with its repeat count.
+#[cfg(any(debug_assertions, feature = "keys-overlay"))]
 #[derive(Clone, Debug, PartialEq)]
 pub(crate) struct Cap {
     pub id: u64,
@@ -60,6 +67,7 @@ pub(crate) struct Cap {
     last: f64,
 }
 
+#[cfg(any(debug_assertions, feature = "keys-overlay"))]
 impl Cap {
     pub(crate) fn label(&self) -> String {
         if self.typing {
@@ -73,12 +81,14 @@ impl Cap {
 }
 
 /// Groups key presses into caps.
+#[cfg(any(debug_assertions, feature = "keys-overlay"))]
 #[derive(Default)]
 pub(crate) struct Keycaps {
     caps: Vec<Cap>,
     next: u64,
 }
 
+#[cfg(any(debug_assertions, feature = "keys-overlay"))]
 impl Keycaps {
     /// A logical key from the script.
     pub(crate) fn key(&mut self, t: f64, ev: &KeyEvent) {
@@ -117,6 +127,7 @@ impl Keycaps {
 }
 
 /// The cap text for a key, and whether it is plain typing (no ⌘, ⌃ or ⌥).
+#[cfg(any(debug_assertions, feature = "keys-overlay"))]
 fn key_label(ev: &KeyEvent) -> (String, bool) {
     let m = ev.mods;
     let chord = m.cmd || m.ctrl || m.alt || m.logo;

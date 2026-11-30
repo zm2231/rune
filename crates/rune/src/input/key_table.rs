@@ -200,6 +200,7 @@ fn held_mod_specs(m: Mods) -> impl Iterator<Item = &'static ModSpec> {
 
 /// Apple's order: Control, Option, Shift, Command (`⌃⌥⇧⌘`), for the `--keys` overlay.
 /// `cmd` folds into Control off macOS and Command on macOS.
+#[cfg(any(debug_assertions, feature = "keys-overlay"))]
 pub(crate) fn modifier_glyphs(m: Mods) -> String {
     held_mod_specs(m).map(|s| s.glyph).collect()
 }
@@ -280,11 +281,13 @@ pub(crate) fn shortcut_named_label(name: &str) -> Option<String> {
 }
 
 /// Compact cap glyph for a named `Key` in the `--keys` overlay.
+#[cfg(any(debug_assertions, feature = "keys-overlay"))]
 pub(crate) fn overlay_key_label(key: &Key) -> Option<&'static str> {
     NAMED_KEYS.iter().find(|k| k.key == *key).map(|k| k.overlay_label)
 }
 
 /// Compact cap label for a `Shortcut`'s stable lowercase key name in the `--keys` overlay.
+#[cfg(any(debug_assertions, feature = "keys-overlay"))]
 pub(crate) fn overlay_named_label(name: &str) -> String {
     if name == "space" { return "␣".to_owned(); }
     if let Some(spec) = named_by_alias(name) { return spec.overlay_label.to_owned(); }
@@ -345,6 +348,7 @@ pub(crate) fn capital_keycap(label: &str) -> String {
 
 /// Title-cases a keycap label ("k" → "K", "capslock" → "Capslock", "SPACE" → "Space"),
 /// leaving characters whose capital doesn't roundtrip ("ß", Turkish "ı") as typed.
+#[cfg(any(debug_assertions, feature = "keys-overlay"))]
 pub(crate) fn title_case(name: &str) -> String {
     let mut chars = name.chars();
     let Some(first) = chars.next() else { return String::new() };

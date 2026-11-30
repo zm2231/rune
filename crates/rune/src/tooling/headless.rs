@@ -17,6 +17,7 @@ mod clip;
 mod chrome;
 #[path = "headless/frame.rs"]
 mod frame;
+#[cfg(any(feature = "tooling", debug_assertions))]
 #[path = "headless/shared.rs"]
 mod shared;
 #[path = "headless/timeline.rs"]

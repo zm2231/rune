@@ -92,7 +92,8 @@ impl Cloak {
     }
 
     /// Moves a held cloak's deadline, as when making the GPU took part of it.
-    pub(crate) fn extend(&self, until: Instant) {
+    pub(crate) fn extend(&self, window: &winit::window::Window, until: Instant) {
+        self.trace.step(id(window), "its GPU is made");
         self.state.set(self.state.get().step(CloakEvent::Extend { until }).0);
     }
 

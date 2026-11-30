@@ -1,8 +1,9 @@
-//! `RUNE_CLOAK_LOG=1`: each step of a window's way on screen, on stderr, timed from the show:
-//! the show, each frame it presents, when the GPU finishes them, when the compositor takes one
+//! `RUNE_CLOAK_LOG=1`: each step of a window's way on screen, on stderr, timed from the process's
+//! start (`t=`, the clock launch marks use) and from the show (`+`): the show, when its GPU is
+//! made, each frame it presents, when the GPU finishes them, when the compositor takes one
 //! with DWM's composition count then, the uncloak and why, and the first presents after it with
 //! when the GPU finished each. Every window's frames are logged with them (`rune-frame` lines,
-//! timed from the first show): each present and the rectangles it names, when the GPU finishes
+//! timed from the process's start): each present and the rectangles it names, when the GPU finishes
 //! it, each wait for the compositor to take a window's last frame and how it came back, so a
 //! window whose frames stop shows where they stop, and when the GPU was seen to finish the frame
 //! a new window is ready with.
@@ -25,9 +26,14 @@ pub(crate) fn on() -> bool {
     *ON.get_or_init(|| std::env::var_os("RUNE_CLOAK_LOG").is_some_and(|v| v != "0"))
 }
 
+/// When the process started, so lines line up with launch marks and an app's own timings
+/// (`rune::process_age`).
 fn origin() -> Instant {
     static ORIGIN: OnceLock<Instant> = OnceLock::new();
-    *ORIGIN.get_or_init(crate::time::now)
+    *ORIGIN.get_or_init(|| {
+        let now = crate::time::now();
+        crate::tooling::process_age().and_then(|age| now.checked_sub(age)).unwrap_or(now)
+    })
 }
 
 /// One window's show cycle, as logged.

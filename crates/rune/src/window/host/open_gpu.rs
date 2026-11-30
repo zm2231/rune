@@ -392,7 +392,7 @@ impl Host {
         };
         // Making the GPU and surface took part of the cloak's wait; the frame gets all of it.
         #[cfg(target_os = "windows")]
-        cloak.extend(crate::time::now() + win::READY_FALLBACK);
+        cloak.extend(&window, crate::time::now() + win::READY_FALLBACK);
         #[cfg(target_os = "windows")]
         let native = {
             let mode = match dcomp_handover {

@@ -141,6 +141,28 @@ impl Host {
         self.reveal(event_loop, Reveal::Cached, None);
     }
 
+    /// When the window's check is due at `now`, asks without waiting whether the GPU finished the
+    /// frame the window waits on (`FirstFrame::check_at`); the same turn lands a finished one as
+    /// it ends (`first_frame_ready`).
+    pub(in crate::window) fn check_first_frame(&mut self, now: Instant) {
+        let Some(w) = &mut self.win else { return };
+        if !w.first_frame.check_at().is_some_and(|at| at <= now) { return; }
+        let Some((gpu, _)) = self.gpu.as_ref().filter(|(gpu, _)| !gpu.is_lost()) else {
+            w.first_frame.lost();
+            return;
+        };
+        let polled = rune_gpu::health::poll(&gpu.device, wgpu::PollType::Poll);
+        if polled.is_err() || gpu.is_lost() {
+            w.first_frame.lost();
+            return;
+        }
+        if w.first_frame.check(&w.first_finished, now) {
+            crate::marks::mark("frame.first.gpu_done");
+            #[cfg(target_os = "windows")]
+            crate::platform::win32::unidle_d3d_threads_soon();
+        }
+    }
+
     pub(in crate::window) fn first_frame_ready(&mut self, event_loop: &ActiveEventLoop) {
         let Some(w) = &mut self.win else { return };
         if !w.first_frame.pending() {

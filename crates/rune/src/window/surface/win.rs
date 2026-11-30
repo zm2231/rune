@@ -9,7 +9,7 @@ use super::*;
 use crate::frame::surface_stats::Pacing;
 use crate::render::Gpu;
 use crate::time::Instant;
-use crate::window::state::FirstFrame;
+use crate::window::state::{FinishedFlag, FirstFrame};
 #[cfg(target_os = "windows")]
 use crate::window::win32::covered_draw::CoveredDraw;
 
@@ -139,6 +139,8 @@ pub(in crate::window) struct Win {
     #[cfg_attr(target_os = "ios", allow(dead_code))]
     pub(in crate::window) native: Native,
     pub(in crate::window) first_frame: FirstFrame,
+    /// What the GPU says when it finishes a frame `first_frame` waits on.
+    pub(in crate::window) first_finished: FinishedFlag,
     /// The surface it draws into. None only while `Host::reattach` replaces it: the old surface
     /// has to go before the new one is made (a DX12 surface takes the window's one
     /// DirectComposition target, `Dx12SwapchainKind::DxgiFromVisual`) and before the device it

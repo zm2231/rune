@@ -619,6 +619,7 @@ pub(super) fn submit_and_present_window(
         let hz = super::draw::display_hz(l);
         *drawable = l.native.dxgi_present.record_present(surface, crate::time::now(), hz);
     }
+    #[cfg(target_os = "windows")]
     let mut idle_wait = FrameIdleWait::default();
     // A swap chain made again on a handed-over window's visual takes over now (`cpu_frame`).
     #[cfg(target_os = "windows")]
@@ -651,16 +652,8 @@ pub(super) fn submit_and_present_window(
             l.first_frame.gpu_done();
             gpu.queue.on_submitted_work_done(|| crate::marks::mark("frame.first.gpu_done"));
         }
-    } else if !l.first_frame.ready()
-        && idle_wait.wait_live(
-            || rune_gpu::health::poll(&gpu.device, wgpu::PollType::wait_indefinitely()),
-            || gpu.is_lost(),
-        )
-    {
-        l.first_frame.gpu_done();
-        crate::marks::mark("frame.first.gpu_done");
-        #[cfg(target_os = "windows")]
-        crate::platform::win32::unidle_d3d_threads_soon();
+    } else if !l.first_frame.ready() && !gpu.is_lost() {
+        l.first_frame.presented(crate::time::now(), &gpu.queue, &l.first_finished);
     }
     // The window shows once the GPU has finished a frame matching its current size.
     #[cfg(target_os = "windows")]
@@ -710,11 +703,13 @@ pub(super) fn submit_and_present_window(
 
 /// Per-frame memo of a synchronous `PollType::wait_indefinitely()` drain after submit/present so
 /// sequential post-present gates poll the device at most once in the same frame.
+#[cfg(any(target_os = "windows", test))]
 #[derive(Default)]
 pub(super) struct FrameIdleWait {
     polled_ok: Option<bool>,
 }
 
+#[cfg(any(target_os = "windows", test))]
 impl FrameIdleWait {
     pub(super) fn wait_live(
         &mut self,
@@ -728,6 +723,7 @@ impl FrameIdleWait {
 
 /// Whether a rebinding DirectComposition swap chain's first frame finished on a live device and
 /// may be committed over the window's previous content.
+#[cfg(any(target_os = "windows", test))]
 pub(super) fn should_commit_rebind(
     polled: &Result<wgpu::PollStatus, rune_gpu::health::PollFailed>,
     lost: bool,

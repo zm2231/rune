@@ -21,7 +21,7 @@ pub(in crate::window) mod sight;
 pub(in crate::window) mod wake;
 
 #[cfg(not(target_arch = "wasm32"))]
-pub(in crate::window) use first_frame::FirstFrame;
+pub(in crate::window) use first_frame::{FinishedFlag, FirstFrame};
 #[cfg(not(target_arch = "wasm32"))]
 pub(crate) use hold::{FrameHoldEffect, FrameHoldEvent, FrameHoldState, HoldFacts};
 pub(crate) use life::Life;

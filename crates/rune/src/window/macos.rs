@@ -276,6 +276,7 @@ mod live {
                 a11y,
                 native,
                 first_frame,
+                first_finished: Default::default(),
                 surface: None,
                 config,
                 surface_ok: true,

@@ -9,15 +9,28 @@
 //! GPU frame completes later. `on_ready` runs at the first frame, or at its fallback when there is
 //! none to wait for: the window is covered, occluded or hidden, or no frame came within
 //! `READY_FALLBACK` of opening.
+//!
+//! A presented frame counts once the GPU has finished it. The UI thread doesn't wait for that:
+//! the device is shared, so on a software adapter another window's queued work can hold it for
+//! seconds. The frame is `Finishing` while the GPU works, and the host asks, without waiting,
+//! whether the GPU got to it (`FinishedFlag`), sooner at first and then less often.
 
+use std::sync::Arc;
+use std::sync::atomic::{AtomicU32, Ordering};
 use std::time::Duration;
 
-use crate::machine::Effects;
+use crate::machine::{Attempt, Effects, Seq};
 use crate::time::Instant;
 
 /// How long a hidden frame may prepare before the reveal shows the cached one (a launcher's
 /// first frame reports instead).
 const PREPARE_FOR: Duration = Duration::from_secs(2);
+
+/// How soon the host first asks whether the GPU finished a presented frame.
+const FIRST_CHECK: Duration = Duration::from_millis(4);
+
+/// How long it waits between asks at most, while the GPU stays busy.
+const MAX_CHECK: Duration = Duration::from_millis(64);
 
 /// Whether a completed frame holds the window's current state.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -26,6 +39,11 @@ pub(super) enum Frame {
     Stale,
     /// A hidden frame is being prepared: tried again at `retry`, given up at `until`.
     Preparing { retry: Instant, until: Instant },
+    /// A frame of the current state was presented, and the GPU hasn't been seen to finish it:
+    /// `attempt` names it, `check` is when the host asks again and `wait` how long it waited
+    /// last. `preparing` is the preparation it belongs to, whose give-up still holds, but whose
+    /// retries don't draw while the GPU works on the frame.
+    Finishing { attempt: Attempt, check: Instant, wait: Duration, preparing: Option<(Instant, Instant)> },
     /// The GPU finished a frame of the current state. `preparing` is the preparation it ended,
     /// until the host lands the frame (`Complete`).
     Drawn { preparing: Option<(Instant, Instant)> },
@@ -59,11 +77,18 @@ pub(in crate::window) struct FirstFrame {
     reveal: Reveal,
     notice: Notice,
     on_ready: OnReady,
+    attempts: Seq,
 }
 
 impl Default for FirstFrame {
     fn default() -> Self {
-        FirstFrame { frame: Frame::Stale, reveal: Reveal::Idle, notice: Notice::Owed, on_ready: OnReady::Waiting { fallback: None } }
+        FirstFrame {
+            frame: Frame::Stale,
+            reveal: Reveal::Idle,
+            notice: Notice::Owed,
+            on_ready: OnReady::Waiting { fallback: None },
+            attempts: Seq::default(),
+        }
     }
 }
 
@@ -79,6 +104,14 @@ pub(super) enum FirstFrameEvent {
     Hide,
     /// The preparation's give-up time passed.
     Expire,
+    /// A frame of the current state was presented at `now`; the host doesn't know whether the
+    /// GPU finished it.
+    Presented { now: Instant },
+    /// The host asked at `now` whether the GPU finished the presented frame: `finished` is the
+    /// latest attempt it finished, which finishes every earlier one too.
+    Checked { finished: Attempt, now: Instant },
+    /// The presented frame won't finish: the device was lost.
+    Lost,
     /// The GPU finished a frame.
     GpuDone,
     /// The host lands the finished frame.
@@ -97,6 +130,9 @@ pub(super) enum FirstFrameEffect {
     Show,
     /// Run `on_ready`.
     RunOnReady,
+    /// Ask the GPU to say when it finishes the frame just presented, as `attempt`
+    /// (`FinishedFlag::arm`).
+    Ask { attempt: Attempt },
 }
 
 impl FirstFrame {
@@ -112,6 +148,7 @@ impl FirstFrame {
                 let preparing = (now, now + PREPARE_FOR);
                 self.frame = match self.frame {
                     Frame::Drawn { .. } => Frame::Drawn { preparing: Some(preparing) },
+                    Frame::Finishing { attempt, check, wait, .. } => Frame::Finishing { attempt, check, wait, preparing: Some(preparing) },
                     Frame::Stale | Frame::Preparing { .. } => Frame::Preparing { retry: preparing.0, until: preparing.1 },
                 };
                 Effects::none()
@@ -120,6 +157,7 @@ impl FirstFrame {
                 self.frame = match self.frame {
                     Frame::Preparing { until, .. } => Frame::Preparing { retry, until },
                     Frame::Drawn { preparing: Some((_, until)) } => Frame::Drawn { preparing: Some((retry, until)) },
+                    Frame::Finishing { attempt, check, wait, preparing: Some((_, until)) } => Frame::Finishing { attempt, check, wait, preparing: Some((retry, until)) },
                     frame => frame,
                 };
                 Effects::none()
@@ -142,19 +180,45 @@ impl FirstFrame {
                 // The first frame stays hidden (the host reports it); a refresh reveals the
                 // cached frame rather than nothing.
                 self.frame = match self.frame {
-                    Frame::Preparing { .. } => Frame::Stale,
+                    Frame::Preparing { .. } | Frame::Finishing { preparing: Some(_), .. } => Frame::Stale,
                     Frame::Drawn { .. } => Frame::Drawn { preparing: None },
-                    Frame::Stale => Frame::Stale,
+                    frame @ (Frame::Stale | Frame::Finishing { preparing: None, .. }) => frame,
                 };
                 if self.notice == Notice::Owed { return Effects::none(); }
                 self.frame = Frame::Drawn { preparing: None };
                 self.take_reveal()
             }
+            FirstFrameEvent::Presented { now } => {
+                let preparing = match self.frame {
+                    Frame::Stale => None,
+                    Frame::Preparing { retry, until } => Some((retry, until)),
+                    Frame::Finishing { .. } | Frame::Drawn { .. } => return Effects::none(),
+                };
+                let attempt = self.attempts.next();
+                self.frame = Frame::Finishing { attempt, check: now + FIRST_CHECK, wait: FIRST_CHECK, preparing };
+                Effects::one(Ask { attempt })
+            }
+            FirstFrameEvent::Checked { finished, now } => {
+                self.frame = match self.frame {
+                    Frame::Finishing { attempt, preparing, .. } if finished >= attempt => Frame::Drawn { preparing },
+                    Frame::Finishing { attempt, wait, preparing, .. } => {
+                        let wait = (wait * 2).min(MAX_CHECK);
+                        Frame::Finishing { attempt, check: now + wait, wait, preparing }
+                    }
+                    frame => frame,
+                };
+                Effects::none()
+            }
+            FirstFrameEvent::Lost => {
+                self.unready();
+                Effects::none()
+            }
             FirstFrameEvent::GpuDone => {
                 self.frame = match self.frame {
                     Frame::Stale => Frame::Drawn { preparing: None },
                     Frame::Preparing { retry, until } => Frame::Drawn { preparing: Some((retry, until)) },
-                    drawn => drawn,
+                    Frame::Finishing { preparing, .. } => Frame::Drawn { preparing },
+                    drawn @ Frame::Drawn { .. } => drawn,
                 };
                 Effects::none()
             }
@@ -182,7 +246,8 @@ impl FirstFrame {
     fn unready(&mut self) {
         self.frame = match self.frame {
             Frame::Drawn { preparing: Some((retry, until)) } => Frame::Preparing { retry, until },
-            Frame::Drawn { preparing: None } => Frame::Stale,
+            Frame::Drawn { preparing: None } | Frame::Finishing { preparing: None, .. } => Frame::Stale,
+            Frame::Finishing { preparing: Some((retry, until)), .. } => Frame::Preparing { retry, until },
             frame => frame,
         };
     }
@@ -203,7 +268,15 @@ impl FirstFrame {
         match self.frame {
             Frame::Stale => None,
             Frame::Preparing { retry, until } => Some((retry, until)),
+            Frame::Finishing { preparing, .. } => preparing.map(|(_, until)| (until, until)),
             Frame::Drawn { preparing } => preparing,
+        }
+    }
+    /// When the host next asks whether the GPU finished the presented frame (`check`).
+    pub(in crate::window) fn check_at(&self) -> Option<Instant> {
+        match self.frame {
+            Frame::Finishing { check, .. } => Some(check),
+            Frame::Stale | Frame::Preparing { .. } | Frame::Drawn { .. } => None,
         }
     }
     /// A reveal waits for the frame.
@@ -244,6 +317,22 @@ impl FirstFrame {
     pub(in crate::window) fn retry_at(&mut self, retry: Instant) { self.step(FirstFrameEvent::Retry { retry }); }
     /// The GPU finished the frame it presents.
     pub(in crate::window) fn gpu_done(&mut self) { self.step(FirstFrameEvent::GpuDone); }
+    /// A frame of the current state was presented at `now`, and the GPU may still be working on
+    /// it: arms `finished` for it when it is the one the window waits on.
+    pub(in crate::window) fn presented(&mut self, now: Instant, queue: &wgpu::Queue, finished: &FinishedFlag) {
+        for effect in self.step(FirstFrameEvent::Presented { now }) {
+            if let FirstFrameEffect::Ask { attempt } = effect { finished.arm(queue, attempt); }
+        }
+    }
+    /// The host asked at `now` whether the GPU finished the presented frame: true when it had,
+    /// and the window has its frame.
+    pub(in crate::window) fn check(&mut self, finished: &FinishedFlag, now: Instant) -> bool {
+        let finishing = matches!(self.frame, Frame::Finishing { .. });
+        self.step(FirstFrameEvent::Checked { finished: finished.latest(), now });
+        finishing && self.ready()
+    }
+    /// The device was lost before the GPU finished the presented frame: a later one draws it.
+    pub(in crate::window) fn lost(&mut self) { self.step(FirstFrameEvent::Lost); }
     /// The first frame was reported.
     pub(in crate::window) fn notify(&mut self) { self.step(FirstFrameEvent::Notified); }
     /// Hidden frames settle, except the refresh a reveal waits on: its new motion runs on.
@@ -252,9 +341,32 @@ impl FirstFrame {
     pub(in crate::window) fn pending(&self) -> bool { self.ready() && (!self.notified() || self.revealing()) }
     pub(in crate::window) fn complete(&mut self) -> bool { Self::shows(self.step(FirstFrameEvent::Complete)) }
 
+    /// The GPU is working on a presented frame the window waits on.
+    #[cfg(test)]
+    pub(in crate::window) fn finishing(&self) -> bool { matches!(self.frame, Frame::Finishing { .. }) }
+
     /// A launcher whose first frame has completed and been reported.
     #[cfg(test)]
     pub(in crate::window) fn drawn_notified() -> Self {
         FirstFrame { frame: Frame::Drawn { preparing: None }, notice: Notice::Sent, ..FirstFrame::default() }
     }
 }
+
+/// The latest attempt the GPU finished, set from whichever thread polls the device when it
+/// finishes a frame the window waits on (`FirstFrameEffect::Ask`).
+#[derive(Clone, Default)]
+pub(in crate::window) struct FinishedFlag(Arc<AtomicU32>);
+
+impl FinishedFlag {
+    /// The GPU sets the flag to `attempt` once it finishes the work submitted so far.
+    fn arm(&self, queue: &wgpu::Queue, attempt: Attempt) {
+        let finished = self.0.clone();
+        queue.on_submitted_work_done(move || { finished.fetch_max(attempt.0, Ordering::Release); });
+    }
+
+    fn latest(&self) -> Attempt { Attempt(self.0.load(Ordering::Acquire)) }
+}
+
+#[cfg(test)]
+#[path = "first_frame_tests.rs"]
+mod tests;

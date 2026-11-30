@@ -265,10 +265,10 @@ fn opaque_second_window_ignores_software_gpu_in_pool_under_auto_automatic() {
     // gpu_pool with WARP (DeviceType::Cpu): stays on CpuPainter under Auto + Automatic.
     assert!(win32_opens_on_cpu(CpuFirst::Auto, Policy::Automatic, false, false, Some(Cpu)));
 
-    // Pinned WARP (WGPU_ADAPTER_NAME) in the pool: the second window opens on the CPU and builds
-    // its renderer on that device off the UI thread, rather than freezing every window while it
-    // compiles.
-    assert!(win32_opens_on_cpu(CpuFirst::Auto, Policy::Pinned, false, false, Some(Cpu)));
+    assert!(
+        win32_opens_on_cpu(CpuFirst::Auto, Policy::Pinned, false, false, Some(Cpu)),
+        "a second window on a pinned WARP device opens on the CPU and builds its renderer off the UI thread",
+    );
 
     // Hardware GPUs in gpu_pool: bit-identical reuse of pooled hardware GPU.
     for hw in [IntegratedGpu, DiscreteGpu, VirtualGpu] {

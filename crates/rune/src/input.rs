@@ -11,6 +11,7 @@ pub(crate) mod host_events;
 pub(crate) mod key_diagnostics;
 pub(crate) mod key_table;
 pub(crate) mod keycaps;
+#[cfg(any(test, target_os = "macos"))]
 pub(crate) mod media_keys;
 pub(crate) mod physical_input;
 pub(crate) mod pointer_input;

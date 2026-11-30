@@ -263,7 +263,7 @@ pub struct CursorImage {
 
 /// [`Cursor::Cell`] where the OS has none: Chromium's Windows `cell` cursor, each pixel of its
 /// 32 px bitmap doubled.
-#[cfg_attr(not(windows), allow(dead_code))]
+#[cfg(any(test, windows))]
 pub(crate) const CELL: CursorImage = CursorImage { bytes: include_bytes!("cursor/cell.png"), hot: [7.0, 7.0], crisp: true };
 
 /// The picture Windows shows for `c` where it has no system cursor of its own: Chromium's Windows
@@ -272,7 +272,7 @@ pub(crate) const CELL: CursorImage = CursorImage { bytes: include_bytes!("cursor
 /// arrow for `Cell`, `Alias`, `Copy`, and both magnifiers. (Chromium's `col-resize` and
 /// `row-resize` invert the screen under them, which a colour cursor can't, and one-way resizes
 /// stay Windows's two-way arrows as Chrome shows them.)
-#[cfg_attr(not(windows), allow(dead_code))]
+#[cfg(any(test, windows))]
 pub(crate) fn windows_image(c: Cursor) -> Option<CursorImage> {
     let picture = |bytes: &'static [u8], hot: [f32; 2]| CursorImage { bytes, hot, crisp: true };
     match c {
@@ -325,7 +325,7 @@ impl CursorImage {
         self.hot
     }
 
-    #[cfg_attr(target_arch = "wasm32", allow(dead_code))]
+    #[cfg(not(target_arch = "wasm32"))]
     pub(crate) fn crisp(&self) -> bool {
         self.crisp
     }
@@ -356,7 +356,7 @@ impl std::fmt::Debug for CursorImage {
 
 /// Which AppKit cursor backs each [`Cursor`] variant, kept cross-platform so adding a new
 /// [`Cursor`] variant fails to compile until its macOS mapping is explicit.
-#[cfg_attr(not(any(target_os = "macos", test)), allow(dead_code))]
+#[cfg(any(test, target_os = "macos"))]
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum MacCursor {
     Arrow,
@@ -389,7 +389,7 @@ pub(crate) enum MacCursor {
     Custom(CursorImage),
 }
 
-#[cfg_attr(not(any(target_os = "macos", test)), allow(dead_code))]
+#[cfg(any(test, target_os = "macos"))]
 pub(crate) fn mac_cursor(cursor: Cursor) -> MacCursor {
     match cursor {
         Cursor::Default => MacCursor::Arrow,

@@ -129,16 +129,16 @@ impl DirectCommit {
 
 /// Publishes the focused field's text for the input method (reconversion). On Wayland and X11
 /// winit gives the input method no text to read (text-input-v3's surrounding text, XIM's
-/// string conversion), and the web's field holds its own.
-#[cfg(not(any(target_os = "windows", target_os = "macos")))]
+/// string conversion).
+#[cfg(not(any(target_os = "windows", target_os = "macos", target_arch = "wasm32")))]
 pub(crate) fn sync(_window: &winit::window::Window, _text: Option<crate::edit::ImeText>) {}
 
 /// The clauses the platform gave composition `preedit`: none where winit doesn't pass them.
-#[cfg(not(any(target_os = "windows", target_os = "macos")))]
+#[cfg(not(any(target_os = "windows", target_os = "macos", target_arch = "wasm32")))]
 pub(crate) fn take_clauses(_window: &winit::window::Window, _preedit: &str) -> Vec<crate::edit::Clause> { Vec::new() }
 
 /// A reconversion's range of the field's text.
-#[cfg(not(any(target_os = "windows", target_os = "macos")))]
+#[cfg(not(any(target_os = "windows", target_os = "macos", target_arch = "wasm32")))]
 pub(crate) fn take_select(_window: &winit::window::Window) -> Option<std::ops::Range<usize>> { None }
 
 /// Drops the window's open composition, if any.
@@ -189,8 +189,8 @@ pub(crate) fn cancel(window: &winit::window::Window) {
     window.reset_dead_keys();
 }
 
-/// Other non-Windows/macOS targets (iOS, Android, web) end composition when focus leaves.
-#[cfg(not(any(target_os = "windows", target_os = "macos", all(unix, not(target_os = "ios"), not(target_os = "android")))))]
+/// iOS and Android end composition when focus leaves.
+#[cfg(not(any(target_os = "windows", target_os = "macos", target_arch = "wasm32", all(unix, not(target_os = "ios"), not(target_os = "android")))))]
 pub(crate) fn cancel(_window: &winit::window::Window) {}
 
 /// Whether a Windows primary language ID (`PRIMARYLANGID(LOWORD(hkl))`) belongs to a

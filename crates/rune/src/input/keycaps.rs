@@ -4,7 +4,7 @@
 //! That runtime is a second instance of `Runtime` (about 1.46 MB of code in an app's release exe),
 //! so a release build has the overlay only with Rune's `keys-overlay` feature; debug builds always
 //! do. Without it `--keys` and `--pointer` stop the run with a message naming the feature.
-#![cfg_attr(not(any(debug_assertions, feature = "keys-overlay")), allow(dead_code, unused_imports))]
+#![cfg_attr(not(any(debug_assertions, feature = "keys-overlay")), allow(unused_imports))]
 
 use super::key_table;
 use crate::edit::{Key, KeyEvent, Mods};

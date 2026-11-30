@@ -57,6 +57,7 @@ impl SystemScrollBars {
         self.bars.is_overlay(self.scroller_overlay)
     }
 
+    #[cfg(not(target_arch = "wasm32"))]
     pub const fn with_override(self, bars: Option<ScrollBars>) -> Self {
         match bars {
             Some(bars) => Self { bars, ..self },
@@ -136,6 +137,7 @@ pub(crate) fn current() -> SystemScrollBars {
     SystemScrollBars::DEFAULT
 }
 
+#[cfg(not(target_arch = "wasm32"))]
 pub(crate) fn reread() -> SystemScrollBars {
     #[cfg(target_os = "macos")]
     return mac::reread();

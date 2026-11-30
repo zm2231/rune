@@ -32,7 +32,7 @@ pub(crate) fn wheel_core(rt: &mut RuntimeCore, input: WheelInput) -> WheelOutcom
 
 /// Converts browser `WheelEvent.DOM_DELTA_PAGE` page counts (positive moving content right and
 /// down) into window points, matching Chromium's 0.875 page fraction and Shift-axis turn.
-#[cfg_attr(not(any(target_arch = "wasm32", test)), allow(dead_code))]
+#[cfg(any(test, target_arch = "wasm32"))]
 pub(crate) fn wheel_page_delta(rt: &RuntimeCore, dx_pages: f32, dy_pages: f32, shift: bool) -> (f32, f32) {
     const PAGE_FRACTION: f32 = 0.875;
     let (w, h) = rt.window_viewport();
@@ -46,7 +46,7 @@ pub(crate) fn wheel_page_delta(rt: &RuntimeCore, dx_pages: f32, dy_pages: f32, s
 /// Whether a browser `gesturestart` (Safari/WebKit pinch or rotation) at view point `point`
 /// (falling back to the current pointer when absent) is claimed by a Rune gesture handler.
 /// Document mode and `fit_height` canvases always leave browser pinch-zoom alone.
-#[cfg_attr(not(any(target_arch = "wasm32", test)), allow(dead_code))]
+#[cfg(any(test, target_arch = "wasm32"))]
 pub(crate) fn web_gesture_start(
     rt: &RuntimeCore,
     point: Option<(f32, f32)>,
@@ -61,7 +61,7 @@ pub(crate) fn web_gesture_start(
 /// policies: Ctrl+wheel only pinches outside document mode (unclaimed Ctrl+wheel stays with
 /// browser zoom), and `fit_height` canvases leave vertical wheel to the page.
 /// Returns `(redraw, sync_wheel_used)`.
-#[cfg_attr(not(any(target_arch = "wasm32", test)), allow(dead_code))]
+#[cfg(any(test, target_arch = "wasm32"))]
 pub(crate) fn web_wheel(
     rt: &mut RuntimeCore,
     input: WheelInput,
@@ -104,7 +104,7 @@ pub(crate) fn line_delta_is_notch(delta: MouseScrollDelta, is_macos: bool, is_wi
 
 /// Translates a `MouseScrollDelta` with host-neutral `Mods` into runtime pinch-wheel,
 /// `WheelEvent`, or pointer-less phase begin/end notifications, scaled into view points.
-#[cfg_attr(target_arch = "wasm32", allow(dead_code))]
+#[cfg(not(target_arch = "wasm32"))]
 pub(crate) fn wheel_from_delta(
     rt: &mut RuntimeCore,
     delta: MouseScrollDelta,
@@ -156,7 +156,7 @@ pub(crate) fn wheel_from_delta(
 
 /// Translates a winit `MouseWheel` event into runtime pinch-wheel, `WheelEvent`, or
 /// pointer-less phase begin/end notifications, scaled into view points.
-#[cfg_attr(target_arch = "wasm32", allow(dead_code))]
+#[cfg(not(target_arch = "wasm32"))]
 pub(crate) fn wheel(
     rt: &mut RuntimeCore,
     delta: MouseScrollDelta,
@@ -168,7 +168,7 @@ pub(crate) fn wheel(
 }
 
 /// Translates a winit `PinchGesture` at the current pointer; returns true when delivered.
-#[cfg_attr(target_arch = "wasm32", allow(dead_code))]
+#[cfg(not(target_arch = "wasm32"))]
 pub(crate) fn magnify(rt: &mut RuntimeCore, delta: f64, phase: crate::GesturePhase) -> bool {
     let Some((x, y)) = rt.pointer() else { return false };
     rt.magnify_event(crate::MagnifyEvent::new(delta as f32).at(x, y).phase(phase));
@@ -176,7 +176,7 @@ pub(crate) fn magnify(rt: &mut RuntimeCore, delta: f64, phase: crate::GesturePha
 }
 
 /// Translates a winit `RotationGesture` at the current pointer; returns true when delivered.
-#[cfg_attr(target_arch = "wasm32", allow(dead_code))]
+#[cfg(not(target_arch = "wasm32"))]
 pub(crate) fn rotate(rt: &mut RuntimeCore, delta: f32, phase: crate::GesturePhase) -> bool {
     let Some((x, y)) = rt.pointer() else { return false };
     rt.rotate_event(crate::RotateEvent::new(delta).at(x, y).phase(phase));
@@ -184,7 +184,7 @@ pub(crate) fn rotate(rt: &mut RuntimeCore, delta: f32, phase: crate::GesturePhas
 }
 
 /// Translates a winit `DoubleTapGesture` at the current pointer; returns true when delivered.
-#[cfg_attr(target_arch = "wasm32", allow(dead_code))]
+#[cfg(not(target_arch = "wasm32"))]
 pub(crate) fn smart_magnify(rt: &mut RuntimeCore) -> bool {
     let Some((x, y)) = rt.pointer() else { return false };
     rt.smart_magnify(x, y);

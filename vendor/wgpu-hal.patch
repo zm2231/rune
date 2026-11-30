@@ -2922,6 +2922,19 @@ index 3ea853e..b3a6217 100644
 +        assert_eq!(encoder.raw, pool_before);
 +    }
 +}
+diff --git a/src/vulkan/device.rs b/src/vulkan/device.rs
+index 948f77a..c6d8957 100644
+--- a/src/vulkan/device.rs
++++ b/src/vulkan/device.rs
+@@ -1219,6 +1219,8 @@ impl crate::Device for super::Device {
+             unsafe { self.shared.raw.destroy_image(image.raw, None) };
+         })?;
+ 
++        self.counters.textures.add(1);
++
+         Ok(unsafe {
+             self.texture_from_raw(
+                 image.raw,
 diff --git a/src/vulkan/instance.rs b/src/vulkan/instance.rs
 index 1775875..cec4173 100644
 --- a/src/vulkan/instance.rs

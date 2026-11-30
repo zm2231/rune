@@ -1219,6 +1219,8 @@ impl crate::Device for super::Device {
             unsafe { self.shared.raw.destroy_image(image.raw, None) };
         })?;
 
+        self.counters.textures.add(1);
+
         Ok(unsafe {
             self.texture_from_raw(
                 image.raw,

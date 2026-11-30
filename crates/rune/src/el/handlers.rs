@@ -545,16 +545,15 @@ impl El {
     ///   cooldown, unfocused document, or `pointerlockerror`), `Cx::pointer_locked()` stays
     ///   `false`, normal pointer input continues without getting stuck, and a later press can try
     ///   again.
-    /// - **iPadOS**: a mouse's or trackpad's click (a `UITouchTypeIndirectPointer` touch; before
-    ///   iPadOS 17 that needs `UIApplicationSupportsIndirectInputEvents` in the app's Info.plist,
-    ///   which `scripts/ios-app` sets, and Rune logs once when a click on a lockable element arrives
-    ///   as a finger's touch instead) sets Rune's view controller's `prefersPointerLocked`. iPadOS locks only a
+    /// - **iPadOS**: a press on the element while a mouse or trackpad is connected (a `GCMouse`),
+    ///   whether the click arrives as a pointer touch or as a finger's, sets Rune's view
+    ///   controller's `prefersPointerLocked`. iPadOS locks only a
     ///   full-screen or Stage Manager key window in front, so `Cx::pointer_locked()` turns `true`
     ///   only once the scene's `pointerLockState` says it is locked, and stays `false` when iPadOS
     ///   doesn't lock within half a second. Deltas come from `GCMouse`'s `mouseMovedHandler` (down
     ///   positive), which Rune sets on every connected mouse while the lock is held. iPadOS
     ///   releasing the lock (the window losing key status, the app leaving the front) ends the
-    ///   capture. A finger's tap never captures.
+    ///   capture. With no mouse or trackpad connected, a tap never captures.
     /// - **Native overlays, and iOS views under a view controller other than Rune's**: unsupported;
     ///   the element never captures and `Cx::pointer_locked()` stays `false`.
     ///

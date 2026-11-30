@@ -1,9 +1,6 @@
 #![allow(unsafe_code)]
 
-use std::sync::{Once, OnceLock};
-
 use block2::{Block, RcBlock};
-use objc2_foundation::NSString;
 use objc2::rc::{Retained, Weak};
 use objc2::runtime::AnyObject;
 use objc2::{DefinedClass, MainThreadMarker, class, msg_send, sel};
@@ -29,6 +26,7 @@ unsafe extern "C" {
 #[link(name = "GameController", kind = "framework")]
 unsafe extern "C" {
     static GCMouseDidConnectNotification: &'static AnyObject;
+    static GCMouseDidDisconnectNotification: &'static AnyObject;
 }
 
 impl RuneView {
@@ -38,6 +36,7 @@ impl RuneView {
         unsafe {
             let _: () = msg_send![centre, addObserver: self, selector: sel!(runePointerLock:), name: UIPointerLockStateDidChangeNotification, object: None::<&AnyObject>];
             let _: () = msg_send![centre, addObserver: self, selector: sel!(runeMouse:), name: GCMouseDidConnectNotification, object: None::<&AnyObject>];
+            let _: () = msg_send![centre, addObserver: self, selector: sel!(runeMouseGone:), name: GCMouseDidDisconnectNotification, object: None::<&AnyObject>];
         }
         self.offer_pointer_lock();
     }
@@ -45,7 +44,7 @@ impl RuneView {
     pub(super) fn offer_pointer_lock(&self) {
         let held = self.rune_controller().is_some();
         self.with_surface(|surface| surface.set_pointer_lock(held));
-        self.sync_pointer_lock();
+        self.mice_changed(None);
     }
 
     pub(super) fn sync_pointer_lock(&self) {
@@ -56,19 +55,16 @@ impl RuneView {
         });
     }
 
-    pub(super) fn finger_pressed(&self) {
-        static TOLD: Once = Once::new();
-        if TOLD.is_completed() || !self.with_surface(|surface| surface.pointer_lock_ready()).unwrap_or(false) || pointer_clicks_are_pointers() { return; }
-        TOLD.call_once(|| eprintln!("rune: El::pointer_lock can't capture on this iPad: the app's Info.plist doesn't set UIApplicationSupportsIndirectInputEvents (iPadOS before 17 reads a missing key as NO), so mouse and trackpad clicks arrive as finger touches"));
-    }
-
     pub(super) fn pointer_lock_changed(&self) {
         let locked = self.scene_locks_pointer();
         self.pointer_lock(Event::Changed { locked });
     }
 
-    pub(super) fn mouse_connected(&self) {
+    pub(super) fn mice_changed(&self, gone: Option<&AnyObject>) {
+        let connected = mice().iter().any(|mouse| gone.is_none_or(|gone| !std::ptr::eq(&**mouse, gone)));
+        self.with_surface(|surface| surface.pointer_lock_from_fingers(connected));
         if self.ivars().pointer_lock.get() == pointer_lock::State::Held { self.mouse_motion(true); }
+        self.sync_pointer_lock();
     }
 
     fn pointer_lock_due(&self, attempt: Attempt) {
@@ -133,15 +129,12 @@ impl RuneView {
                 })
             })
         });
-        // SAFETY: `GCMouse.mice` is an array of `GCMouse`, whose `mouseInput` is a nullable
-        // `GCMouseInput`; its `mouseMovedHandler` takes a nullable block of this signature,
-        // which it copies and calls on the mouse's handler queue, the main queue unless an
-        // app moved it, which the block checks.
-        unsafe {
-            let mice: Retained<AnyObject> = msg_send![class!(GCMouse), mice];
-            let count: usize = msg_send![&*mice, count];
-            for index in 0..count {
-                let mouse: Retained<AnyObject> = msg_send![&*mice, objectAtIndex: index];
+        for mouse in mice() {
+            // SAFETY: a `GCMouse`'s `mouseInput` is a nullable `GCMouseInput`; its
+            // `mouseMovedHandler` takes a nullable block of this signature, which it copies and
+            // calls on the mouse's handler queue, the main queue unless an app moved it, which
+            // the block checks.
+            unsafe {
                 let input: Option<Retained<AnyObject>> = msg_send![&*mouse, mouseInput];
                 let Some(input) = input else { continue };
                 let _: () = msg_send![&*input, setMouseMovedHandler: handler.as_deref().map(|block| -> &Moved { block })];
@@ -150,30 +143,17 @@ impl RuneView {
     }
 }
 
+fn mice() -> Vec<Retained<AnyObject>> {
+    // SAFETY: `GCMouse.mice` is a never-nil array of `GCMouse`, indexed below its count.
+    unsafe {
+        let mice: Retained<AnyObject> = msg_send![class!(GCMouse), mice];
+        let count: usize = msg_send![&*mice, count];
+        (0..count).map(|index| msg_send![&*mice, objectAtIndex: index]).collect()
+    }
+}
+
 impl MainOnly {
     fn pointer_lock_due(&self, attempt: Attempt) {
         if let Some(view) = self.0.load() { view.pointer_lock_due(attempt); }
     }
 }
-
-fn pointer_clicks_are_pointers() -> bool {
-    static POINTERS: OnceLock<bool> = OnceLock::new();
-    *POINTERS.get_or_init(|| {
-        // SAFETY: `UIDevice.currentDevice` and `NSBundle.mainBundle` are singletons read on the
-        // main thread; `userInterfaceIdiom` is an `NSInteger` enum, `systemVersion` a string,
-        // and an Info.plist value is a nullable object, a number for a Boolean key.
-        unsafe {
-            let device: Retained<AnyObject> = msg_send![class!(UIDevice), currentDevice];
-            let idiom: isize = msg_send![&*device, userInterfaceIdiom];
-            if idiom != IDIOM_PAD { return true; }
-            let bundle: Retained<AnyObject> = msg_send![class!(NSBundle), mainBundle];
-            let key = NSString::from_str("UIApplicationSupportsIndirectInputEvents");
-            let value: Option<Retained<AnyObject>> = msg_send![&*bundle, objectForInfoDictionaryKey: &*key];
-            if let Some(value) = value { return msg_send![&*value, boolValue]; }
-            let version: Retained<NSString> = msg_send![&*device, systemVersion];
-            version.to_string().split('.').next().and_then(|major| major.parse::<u32>().ok()).is_some_and(|major| major >= 17)
-        }
-    })
-}
-
-const IDIOM_PAD: isize = 1;

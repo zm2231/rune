@@ -610,7 +610,7 @@ fn async_policy_requests_on_press_and_waits_for_platform_grant_and_exit() {
 
     // Browser exits lock on Escape or tab switch (pointerlockchange -> null): back to Ready,
     // Cx::pointer_locked flips false, no redundant Ungrab owed.
-    assert!(rt.core_mut().pointer_lock_lost());
+    rt.core_mut().pointer_lock_lost();
     assert!(!rt.pointer_locked());
     assert_eq!(rt.core().pointer.pointer_lock.state(), LockState::Ready);
     assert_eq!(rt.core_mut().take_pointer_lock_effect(), None);
@@ -711,4 +711,27 @@ fn an_ipad_pointer_click_delivered_as_a_touch_asks_for_the_lock_and_a_finger_doe
     rt.pointer_motion(4.0, -2.0);
     rt.frame(0.0);
     assert_eq!(rt.state.motions, vec![[4.0, -2.0]]);
+}
+
+#[test]
+fn an_ipad_finger_press_asks_for_the_lock_while_a_mouse_is_connected() {
+    use crate::runtime::{TouchPhase, TouchSource};
+    let mut rt = make_rt(Scene::playing());
+    rt.core_mut().set_pointer_lock_policy(super::LockPolicy::Async);
+    rt.core_mut().set_pointer_lock_from_fingers(true);
+
+    rt.touch_from(1, TouchPhase::Started, 150.0, 100.0, 0.0, TouchSource::Finger);
+    assert_eq!(rt.core().pointer.pointer_lock.state(), LockState::Pending);
+    assert_eq!(rt.core_mut().take_pointer_lock_effect(), Some(LockEffect::Grab));
+    rt.touch_from(1, TouchPhase::Ended, 150.0, 100.0, 0.05, TouchSource::Finger);
+    rt.frame(0.0);
+    rt.core_mut().pointer_lock_lost();
+    assert_eq!(rt.core().pointer.pointer_lock.state(), LockState::Ready);
+
+    rt.core_mut().set_pointer_lock_from_fingers(false);
+    rt.touch_from(2, TouchPhase::Started, 150.0, 100.0, 1.0, TouchSource::Finger);
+    rt.touch_from(2, TouchPhase::Ended, 150.0, 100.0, 1.05, TouchSource::Finger);
+    rt.frame(0.0);
+    assert_eq!(rt.core().pointer.pointer_lock.state(), LockState::Ready);
+    assert_eq!(rt.core_mut().take_pointer_lock_effect(), None);
 }

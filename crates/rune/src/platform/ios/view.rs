@@ -428,7 +428,16 @@ define_class!(
 
         #[unsafe(method(runeMouse:))]
         fn mouse(&self, _notification: &AnyObject) {
-            guarded("runeMouse:", || { self.mouse_connected(); })
+            guarded("runeMouse:", || { self.mice_changed(None); })
+        }
+
+        #[unsafe(method(runeMouseGone:))]
+        fn mouse_gone(&self, notification: &AnyObject) {
+            guarded("runeMouseGone:", || {
+                // SAFETY: a `GCMouseDidDisconnectNotification`'s object is the `GCMouse` that left.
+                let mouse: Option<Retained<AnyObject>> = unsafe { msg_send![notification, object] };
+                self.mice_changed(mouse.as_deref());
+            })
         }
 
         #[unsafe(method(runeTerminate:))]

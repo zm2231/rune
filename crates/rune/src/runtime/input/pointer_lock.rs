@@ -170,6 +170,7 @@ pub(in crate::runtime) struct PointerLock {
     state: LockState,
     owed: Option<LockEffect>,
     policy: LockPolicy,
+    fingers_ask: bool,
 }
 
 impl PointerLock {
@@ -179,6 +180,7 @@ impl PointerLock {
             state: LockState::Off,
             owed: None,
             policy: LockPolicy::default_for_target(),
+            fingers_ask: false,
         }
     }
 
@@ -213,12 +215,6 @@ impl PointerLock {
     #[inline]
     pub(in crate::runtime) fn is_pending(&self) -> bool {
         self.state == LockState::Pending
-    }
-
-    #[cfg(target_os = "ios")]
-    #[inline]
-    pub(in crate::runtime) fn is_ready(&self) -> bool {
-        self.state == LockState::Ready
     }
 
     #[inline]
@@ -258,9 +254,9 @@ impl RuntimeCore {
         self.pointer.pointer_lock.is_locked()
     }
 
-    #[cfg(target_os = "ios")]
-    pub(crate) fn pointer_lock_ready(&self) -> bool {
-        self.pointer.pointer_lock.is_ready()
+    #[cfg(any(test, target_os = "ios"))]
+    pub(crate) fn set_pointer_lock_from_fingers(&mut self, on: bool) {
+        self.pointer.pointer_lock.fingers_ask = on;
     }
 
     /// Sets the host's pointer-lock grant policy (`Immediate`, `Async`, or `Unsupported`).
@@ -344,7 +340,7 @@ impl RuntimeCore {
         y: f32,
         source: Option<TouchSource>,
     ) {
-        if source == Some(TouchSource::Finger)
+        if (source == Some(TouchSource::Finger) && !self.pointer.pointer_lock.fingers_ask)
             || self.pointer_locked()
             || self.pointer.pointer_lock.is_pending()
             || !self.pointer.pointer_lock.supported()

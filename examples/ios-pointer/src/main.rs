@@ -19,7 +19,7 @@ fn view(s: &State, cx: &mut Cx<State>) -> El {
     let status = if locked {
         "Locked: move the mouse or trackpad. Escape on a hardware keyboard, or leaving the app, releases it."
     } else if s.presses == 0 {
-        "Click here with a mouse or trackpad to lock the pointer. A finger's tap doesn't lock."
+        "With a mouse or trackpad connected, click here to lock the pointer. Without one, a tap doesn't lock."
     } else {
         "Not locked. If a click left it here, iPadOS refused: the window must be full screen and in front."
     };

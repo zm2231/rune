@@ -117,7 +117,7 @@ pub enum TrayEvent {
 }
 
 #[derive(Clone, Debug)]
-#[cfg_attr(not(all(target_os = "linux", feature = "dbus")), allow(dead_code))]
+#[cfg_attr(not(any(all(target_os = "linux", feature = "dbus"), target_os = "macos")), allow(dead_code))]
 pub struct TraySpec {
     /// A stable application id (Linux `Id`).
     pub(crate) id: String,
@@ -365,7 +365,7 @@ impl Tray {
     }
 }
 
-#[cfg_attr(not(any(target_os = "windows", test)), allow(dead_code))]
+#[cfg(any(target_os = "windows", test))]
 pub(super) fn win32_tip<'a>(tooltip: &'a str, label: &'a str) -> &'a str {
     if tooltip.is_empty() { label } else { tooltip }
 }
@@ -373,7 +373,7 @@ pub(super) fn win32_tip<'a>(tooltip: &'a str, label: &'a str) -> &'a str {
 /// Escapes a tray menu label so Win32 `AppendMenuW` shows it literally: `&` would underline the
 /// next character as a mnemonic, `\t` would start a right-aligned shortcut column, and `\0`
 /// would truncate the wide string.
-#[cfg_attr(not(any(target_os = "windows", test)), allow(dead_code))]
+#[cfg(any(target_os = "windows", test))]
 pub(super) fn win32_menu_label(label: &str) -> String {
     let mut out = String::with_capacity(label.len());
     for c in label.chars() {
@@ -389,7 +389,7 @@ pub(super) fn win32_menu_label(label: &str) -> String {
 
 /// Escapes a tray menu label so `com.canonical.dbusmenu` shows it literally: a single `_` marks
 /// a keyboard mnemonic and is stripped by tray hosts unless doubled.
-#[cfg_attr(not(any(all(target_os = "linux", feature = "dbus"), test)), allow(dead_code))]
+#[cfg(any(all(target_os = "linux", feature = "dbus"), test))]
 pub(super) fn dbusmenu_label(label: &str) -> String {
     let mut out = String::with_capacity(label.len());
     for c in label.chars() {
@@ -402,10 +402,10 @@ pub(super) fn dbusmenu_label(label: &str) -> String {
     out
 }
 
-#[cfg_attr(not(any(all(target_os = "linux", feature = "dbus"), test)), allow(dead_code))]
+#[cfg(any(all(target_os = "linux", feature = "dbus"), test))]
 pub(super) const DBUSMENU_ROOT: i32 = 0;
 
-#[cfg_attr(not(any(all(target_os = "linux", feature = "dbus"), test)), allow(dead_code))]
+#[cfg(any(all(target_os = "linux", feature = "dbus"), test))]
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(super) enum DbusMenuValue {
     StaticStr(&'static str),
@@ -414,7 +414,7 @@ pub(super) enum DbusMenuValue {
     Int(i32),
 }
 
-#[cfg_attr(not(any(all(target_os = "linux", feature = "dbus"), test)), allow(dead_code))]
+#[cfg(any(all(target_os = "linux", feature = "dbus"), test))]
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
 enum DbusMenuKey {
     Action(String, usize),
@@ -422,7 +422,7 @@ enum DbusMenuKey {
     Separator(usize),
 }
 
-#[cfg_attr(not(any(all(target_os = "linux", feature = "dbus"), test)), allow(dead_code))]
+#[cfg(any(all(target_os = "linux", feature = "dbus"), test))]
 struct DbusMenuEntry {
     id: i32,
     key: DbusMenuKey,
@@ -432,14 +432,14 @@ struct DbusMenuEntry {
 /// Assigns `com.canonical.dbusmenu` item ids that stay stable for items kept across updates and
 /// never reuse an id for another item or kind (KDE Plasma's `libdbusmenu-qt` keeps an existing
 /// id's separator/action type across `LayoutUpdated`).
-#[cfg_attr(not(any(all(target_os = "linux", feature = "dbus"), test)), allow(dead_code))]
+#[cfg(any(all(target_os = "linux", feature = "dbus"), test))]
 pub(super) struct DbusMenu {
     entries: Vec<DbusMenuEntry>,
     next_id: i32,
     revision: u32,
 }
 
-#[cfg_attr(not(any(all(target_os = "linux", feature = "dbus"), test)), allow(dead_code))]
+#[cfg(any(all(target_os = "linux", feature = "dbus"), test))]
 impl DbusMenu {
     pub(super) fn new(items: Vec<TrayItem>) -> Self {
         let mut menu = Self { entries: Vec::new(), next_id: 1, revision: 1 };
@@ -543,7 +543,7 @@ impl DbusMenu {
 
 /// Encodes `text` as UTF-16 code units fitting in `max_units` without splitting a surrogate pair
 /// or embedding interior NULs.
-#[cfg_attr(not(any(target_os = "windows", test)), allow(dead_code))]
+#[cfg(any(target_os = "windows", test))]
 pub(super) fn truncate_utf16(text: &str, max_units: usize) -> Vec<u16> {
     let mut out = Vec::with_capacity(text.len().min(max_units));
     let mut buf = [0u16; 2];
@@ -583,7 +583,7 @@ pub(super) fn win32_icon_bits(width: u32, height: u32, rgba: &[u8]) -> Option<(V
 /// Computes the logical point size `(width, height)` for a macOS status-bar icon of pixel
 /// dimensions `width × height` so its height matches `bar_thickness` while preserving aspect
 /// ratio. Returns `None` for zero dimensions or non-positive/non-finite bar thickness.
-#[cfg_attr(not(any(target_os = "macos", test)), allow(dead_code))]
+#[cfg(any(target_os = "macos", test))]
 pub(super) fn macos_icon_point_size(width: u32, height: u32, bar_thickness: f64) -> Option<(f64, f64)> {
     if width == 0 || height == 0 || !bar_thickness.is_finite() || bar_thickness <= 0.0 {
         return None;
@@ -595,7 +595,7 @@ pub(super) fn macos_icon_point_size(width: u32, height: u32, bar_thickness: f64)
 /// Resolves the logical point size `(width, height)` for a macOS `NSImage`: uses
 /// `icon.point_size` when explicitly set, otherwise sizes the primary bitmap's aspect ratio to
 /// `bar_thickness`.
-#[cfg_attr(not(any(target_os = "macos", test)), allow(dead_code))]
+#[cfg(any(target_os = "macos", test))]
 pub(super) fn macos_resolved_point_size(icon: &TrayIcon, bar_thickness: f64) -> Option<(f64, f64)> {
     if let Some(size) = icon.point_size {
         let (w, h) = size.as_f64();
@@ -605,19 +605,19 @@ pub(super) fn macos_resolved_point_size(icon: &TrayIcon, bar_thickness: f64) -> 
 }
 
 /// Converts a row of straight RGBA pixels into premultiplied RGBA pixels.
-#[cfg_attr(not(any(target_os = "macos", test)), allow(dead_code))]
+#[cfg(any(target_os = "macos", test))]
 pub(super) fn premultiply_rgba(straight_rgba: &[u8], out: &mut [u8]) {
     crate::pixels::premultiply(straight_rgba, out);
 }
 
-#[cfg_attr(not(any(target_os = "macos", target_os = "windows", test)), allow(dead_code))]
+#[cfg(any(target_os = "macos", target_os = "windows", test))]
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(super) enum TrayClick {
     Primary,
     Secondary,
 }
 
-#[cfg_attr(not(any(target_os = "macos", target_os = "windows", test)), allow(dead_code))]
+#[cfg(any(target_os = "macos", target_os = "windows", test))]
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(super) enum ClickAction {
     Activate,
@@ -625,7 +625,7 @@ pub(super) enum ClickAction {
     Ignore,
 }
 
-#[cfg_attr(not(any(target_os = "macos", target_os = "windows", test)), allow(dead_code))]
+#[cfg(any(target_os = "macos", target_os = "windows", test))]
 pub(super) fn route_click(click: TrayClick, menu_on_primary_click: bool, has_menu: bool) -> ClickAction {
     match (click, has_menu) {
         (TrayClick::Secondary, true) => ClickAction::ShowMenu,
@@ -637,7 +637,7 @@ pub(super) fn route_click(click: TrayClick, menu_on_primary_click: bool, has_men
 
 /// Converts an AppKit bottom-up screen rectangle in logical points to top-down physical desktop
 /// pixels `[x, y, width, height]` matching winit's `PhysicalPosition` / `AppHandle::set_position`.
-#[cfg_attr(not(any(target_os = "macos", test)), allow(dead_code))]
+#[cfg(any(target_os = "macos", test))]
 pub(super) fn macos_screen_rect_to_physical(
     origin_x: f64,
     origin_y: f64,

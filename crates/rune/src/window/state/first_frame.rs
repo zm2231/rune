@@ -15,11 +15,12 @@
 //! seconds. The frame is `Finishing` while the GPU works, and the host asks, without waiting,
 //! whether the GPU got to it (`FinishedFlag`), sooner at first and then less often.
 
-use std::sync::Arc;
-use std::sync::atomic::{AtomicU32, Ordering};
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::{Arc, Weak};
 use std::time::Duration;
 
 use crate::machine::{Attempt, Effects, Seq};
+use crate::render::Gpu;
 use crate::time::Instant;
 
 /// How long a hidden frame may prepare before the reveal shows the cached one (a launcher's
@@ -107,10 +108,11 @@ pub(super) enum FirstFrameEvent {
     /// A frame of the current state was presented at `now`; the host doesn't know whether the
     /// GPU finished it.
     Presented { now: Instant },
-    /// The host asked at `now` whether the GPU finished the presented frame: `finished` is the
-    /// latest attempt it finished, which finishes every earlier one too.
-    Checked { finished: Attempt, now: Instant },
-    /// The presented frame won't finish: the device was lost.
+    /// The host asked at `now` whether the GPU finished the presented frame: `finished` names
+    /// the attempt it finished, if it has.
+    Checked { finished: Option<Attempt>, now: Instant },
+    /// The presented frame won't finish on the device the window draws with: it was lost or
+    /// replaced.
     Lost,
     /// The GPU finished a frame.
     GpuDone,
@@ -200,7 +202,7 @@ impl FirstFrame {
             }
             FirstFrameEvent::Checked { finished, now } => {
                 self.frame = match self.frame {
-                    Frame::Finishing { attempt, preparing, .. } if finished >= attempt => Frame::Drawn { preparing },
+                    Frame::Finishing { attempt, preparing, .. } if finished == Some(attempt) => Frame::Drawn { preparing },
                     Frame::Finishing { attempt, wait, preparing, .. } => {
                         let wait = (wait * 2).min(MAX_CHECK);
                         Frame::Finishing { attempt, check: now + wait, wait, preparing }
@@ -317,21 +319,27 @@ impl FirstFrame {
     pub(in crate::window) fn retry_at(&mut self, retry: Instant) { self.step(FirstFrameEvent::Retry { retry }); }
     /// The GPU finished the frame it presents.
     pub(in crate::window) fn gpu_done(&mut self) { self.step(FirstFrameEvent::GpuDone); }
-    /// A frame of the current state was presented at `now`, and the GPU may still be working on
-    /// it: arms `finished` for it when it is the one the window waits on.
-    pub(in crate::window) fn presented(&mut self, now: Instant, queue: &wgpu::Queue, finished: &FinishedFlag) {
+    /// A frame of the current state was presented at `now` on `gpu`, which may still be working
+    /// on it: arms `finished` for it when it is the one the window waits on.
+    pub(in crate::window) fn presented(&mut self, now: Instant, gpu: &Arc<Gpu>, finished: &mut FinishedFlag) {
         for effect in self.step(FirstFrameEvent::Presented { now }) {
-            if let FirstFrameEffect::Ask { attempt } = effect { finished.arm(queue, attempt); }
+            if let FirstFrameEffect::Ask { attempt } = effect { *finished = FinishedFlag::arm(gpu, attempt); }
         }
     }
-    /// The host asked at `now` whether the GPU finished the presented frame: true when it had,
-    /// and the window has its frame.
-    pub(in crate::window) fn check(&mut self, finished: &FinishedFlag, now: Instant) -> bool {
-        let finishing = matches!(self.frame, Frame::Finishing { .. });
-        self.step(FirstFrameEvent::Checked { finished: finished.latest(), now });
-        finishing && self.ready()
+    /// The host asked at `now` whether `gpu`, the device the window draws with, finished the
+    /// presented frame: true when it had, and the window has its frame. A frame presented on
+    /// another device, one since replaced, is given up (`lost`).
+    pub(in crate::window) fn check(&mut self, gpu: &Arc<Gpu>, finished: &FinishedFlag, now: Instant) -> bool {
+        if !matches!(self.frame, Frame::Finishing { .. }) { return false; }
+        if !finished.on(gpu) {
+            self.lost();
+            return false;
+        }
+        self.step(FirstFrameEvent::Checked { finished: finished.finished(), now });
+        self.ready()
     }
-    /// The device was lost before the GPU finished the presented frame: a later one draws it.
+    /// The presented frame won't finish on the device the window draws with: a later one draws
+    /// it.
     pub(in crate::window) fn lost(&mut self) { self.step(FirstFrameEvent::Lost); }
     /// The first frame was reported.
     pub(in crate::window) fn notify(&mut self) { self.step(FirstFrameEvent::Notified); }
@@ -352,19 +360,29 @@ impl FirstFrame {
     }
 }
 
-/// The latest attempt the GPU finished, set from whichever thread polls the device when it
-/// finishes a frame the window waits on (`FirstFrameEffect::Ask`).
-#[derive(Clone, Default)]
-pub(in crate::window) struct FinishedFlag(Arc<AtomicU32>);
+/// Whether the GPU finished the frame `attempt` names, on the device it was presented on. Each
+/// attempt has its own flag, so the GPU finishing an earlier frame, or one on a device since
+/// replaced, says nothing about it.
+#[derive(Default)]
+pub(in crate::window) struct FinishedFlag {
+    attempt: Option<Attempt>,
+    gpu: Weak<Gpu>,
+    done: Arc<AtomicBool>,
+}
 
 impl FinishedFlag {
-    /// The GPU sets the flag to `attempt` once it finishes the work submitted so far.
-    fn arm(&self, queue: &wgpu::Queue, attempt: Attempt) {
-        let finished = self.0.clone();
-        queue.on_submitted_work_done(move || { finished.fetch_max(attempt.0, Ordering::Release); });
+    /// A flag the GPU sets once it finishes the work submitted so far, from whichever thread
+    /// polls the device.
+    fn arm(gpu: &Arc<Gpu>, attempt: Attempt) -> Self {
+        let done = Arc::new(AtomicBool::new(false));
+        let set = done.clone();
+        gpu.queue.on_submitted_work_done(move || set.store(true, Ordering::Release));
+        FinishedFlag { attempt: Some(attempt), gpu: Arc::downgrade(gpu), done }
     }
 
-    fn latest(&self) -> Attempt { Attempt(self.0.load(Ordering::Acquire)) }
+    fn on(&self, gpu: &Arc<Gpu>) -> bool { std::ptr::eq(self.gpu.as_ptr(), Arc::as_ptr(gpu)) }
+
+    fn finished(&self) -> Option<Attempt> { self.attempt.filter(|_| self.done.load(Ordering::Acquire)) }
 }
 
 #[cfg(test)]

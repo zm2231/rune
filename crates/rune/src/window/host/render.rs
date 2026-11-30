@@ -562,7 +562,7 @@ pub(super) fn submit_and_present_window(
             gpu.queue.on_submitted_work_done(|| crate::marks::mark("frame.first.gpu_done"));
         }
     } else if !l.first_frame.ready() && !gpu.is_lost() {
-        l.first_frame.presented(crate::time::now(), &gpu.queue, &l.first_finished);
+        l.first_frame.presented(crate::time::now(), gpu, &mut l.first_finished);
     }
     #[cfg(target_os = "windows")]
     if !gpu.is_lost() {

@@ -22,7 +22,7 @@ fn a_presented_first_frame_is_ready_only_once_the_gpu_finishes_it() {
     let mut waits = Vec::new();
     for _ in 0..6 {
         at = frame.check_at().expect("still asking");
-        frame.step(FirstFrameEvent::Checked { finished: Attempt::default(), now: at });
+        frame.step(FirstFrameEvent::Checked { finished: None, now: at });
         waits.push(frame.check_at().unwrap() - at);
     }
     assert_eq!(waits, [8, 16, 32, 64, 64, 64].map(Duration::from_millis), "asks less often while the GPU stays busy, up to MAX_CHECK");
@@ -30,7 +30,7 @@ fn a_presented_first_frame_is_ready_only_once_the_gpu_finishes_it() {
     assert!(!frame.ready() && !frame.notified());
 
     assert_eq!(present(&mut frame, at), None, "frames presented meanwhile don't move the attempt");
-    frame.step(FirstFrameEvent::Checked { finished: attempt, now: at });
+    frame.step(FirstFrameEvent::Checked { finished: Some(attempt), now: at });
     assert!(frame.ready() && frame.pending() && frame.check_at().is_none(), "the finished frame owes its readiness");
     assert_eq!(present(&mut frame, at), None, "a ready window asks nothing more");
 }
@@ -43,10 +43,10 @@ fn an_answer_for_a_frame_the_window_gave_up_on_finishes_nothing() {
     frame.lost();
     assert!(!frame.ready() && frame.check_at().is_none(), "a lost device's frame never finishes");
     let next = present(&mut frame, now).unwrap();
-    assert!(next > lost);
-    frame.step(FirstFrameEvent::Checked { finished: lost, now });
+    assert_ne!(next, lost);
+    frame.step(FirstFrameEvent::Checked { finished: Some(lost), now });
     assert!(!frame.ready(), "the GPU finishing the earlier frame says nothing about this one");
-    frame.step(FirstFrameEvent::Checked { finished: next, now });
+    frame.step(FirstFrameEvent::Checked { finished: Some(next), now });
     assert!(frame.ready());
 }
 
@@ -61,14 +61,14 @@ fn a_hidden_frame_waits_for_the_gpu_without_drawing_again_until_it_gives_up() {
     assert_eq!(frame.deadline(), Some((until, until)), "no retry draws while the GPU works on the frame");
     frame.retry_at(now + Duration::from_millis(16));
     assert_eq!(frame.deadline(), Some((until, until)));
-    frame.step(FirstFrameEvent::Checked { finished: attempt, now });
+    frame.step(FirstFrameEvent::Checked { finished: Some(attempt), now });
     assert!(frame.pending() && frame.complete() && frame.deadline().is_none(), "the finished frame lands its preparation");
 
     let mut late = FirstFrame::default();
     late.prepare(now);
     let attempt = present(&mut late, now).unwrap();
     assert!(!late.expire() && !late.ready() && late.check_at().is_none(), "past the give-up the first frame stays hidden and reports");
-    late.step(FirstFrameEvent::Checked { finished: attempt, now: until });
+    late.step(FirstFrameEvent::Checked { finished: Some(attempt), now: until });
     assert!(!late.ready(), "and the frame it stopped waiting on doesn't land it");
 }
 

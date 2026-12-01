@@ -172,6 +172,7 @@ impl RuntimeCore {
             animating |= repaint_anim;
         }
         self.collect_native_views();
+        animating |= self.settle_compositor_dots();
         animating |= edge.queued;
         animating |= self.laid_drag_edge_scroll();
         self.laid_autoscroll();

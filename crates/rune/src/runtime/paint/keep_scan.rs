@@ -172,6 +172,7 @@ fn own_key_with(rt: &RuntimeCore, has_dissolve: bool, has_modal: bool, i: usize)
             .is_some_and(|p| rt.paint.dissolve_scratch.get(p).copied().unwrap_or(false));
     let modal = !has_modal || rt.modal_member(i);
     h.write_u8((dissolve as u8) | ((modal as u8) << 1) | ((additive_parent as u8) << 2));
+    h.write_u8(rt.paint.dots_keyed(&rt.tree.nodes[i]) as u8);
     h.finish()
 }
 
@@ -196,6 +197,9 @@ fn dynamic_ok_with(rt: &RuntimeCore, ctx: &ScanCtx, i: usize, ranged: &[bool]) -
         {
             return false;
         }
+    }
+    if rt.paint.dots.covered(rt.tree.nodes[i].id) {
+        return false;
     }
     if ctx.has_keeps && rt.scroll.hold_of(&rt.tree.nodes[i].path).is_some() {
         return false;
@@ -309,6 +313,7 @@ pub(super) fn dynamic_unfit(rt: &RuntimeCore, i: usize, ranged: &[bool]) -> Opti
         else if rt.caret_browse_collapsed_on(i).is_some() { "caret" }
         else if rt.motion.reveal_fading(id) { "reveal" }
         else if !rt.motion.loops_is_empty() && rt.motion.has_loop(id) && super::cycle::dots(&rt.tree.nodes[i]).is_none() { "loop" }
+        else if rt.paint.dots.covered(id) { "covered spinner" }
         else if !rt.paint.static_scales.is_empty() && rt.paint.static_scales.contains_key(&id) { "settling scale" }
         else if rt.scroll.requests.has_keeps() && rt.scroll.hold_of(&rt.tree.nodes[i].path).is_some() { "sticky hold" }
         else if !rt.scene.exiting().is_empty() && rt.subtree_exiting(i) { "exiting" }

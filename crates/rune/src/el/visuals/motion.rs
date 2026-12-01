@@ -201,6 +201,10 @@ impl El {
     /// Draws `dots` in its fill colour instead of a filled box, each fading on its own
     /// wall-clock cycle; reduced motion holds each at its `still`. One element and one loop,
     /// however many dots, so an activity indicator costs one node.
+    /// On macOS, while the dots move and nothing painted later overlaps them, Core Animation
+    /// draws them from layers above the window's content, so the window's frame loop stays
+    /// asleep while only they move; a spinner something covers, or one under reduced motion,
+    /// is drawn by Rune.
     pub fn cycle_dots(self, dots: &'static [crate::CycleDot]) -> Self {
         self.looping(rune_motion::LoopSpec::dots(dots))
     }

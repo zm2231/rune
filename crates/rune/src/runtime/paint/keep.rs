@@ -103,7 +103,7 @@ pub(in crate::runtime) struct PaintKeep {
     /// subtree is as it was.
     old: Vec<u32>,
     end: Vec<u32>,
-    clean: Vec<bool>,
+    pub(in crate::runtime::paint) clean: Vec<bool>,
     fits: Vec<bool>,
     pub(super) fits_stamp: Option<(u64, u32, usize)>,
     pub(super) base_cache: Option<(scan::InhBaseKey, u64)>,
@@ -252,6 +252,7 @@ impl RuntimeCore {
         let k = &mut self.paint.keep;
         k.has_marks = had_markers;
         k.cycles.begin(self.commit.commits);
+        self.paint.dots.begin(self.clock);
         std::mem::swap(&mut self.instances, &mut k.instances);
         // Both sides of the swap retain the warmed paint budget, even if a reveal
         // temporarily emits fewer glyphs on the frames painted into one of them.
@@ -491,9 +492,10 @@ impl RuntimeCore {
             self.keep_copy(i, o, end, glyph_count);
             self.paint.keep.hi = self.paint.keep.hi.max(end);
             self.paint.keep.cycles.carry(o, end - i, i, r.inst[0] as usize, at);
+            self.paint.dots.carry(o, end - i, i, r.inst[0] as usize, at);
             return Some(end - i);
         }
-        if self.paint.keep.cycles.holds_dots_in(o, end - i) {
+        if self.paint.keep.cycles.holds_dots_in(o, end - i) || self.paint.dots.holds_in(o, end - i) {
             return None;
         }
         let pcold = pcold_buf.unwrap_or_else(|| self.paint.inh_cold_of(pinh));
@@ -623,9 +625,10 @@ impl RuntimeCore {
         if let Some(info) = shift_node {
             shift::note_painted(self, i, info);
         }
+        let handed = self.paint.dots.handed_node(i);
         let k = &mut self.paint.keep;
         let start = k.recs[i].inst[0] as usize;
-        let (mut ok, mut img_insts) = (painted_ok && cycle::dots(&self.tree.nodes[i]).is_none_or(|d| k.cycles.holds_dots(i, d.len())), 0usize);
+        let (mut ok, mut img_insts) = (painted_ok && cycle::dots(&self.tree.nodes[i]).is_none_or(|d| handed || k.cycles.holds_dots(i, d.len())), 0usize);
         for q in &self.instances[start..] {
             let kind = q.params[1];
             if kind == KIND_IMAGE {

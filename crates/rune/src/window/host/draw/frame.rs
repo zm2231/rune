@@ -197,7 +197,11 @@ impl FrameHost for WindowFrame<'_> {
             l.set_live_resize(false);
             l.backoff_step(BackoffEvent::Lapsed);
             #[cfg(target_os = "macos")]
-            { self.host.app.rt_mut().paint.set_native_materials(l.native.materials.native()); }
+            {
+                let paint = &mut self.host.app.rt_mut().paint;
+                paint.set_native_materials(l.native.materials.native());
+                paint.set_compositor_dots(true);
+            }
             #[cfg(all(target_os = "windows", feature = "windows-system-material"))]
             { self.host.app.rt_mut().paint.set_windows_acrylic_materials(l.native.materials.native()); }
             if self.host.frame_reports.wanted() { self.host.frame_reports.set_refresh(display_hz(l)); }
@@ -221,7 +225,11 @@ impl FrameHost for WindowFrame<'_> {
         // Acquire before latching live values so a drawable wait cannot age the input.
         l.backoff_step(BackoffEvent::Lapsed);
         #[cfg(target_os = "macos")]
-        { self.host.app.rt_mut().paint.set_native_materials(l.native.materials.native()); }
+        {
+            let paint = &mut self.host.app.rt_mut().paint;
+            paint.set_native_materials(l.native.materials.native());
+            paint.set_compositor_dots(true);
+        }
         #[cfg(all(target_os = "windows", feature = "windows-system-material"))]
         { self.host.app.rt_mut().paint.set_windows_acrylic_materials(l.native.materials.native()); }
         if self.host.frame_reports.wanted() { self.host.frame_reports.set_refresh(display_hz(l)); }
@@ -429,7 +437,7 @@ impl FrameHost for WindowFrame<'_> {
             if let Some(l) = self.host.win.as_mut()
                 && let Some(surface) = l.surface.as_ref()
             {
-                let hosting = !rt.paint.native_views().is_empty();
+                let hosting = !rt.paint.native_views().is_empty() || !rt.paint.compositor_dots().draws().is_empty();
                 if hosting { l.native.hosts.attach(&l.window); }
                 let materials = l.native.materials.update(rt.transparent, !rt.paint.materials().is_empty(), &l.window, surface);
                 if l.native.materials.set_hosts(surface, hosting) | materials {
@@ -492,7 +500,9 @@ impl FrameHost for WindowFrame<'_> {
                 #[cfg(target_os = "macos")]
                 {
                     let native = self.host.win.as_ref().is_some_and(|l| l.native.materials.native());
-                    self.host.app.rt_mut().paint.set_native_materials(native);
+                    let paint = &mut self.host.app.rt_mut().paint;
+                    paint.set_native_materials(native);
+                    paint.set_compositor_dots(true);
                 }
                 #[cfg(all(target_os = "windows", feature = "windows-system-material"))]
                 {

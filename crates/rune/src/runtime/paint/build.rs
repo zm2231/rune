@@ -681,7 +681,9 @@ impl RuntimeCore {
                         && sh[3] > oc[1].max(vp[1] - filter_margin) && sh[1] < oc[3].min(vp[3] + filter_margin)
                 }
             };
-            if self.frame.live.visible() && base_opacity >= 1.0 / 255.0 && !self.reduced_motion && loop_vis {
+            let loop_wakes = self.frame.live.visible() && base_opacity >= 1.0 / 255.0 && !self.reduced_motion && loop_vis;
+            let handing_off = self.dots_handed_off(i);
+            if loop_wakes && !handing_off {
                 self.motion.schedule_loop_wake(&mut self.paint, &self.scene, self.clock, self.time_scale, node_id, lnow, now, &mut ambient);
             }
 
@@ -778,6 +780,9 @@ impl RuntimeCore {
             } else {
                 (None, None)
             };
+            if loop_wakes && handing_off && !self.paint.dots.handed_node(i) {
+                self.motion.schedule_loop_wake(&mut self.paint, &self.scene, self.clock, self.time_scale, node_id, lnow, now, &mut ambient);
+            }
             self.finish_node_paint(finish::NodeFinish {
                 i, n_nodes, s, p: &p, pinh: &pinh, pcold: &pcold, parent_cold, first_instance,
                 primitive_start, surface_start, faded_slot, text_start, glyphs_clear, r, r_exact,

@@ -133,9 +133,9 @@ impl OverlayCore {
 
 impl AnyHost for OverlayHost {
     fn new_events(&mut self, _event_loop: &ActiveEventLoop, cause: StartCause) {
+        self.core.meter.turn(matches!(cause, StartCause::ResumeTimeReached { .. } | StartCause::Poll), crate::frame::surface_stats::slept(cause));
         if self.core.poll_terminal_gpu_loss(&mut *self.app) { return; }
         self.core.after_hidden_new_turn(&mut *self.app);
-        self.core.meter.turn(matches!(cause, StartCause::ResumeTimeReached { .. } | StartCause::Poll), crate::frame::surface_stats::slept(cause));
         self.core.turn_frame.step(frame::TurnEvent::NewEvents);
         #[cfg(target_os = "macos")]
         { self.core.occlusion_read = false; }
@@ -149,9 +149,12 @@ impl AnyHost for OverlayHost {
         self.core.wake_deadline(self.app.rt())
     }
 
-    #[cfg(target_os = "windows")]
     fn turn_ends(&mut self, _event_loop: &ActiveEventLoop, now: Instant) {
+        self.core.meter.end_turn();
+        #[cfg(target_os = "windows")]
         self.core.sync_poll_pace(self.app.rt(), now);
+        #[cfg(not(target_os = "windows"))]
+        let _ = now;
     }
 
     fn resumed(&mut self, event_loop: &ActiveEventLoop) {
@@ -211,6 +214,7 @@ impl AnyHost for OverlayHost {
             self.core.close_after_hidden(&mut *self.app);
             return;
         }
+        self.core.meter.saw(crate::frame::surface_stats::TurnCause::of_wake(&event));
         self.core.meter.waited();
         #[cfg(target_os = "windows")]
         if matches!(event, WakeEvent::FrameSlot(_)) {
@@ -251,6 +255,7 @@ impl AnyHost for OverlayHost {
         let core = &mut self.core;
         let app = &mut *self.app;
         if core.poll_terminal_gpu_loss(app) { return; }
+        core.meter.saw(crate::frame::surface_stats::TurnCause::of_window_event(&event));
         if !matches!(event, WindowEvent::RedrawRequested) { core.meter.waited(); }
         #[cfg(target_os = "windows")]
         if matches!(event, WindowEvent::Moved(_) | WindowEvent::ScaleFactorChanged { .. }) {

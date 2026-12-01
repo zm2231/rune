@@ -312,6 +312,8 @@ impl Host {
         let Opening { a11y_start, frame, cloak, .. } = opening;
         #[cfg(target_os = "windows")]
         crate::platform::win32::gpu_device(|| crate::platform::win32::hwnd(&window).map_or(0, |h| h as usize), "opens on the GPU", &gpu.adapter);
+        #[cfg(target_os = "windows")]
+        crate::platform::win32::gpu_step(|| crate::platform::win32::hwnd(&window).map_or(0, |h| h as usize), || format!("its surface: {:?} (views {:?}), {:?}, {:?}", config.format, config.view_formats, config.alpha_mode, config.present_mode));
         if self.options.transparent {
             if config.alpha_mode == wgpu::CompositeAlphaMode::Opaque {
                 eprintln!("transparency unavailable for {}; using an opaque window", self.native_handle.key());

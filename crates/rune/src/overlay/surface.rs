@@ -472,7 +472,7 @@ impl OverlayCore {
         if let Some(h) = &handover && let Err(error) = h.commit() {
             eprintln!("rune: overlay {} DirectComposition commit failed: {error}", self.name);
         }
-        trace.step(|| "GPU setup done".to_owned());
+        trace.step(|| format!("GPU setup done: surface {:?} (views {:?}), {:?}, {:?}", config.format, config.view_formats, config.alpha_mode, config.present_mode));
         Some(Live {
             #[cfg(target_os = "macos")]
             pacing,

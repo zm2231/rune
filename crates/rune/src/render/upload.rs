@@ -425,6 +425,32 @@ impl Renderer {
         }
         #[cfg(all(feature = "alloc-sites", not(target_arch = "wasm32")))]
         self.report_pools();
+        #[cfg(target_os = "windows")]
+        if !self.first_frame_submitted.load(Ordering::Acquire) {
+            crate::platform::win32::gpu_step(|| 0, || self.first_frame_draws());
+        }
+    }
+
+    #[cfg(target_os = "windows")]
+    fn first_frame_draws(&self) -> String {
+        let mut kinds: Vec<Kind> = self.kinds.iter().flatten().copied().collect();
+        kinds.sort_by_key(|k| k.as_u32());
+        kinds.dedup();
+        let pinned = match (&self.pinned, &self.pinned_building) {
+            (Some(p), _) => format!("{} in", p.iter().filter(|p| p.is_some()).count()),
+            (None, Some(_)) => "building".to_owned(),
+            (None, None) => "none".to_owned(),
+        };
+        let lcd = match self.lcd { variant::Lcd::Unbuilt => "unbuilt", variant::Lcd::Building(_) => "building", variant::Lcd::Built(_) => "built", variant::Lcd::Refused => "refused" };
+        let fills = self.fills.lock().unwrap_or_else(|e| e.into_inner()).is_some();
+        format!(
+            "renderer {:p}, a frame before its first submit, draws: {:?} srgb blend {}, {} shader, pinned {pinned}, subpixel frame {} (pipeline {lcd}), atlas fill queued {fills}, {} instances of {kinds:?}; built so far: extra formats {:?}, layers {} (formats {:?}), additive {}, layer blur {}, backdrop {} (blur {}), native surfaces {}, springs {}",
+            &self.globals, self.format, self.srgb_blend, self.uber_shader(), self.lcd_frame, self.count,
+            self.extra.iter().map(|(f, _)| *f).collect::<Vec<_>>(),
+            self.layers.targets.iter().filter(|t| t.is_some()).count(), self.layers.pipelines.iter().map(|(f, _)| *f).collect::<Vec<_>>(),
+            self.layers.additive.is_some(), self.layers.blur.is_some(), self.backdrop_used, self.backdrop_blur.is_some(),
+            match (&self.surfaces, &self.surfaces_building) { (Some(_), _) => "built", (None, Some(_)) => "building", (None, None) => "none" }, self.springs.is_some(),
+        )
     }
 
     /// A window's or overlay's first native surface: its renderer's pipeline compiles on a thread

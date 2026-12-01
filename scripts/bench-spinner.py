@@ -25,6 +25,17 @@ idle and interrupt wakeups, and the kernel's billed energy estimate. The script 
 WindowServer's CPU over the same window (ps), because a Core Animation spinner moves the
 compositing cost there rather than removing it. Medians across rounds, then each against idle.
 
+`--compare BASELINE` runs every configuration on a second build as well (a saved
+`--profile perf` binary that keeps the target/perf/ layout), the two back to back in an order that
+flips each round, and adds `name@base` medians and the median of each round's paired difference
+(this build minus the baseline):
+
+  git worktree add .worktrees/spinner-base <baseline rev>
+  (cd .worktrees/spinner-base && cargo build --profile perf -p spinner-cost)
+  cargo build --profile perf -p spinner-cost
+  python3 scripts/bench-spinner.py --out target/spinner-cost.jsonl --only dots-1-30,dots-10-30 \
+    --compare .worktrees/spinner-base/target/perf/spinner-cost
+
 It leaves out GPU time and display power, and a 1/255-alpha window composites as a real one does
 but isn't a real app's tree.
 """
@@ -98,45 +109,62 @@ def main():
     p.add_argument('--warmup', type=float, default=3.0)
     p.add_argument('--counts', default='1,10')
     p.add_argument('--only', default='', help='comma-separated configuration names')
+    p.add_argument('--compare', help='a baseline perf binary to pair every run with')
     a = p.parse_args()
-    binary = str(perf_binary(a.binary))
+    builds = [('', str(perf_binary(a.binary)))]
+    if a.compare:
+        builds.append(('@base', str(perf_binary(a.compare))))
     table = configs([int(n) for n in a.counts.split(',')])
     if a.only:
         table = {k: v for k, v in table.items() if k in a.only.split(',') or k == 'idle'}
     ws = windowserver()
     names = list(table)
-    runs = {name: [] for name in names}
+    labels = [name + suffix for name in names for suffix, _ in builds]
+    runs = {label: [] for label in labels}
     a.out.parent.mkdir(parents=True, exist_ok=True)
+    order = [(name, suffix, binary) for name in names for suffix, binary in builds]
     with a.out.open('w') as log:
         for r in range(a.rounds):
-            for name in names[::(-1 if r % 2 else 1)]:
+            for name, suffix, binary in order[::(-1 if r % 2 else 1)]:
                 result = run(binary, *table[name], a, ws)
-                result['config'], result['round'] = name, r
+                result['config'], result['build'], result['round'] = name, suffix.lstrip('@') or 'this', r
                 log.write(json.dumps(result) + '\n')
                 log.flush()
-                runs[name].append(result)
-                print(f'round {r} {name}: main {result["main_cpu_pct"]:.2f}% total {result["total_cpu_pct"]:.2f}% '
+                runs[name + suffix].append(result)
+                print(f'round {r} {name}{suffix}: main {result["main_cpu_pct"]:.2f}% total {result["total_cpu_pct"]:.2f}% '
                       f'WindowServer {result["windowserver_cpu_pct"]:.2f}% presents {result["presents_per_s"]:.1f}/s', file=sys.stderr)
-    def median(rs, m):
-        values = [x[m] for x in rs if x[m] is not None]
+    def median(values):
+        values = [v for v in values if v is not None]
         return statistics.median(values) if values else None
 
-    med = {name: {m: median(rs, m) for m in METRICS} for name, rs in runs.items()}
-    idle = med['idle']
+    def diff(x, y):
+        return None if x is None or y is None else x - y
+
+    med = {label: {m: median(x[m] for x in rs) for m in METRICS} for label, rs in runs.items()}
     summary = {}
-    for name in names:
-        row = dict(med[name])
-        if name != 'idle':
+    for label in labels:
+        idle = med['idle' + label.partition('@')[1] + label.partition('@')[2]]
+        row = dict(med[label])
+        if not label.startswith('idle'):
             for m in ('main_cpu_pct', 'total_cpu_pct', 'windowserver_cpu_pct', 'idle_wakeups_per_s', 'billed_energy_mw'):
                 mine, floor = row[m], idle[m]
                 row[f'{m}_over_idle'] = None if mine is None or floor is None else mine - floor
-        row['spread_main_cpu_pct'] = [min(x['main_cpu_pct'] for x in runs[name]), max(x['main_cpu_pct'] for x in runs[name])]
-        summary[name] = row
+        row['spread_main_cpu_pct'] = [min(x['main_cpu_pct'] for x in runs[label]), max(x['main_cpu_pct'] for x in runs[label])]
+        summary[label] = row
+    paired = {}
+    if a.compare:
+        for name in names:
+            pairs = list(zip(runs[name], runs[name + '@base']))
+            paired[name] = {m: median(diff(x[m], y[m]) for x, y in pairs) for m in METRICS}
     warnings = [f'{name}: {row["failed_acquires_per_s"]:.1f} failed acquires/s (window occluded or starved)'
                 for name, row in summary.items() if row['failed_acquires_per_s']]
     warnings += [f'{name}: no presents, so the window is not drawing' for name, row in summary.items()
-                 if name.startswith(('dots', 'rotate')) and not row['presents_per_s']]
-    print(json.dumps({'rounds': a.rounds, 'seconds': a.seconds, 'medians': summary, 'warnings': warnings}, indent=2))
+                 if (name.startswith('rotate') or (name.startswith('dots') and name.endswith('@base')))
+                 and not row['presents_per_s']]
+    out = {'rounds': a.rounds, 'seconds': a.seconds, 'medians': summary, 'warnings': warnings}
+    if a.compare:
+        out['paired_this_minus_base'] = paired
+    print(json.dumps(out, indent=2))
 
 
 if __name__ == '__main__':

@@ -349,17 +349,17 @@ fn offscreen_collection_is_bounded_in_rows_and_bytes() {
     );
 
     BUILT_ROWS.set(0);
-    let start = crate::time::now();
     let copied = rt.selected_text().expect("bounded copy returns prefix");
-    let elapsed = start.elapsed();
     let built_on_copy = BUILT_ROWS.get();
-    assert!(
-        built_on_copy <= super::virtual_selection::MAX_VIRTUAL_COPY_ROWS,
-        "built {built_on_copy} rows > cap {}",
-        super::virtual_selection::MAX_VIRTUAL_COPY_ROWS
-    );
+    let cap = super::virtual_selection::MAX_VIRTUAL_COPY_ROWS;
+    assert_eq!(built_on_copy, cap, "the copy builds unbuilt rows up to the cap and stops there");
     assert!(copied.starts_with("Row 00 header\n"));
-    assert!(elapsed.as_secs_f64() < 2.0, "bounded collection took {elapsed:?}");
+    let rows_copied = copied.matches(" header\n").count();
+    assert!(
+        rows_copied <= mounted_len + cap + 1,
+        "copied {rows_copied} rows, more than the mounted window, the cap and the pinned last row"
+    );
+    assert!(!copied.contains("Row 40000 header"), "rows past the cap are not copied");
 
     // 2. Byte cap: large rows stop building as soon as MAX_VIRTUAL_COPY_BYTES is reached.
     let mut rt = Runtime::new(

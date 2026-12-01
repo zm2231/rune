@@ -8,8 +8,9 @@ pub fn main() { mac::main(); }
 #[cfg(target_os = "macos")]
 mod mac {
     use std::ffi::c_void;
+    use std::io::Read;
     use std::os::unix::process::ExitStatusExt;
-    use std::process::Command;
+    use std::process::{Command, Stdio};
     use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
     use std::time::Duration;
 
@@ -25,6 +26,7 @@ mod mac {
     use winit::window::WindowId;
 
     const CASE: &str = "RUNE_MACOS_PANIC_CASE";
+    const CHILD_DEADLINE: Duration = Duration::from_secs(15);
 
     #[link(name = "CoreFoundation", kind = "framework")]
     unsafe extern "C" {
@@ -91,13 +93,6 @@ mod mac {
     }
 
     pub fn main() {
-        if std::env::var_os(CASE).is_some() {
-            std::thread::spawn(|| {
-                std::thread::sleep(Duration::from_secs(15));
-                eprintln!("macos_callback_panic: child timed out");
-                std::process::exit(99);
-            });
-        }
         match rune::env::var(CASE).as_deref() {
             Some("probe_nested_tracking") => case_probe_nested_tracking(),
             Some("resumed_uncaught") => case_resumed_uncaught(),
@@ -112,18 +107,51 @@ mod mac {
 
     fn run_child(case: &str, extra_env: &[(&str, &str)]) -> (std::process::ExitStatus, String) {
         let mut cmd = Command::new(std::env::current_exe().unwrap());
-        cmd.env_remove("RUNE_HARNESS_SUITE").env(CASE, case).env("RUST_BACKTRACE", "0");
+        cmd.env_remove("RUNE_HARNESS_SUITE").env(CASE, case).env("RUST_BACKTRACE", "0").stdout(Stdio::piped()).stderr(Stdio::piped());
         for &(k, v) in extra_env {
             cmd.env(k, v);
         }
-        let out = cmd.output().expect("spawn child");
+        let mut child = cmd.spawn().expect("spawn child");
+        let drain = |mut pipe: Box<dyn Read + Send>| std::thread::spawn(move || {
+            let mut text = Vec::new();
+            pipe.read_to_end(&mut text).ok();
+            text
+        });
+        let stdout = drain(Box::new(child.stdout.take().unwrap()));
+        let stderr = drain(Box::new(child.stderr.take().unwrap()));
+        let deadline = rune::time::now() + CHILD_DEADLINE;
+        let status = loop {
+            if let Some(status) = child.try_wait().expect("wait for child") { break Some(status) }
+            if rune::time::now() >= deadline { break None }
+            std::thread::sleep(Duration::from_millis(20));
+        };
+        let hung = status.is_none().then(|| sample(child.id()));
+        if hung.is_some() {
+            child.kill().ok();
+        }
+        let status = status.unwrap_or_else(|| child.wait().expect("wait for killed child"));
         let log = format!(
             "{}{}",
-            String::from_utf8_lossy(&out.stdout),
-            String::from_utf8_lossy(&out.stderr)
+            String::from_utf8_lossy(&stdout.join().unwrap()),
+            String::from_utf8_lossy(&stderr.join().unwrap())
         );
-        println!("--- {case}: {:?}\n{log}", out.status);
-        (out.status, log)
+        println!("--- {case}: {status:?}\n{log}");
+        if let Some(stack) = hung {
+            panic!("{case}: child still running after {CHILD_DEADLINE:?}; its output:\n{log}\nsample of the child:\n{stack}");
+        }
+        (status, log)
+    }
+
+    fn sample(pid: u32) -> String {
+        match Command::new("/usr/bin/sample").args([&pid.to_string(), "1"]).output() {
+            Ok(out) => {
+                let text = String::from_utf8_lossy(&out.stdout);
+                let graph = text.find("Call graph:").map_or(&text[..], |at| &text[at..]);
+                let lines: Vec<&str> = graph.lines().take(160).collect();
+                format!("{}{}", lines.join("\n"), String::from_utf8_lossy(&out.stderr))
+            }
+            Err(error) => format!("/usr/bin/sample failed: {error}"),
+        }
     }
 
     fn parent() {
@@ -263,6 +291,7 @@ mod mac {
             // Defer entering NSEventTrackingRunLoopMode until after this handler returns so
             // winit's event_handler is ready when the tracking loop runs.
             let outer = RcBlock::new(move || {
+                println!("NESTED default-mode block running, entering tracking");
                 let tracking = NSString::from_str("NSEventTrackingRunLoopMode");
                 let tracking_ref = (&*tracking as *const NSString).cast::<c_void>();
                 let inner_handle = trigger.clone();
@@ -304,7 +333,9 @@ mod mac {
             fn resumed(&mut self, _event_loop: &ActiveEventLoop) {
                 assert_eq!(current_mode(), None, "resumed runs before CFRunLoop enters default mode");
                 let proxy = self.proxy.clone();
+                println!("PROBE resumed");
                 let outer = RcBlock::new(move || {
+                    println!("PROBE default-mode block running, entering tracking");
                     let tracking = NSString::from_str("NSEventTrackingRunLoopMode");
                     let tracking_ref = (&*tracking as *const NSString).cast::<c_void>();
                     let p1 = proxy.clone();

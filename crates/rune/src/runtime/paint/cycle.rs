@@ -11,7 +11,7 @@ use super::*;
 
 const WAKE_SLACK: f64 = 1e-6;
 
-pub(super) fn dots(n: &Node) -> Option<&'static [rune_motion::CycleDot]> {
+pub(in crate::runtime) fn dots(n: &Node) -> Option<&'static [rune_motion::CycleDot]> {
     match n.looping.as_ref().map(|l| l.kind) {
         Some(rune_motion::LoopKind::Dots(d)) => Some(d),
         _ => None,
@@ -227,7 +227,7 @@ impl RuntimeCore {
         let wall = self.now_clock();
         let keep = &self.paint.keep.cycles;
         if wall + WAKE_SLACK < due || keep.mixed || !keep.icons.is_empty() || keep.generation != self.commit.commits || keep.slots.is_empty()
-            || keep.loops + self.unseen_loops() != self.motion.loops_len() || self.reduced_motion || self.time_scale <= 0.0
+            || keep.loops + self.unseen_loops() + self.paint.dots.handed_seen(&self.paint.seen) != self.motion.loops_len() || self.reduced_motion || self.time_scale <= 0.0
             || !self.live_visible() || !self.rests_except_loop() || self.tracing()
             || self.poll_wake_deadline().is_some_and(|d| d <= wall)
         { return false; }
@@ -266,7 +266,7 @@ impl RuntimeCore {
         let mut wall = if virtual_check { self.clock + dt } else { self.now_clock() };
         let timer_due = self.poll_wake_deadline().is_some_and(|d| d <= wall);
         let keep = &self.paint.keep.cycles;
-        let loops = keep.loops + keep.turns.len() + 2 * keep.slides.len() + keep.boxes.len() + self.unseen_loops();
+        let loops = keep.loops + keep.turns.len() + 2 * keep.slides.len() + keep.boxes.len() + self.unseen_loops() + self.paint.dots.handed_seen(&self.paint.seen);
         let has_icons = !keep.icons.is_empty();
         let why = if self.motion.loops_is_empty() && !has_icons { "no loop" }
             else if has_icons && !self.motion.loops_is_empty() { "an animated icon beside a loop" }
@@ -384,7 +384,7 @@ impl RuntimeCore {
         if let Some(why) = c.missed { return why; }
         for id in self.motion.loop_ids() {
             let Some(&i) = self.tree.node_index.get(&id) else { continue };
-            if !self.paint.seen.get(i).copied().unwrap_or(false) { continue; }
+            if !self.paint.seen.get(i).copied().unwrap_or(false) || self.paint.dots.handed_node(i) { continue; }
             if c.slots.iter().any(|s| s.node == i) || c.turns.iter().any(|s| s.node == i) || c.slides.iter().any(|s| s.window == i || s.counter == i)
                 || c.boxes.iter().any(|b| b.node == i) { continue; }
             let n = &self.tree.nodes[i];

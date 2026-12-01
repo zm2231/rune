@@ -454,7 +454,9 @@ impl RuntimeCore {
 
             let home = self.loop_home(n, r, s);
             let loop_vis = reach::loop_shows(node_turn.as_ref(), pinh.clip, clip, home, vp, filter_margin);
-            if self.frame.live.visible() && base_opacity >= 1.0 / 255.0 && !self.reduced_motion && loop_vis {
+            let loop_wakes = self.frame.live.visible() && base_opacity >= 1.0 / 255.0 && !self.reduced_motion && loop_vis;
+            let handing_off = self.dots_handed_off(i);
+            if loop_wakes && !handing_off {
                 self.motion.schedule_loop_wake(&mut self.paint, &self.scene, self.clock, self.time_scale, node_id, lnow, now, &mut ambient);
             }
 
@@ -586,6 +588,9 @@ impl RuntimeCore {
             } else {
                 None
             };
+            if loop_wakes && handing_off && !self.paint.dots.handed_node(i) {
+                self.motion.schedule_loop_wake(&mut self.paint, &self.scene, self.clock, self.time_scale, node_id, lnow, now, &mut ambient);
+            }
             let packed_fade = crate::render::pack_fade(fade, fade_origin, clip);
             for instance in &mut self.instances[first_instance..] {
                 instance.fade = if instance.clip == clip {

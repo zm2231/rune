@@ -93,7 +93,7 @@ pub(in crate::runtime) struct PaintKeep {
     /// subtree is as it was.
     old: Vec<u32>,
     end: Vec<u32>,
-    clean: Vec<bool>,
+    pub(in crate::runtime::paint) clean: Vec<bool>,
     fits: Vec<bool>,
     open: Vec<usize>,
     /// Last paint's index of each node by id, built when this paint's order leaves last paint's.
@@ -227,6 +227,7 @@ impl RuntimeCore {
     pub(in crate::runtime) fn keep_swap(&mut self) {
         let k = &mut self.paint.keep;
         k.cycles.begin(self.commit.commits);
+        self.paint.dots.begin(self.clock);
         std::mem::swap(&mut self.instances, &mut k.instances);
         // Both sides of the swap retain the warmed paint budget, even if a reveal
         // temporarily emits fewer glyphs on the frames painted into one of them.
@@ -454,9 +455,10 @@ impl RuntimeCore {
             let at = self.instances.len();
             self.keep_copy(i, o, end, glyph_count);
             self.paint.keep.cycles.carry(o, end - i, i, r.inst[0] as usize, at);
+            self.paint.dots.carry(o, end - i, i, r.inst[0] as usize, at);
             return Some(end - i);
         }
-        if self.paint.keep.cycles.holds_dots_in(o, end - i) {
+        if self.paint.keep.cycles.holds_dots_in(o, end - i) || self.paint.dots.holds_in(o, end - i) {
             return None;
         }
         let plan = shift::plan(self, o, pinh, pcold, inh, inh_base)?;
@@ -560,9 +562,10 @@ impl RuntimeCore {
         if let Some(info) = shift_node {
             shift::note_painted(self, i, info);
         }
+        let handed = self.paint.dots.handed_node(i);
         let k = &mut self.paint.keep;
         let start = k.recs[i].inst[0] as usize;
-        let mut ok = painted_ok && cycle::dots(&self.tree.nodes[i]).is_none_or(|d| k.cycles.holds_dots(i, d.len()));
+        let mut ok = painted_ok && cycle::dots(&self.tree.nodes[i]).is_none_or(|d| handed || k.cycles.holds_dots(i, d.len()));
         for q in &self.instances[start..] {
             let kind = q.params[1];
             if kind == KIND_IMAGE || kind == KIND_EFFECT || kind == crate::render::KIND_BACKDROP_BLUR || (kind == KIND_GLYPH && q.radii[3] > 0.0) {
@@ -774,6 +777,7 @@ fn own_key(rt: &RuntimeCore, i: usize) -> u64 {
     let mut h = rune_motion::Fx::default();
     bits(&mut h, &[rt.paint.row_dy[i], rt.paint.row_h[i], rt.paint.row_mask[i]]);
     h.write_u8((rt.tree.has_dissolve && rt.paint.dissolve_scratch.get(i).copied().unwrap_or(false)) as u8);
+    h.write_u8(rt.paint.dots_keyed(&rt.tree.nodes[i]) as u8);
     h.finish()
 }
 
@@ -821,6 +825,7 @@ fn dynamic_unfit(rt: &RuntimeCore, i: usize, sel: &[(usize, usize, usize)], mark
         else if rt.caret_browse_collapsed_on(i).is_some() { "caret" }
         else if rt.motion.reveal_fading(id) { "reveal" }
         else if rt.motion.has_loop(id) && cycle::dots(&rt.tree.nodes[i]).is_none() { "loop" }
+        else if rt.paint.dots.covered(id) { "covered spinner" }
         else if !rt.paint.static_scales.is_empty() && rt.paint.static_scales.contains_key(&id) { "settling scale" }
         else if rt.paint.row_mask[i] >= 0.0 { "row mask" }
         else if rt.scroll.hold_of(&rt.tree.nodes[i].path).is_some() { "sticky hold" }

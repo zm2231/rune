@@ -379,6 +379,7 @@ pub(crate) struct Hosts {
     content: Option<Retained<AnyObject>>,
     root: Option<Retained<AnyObject>>,
     clips: Clips<Clip>,
+    dots: crate::compositor_dots::macos::Host,
 }
 
 impl Hosts {
@@ -391,9 +392,9 @@ impl Hosts {
         self.content = unsafe { Retained::retain(Retained::as_ptr(&view).cast::<AnyObject>().cast_mut()) };
     }
 
-    pub(crate) fn present(&mut self, draws: &[NativeViewDraw], scale: f32, present: impl FnOnce()) {
+    pub(crate) fn present(&mut self, draws: &[NativeViewDraw], dots: crate::compositor_dots::Frame<'_>, scale: f32, present: impl FnOnce()) {
         self.clips.prune(|id| super::slot(id).is_some());
-        if draws.is_empty() && self.clips.idle() { return present(); }
+        if draws.is_empty() && self.clips.idle() && dots.draws.is_empty() && self.dots.idle() { return present(); }
         let (Some(transaction), Some(root)) = (AnyClass::get(c"CATransaction"), self.root()) else { return present() };
         // SAFETY: CATransaction class methods on the main thread, balanced below.
         unsafe { let _: () = msg_send![transaction, begin]; let _: () = msg_send![transaction, setDisableActions: true]; }
@@ -401,6 +402,7 @@ impl Hosts {
         let container = |id: NativeViewId| slots.iter().find(|s| s.id == id).and_then(|s| s.view.object());
         let adopted = |id: NativeViewId| if let Some(s) = slots.iter().find(|s| s.id == id) { s.wake(); };
         self.clips.sync(&root, draws, scale, container, adopted);
+        self.dots.sync(&root, dots.draws, scale, dots.clock, dots.ambient);
         present();
         // SAFETY: closes the transaction opened above, with the drawable inside it.
         unsafe { let _: () = msg_send![transaction, commit]; }

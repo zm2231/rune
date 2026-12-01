@@ -682,6 +682,7 @@ pub(super) fn submit_and_present_window(
         #[cfg(target_os = "macos")]
         if let Some(shadow) = &l.native.shadow { shadow.presented(); }
         renderer.warm_effects(&gpu.device);
+        renderer.warm_fill(gpu);
         submit_gpu_subtree_captures(host);
     } else {
         host.subtree_readbacks.fail_all(host.app.rt_mut(), "GPU device lost");

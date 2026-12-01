@@ -2,6 +2,9 @@
 //! instance drawn into its page, R8, replacing what was there, by the uber shader that draws
 //! moving text from outlines, so a mask and its glyph in motion share one coverage function.
 
+#[cfg(not(target_arch = "wasm32"))]
+mod warm;
+
 use super::*;
 use crate::text::QueuedFill;
 

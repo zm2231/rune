@@ -56,3 +56,30 @@ fn a_lost_or_failed_device_is_not_offered() {
     pool.forget(&second);
     assert!(offered(&pool).is_none(), "a device is listed once");
 }
+
+#[cfg(target_os = "linux")]
+#[test]
+fn a_device_a_hand_over_made_stays_offered_until_a_window_has_it_in_the_pool() {
+    let Some(gpu) = test_gpu() else { return };
+    let mut pool = GpuPool::default();
+    let making = pool.making();
+    let held = making.coming();
+    making.made(&gpu);
+    drop(making);
+    let coming = pool.coming().expect("a job started before the window attaches it waits for that device");
+    drop(held);
+    let came = coming.wait_unless(&|| false);
+    assert!(came.is_some_and(|came| Arc::ptr_eq(&came, &gpu)), "the job builds on the device made, not one of its own");
+
+    let failed = pool.making();
+    drop(failed);
+    assert!(pool.coming().is_none(), "a job that made none leaves nothing to wait for");
+
+    let Some(lost) = test_gpu() else { return };
+    let making = pool.making();
+    let held = making.coming();
+    making.made(&lost);
+    lost.mark_lost();
+    assert!(pool.coming().is_none(), "a device lost before its window attached it is offered to no other job");
+    drop(held);
+}

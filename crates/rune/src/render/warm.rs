@@ -276,6 +276,42 @@ pub(super) fn warm_then(
     )
 }
 
+#[cfg(target_os = "linux")]
+type Made = Option<(Arc<Gpu>, WarmRenderer)>;
+
+#[cfg(target_os = "linux")]
+#[derive(Clone, Default)]
+pub(crate) struct WarmOn(Arc<Mutex<Made>>);
+
+#[cfg(target_os = "linux")]
+impl WarmOn {
+    pub(crate) fn take(&self) -> Option<(Arc<Gpu>, Renderer)> {
+        lock(&self.0).take().map(|(gpu, renderer)| (gpu, Renderer::from_warm(renderer)))
+    }
+}
+
+#[cfg(target_os = "linux")]
+pub(super) fn warm_on_then(
+    gpu: impl FnOnce(&dyn Fn() -> bool) -> Option<Arc<Gpu>> + Send + 'static,
+    frame: impl FnOnce(&Gpu, &mut Renderer) + Send + 'static,
+    done: impl FnOnce() + Send + 'static,
+) -> std::io::Result<WarmOn> {
+    let made = WarmOn::default();
+    let out = made.clone();
+    let spawned = WarmSlot::spawn_attached(&SLOT, "rune-gpu-window", move || {
+        if let Some(gpu) = gpu(&|| SLOT.is_stopped()).filter(|gpu| !gpu.is_lost())
+            && let Ok(warm) = Renderer::try_new_warm(&gpu.device, FORMAT)
+        {
+            let mut renderer = Renderer::from_warm(warm);
+            frame(&gpu, &mut renderer);
+            *lock(&out.0) = renderer.into_warm().map(|renderer| (gpu, renderer));
+        }
+        done();
+    })?;
+    if !spawned { return Err(std::io::Error::other("the app is shutting its GPU work down")); }
+    Ok(made)
+}
+
 /// Whether a surface made now finds a device: a warmed one waits in the slot, or another
 /// surface's lives. Without either, every adapter refused a device (`make`), and a surface made
 /// now would only ask them again.

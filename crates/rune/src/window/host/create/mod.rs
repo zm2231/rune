@@ -51,7 +51,7 @@ pub(in crate::window) use plan::{macos_defers_initial_show, x11_defers_initial_s
 #[allow(unused_imports)]
 pub(crate) use surface::alpha_mode;
 #[allow(unused_imports)] // named in `Host::reattach` and handover paths
-pub(in crate::window) use surface::{ReattachError, evict_stale_gpu_pool, install_gpu};
+pub(in crate::window) use surface::{NewDevice, ReattachError, evict_stale_gpu_pool, install_gpu};
 pub(in crate::window::host) use surface::set_window_alpha;
 
 impl Host {

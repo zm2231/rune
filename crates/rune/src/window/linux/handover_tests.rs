@@ -67,7 +67,7 @@ fn building_at(explicit_sync: bool, since: crate::time::Instant) -> (SurfaceMode
     (
         SurfaceMode::Cpu {
             cpu,
-            job: GpuJob::Building { tries: 1, latest: Default::default(), pick: Default::default(), since, slow_logged: false },
+            job: GpuJob::Building { tries: 1, latest: Default::default(), pick: Default::default(), since, slow_logged: false, device: None },
         },
         sent,
     )
@@ -323,4 +323,19 @@ fn handing_lost_gpu_triggers_failure_while_healthy_handing_stays_quiet() {
     assert_eq!(check_attached_gpu(false, true), AttachedGpuCheck::Healthy);
     assert_eq!(check_attached_gpu(true, false), AttachedGpuCheck::LostRecover);
     assert_eq!(check_attached_gpu(true, true), AttachedGpuCheck::LostTerminal);
+}
+
+#[test]
+fn a_hand_over_builds_on_the_device_a_window_opening_on_the_gpu_would_take() {
+    use super::shares_device;
+
+    let unasked = || -> Option<bool> { panic!("only a software device asks for hardware") };
+    assert!(shares_device(Policy::Pinned, true, true, unasked), "one device for every window on a pinned adapter");
+    assert!(shares_device(Policy::Automatic, true, false, unasked), "a live hardware device, as a window opening on the GPU shares it");
+    assert!(shares_device(Policy::Automatic, true, true, || Some(false)), "the software device when there is no other");
+    assert!(!shares_device(Policy::Automatic, true, true, || Some(true)), "a hardware adapter beats the app's software device");
+    assert!(!shares_device(Policy::Automatic, true, true, || None), "unknown adapters: pick afresh");
+    for policy in [Policy::Pinned, Policy::Automatic] {
+        assert!(!shares_device(policy, false, false, unasked), "a device without the window's features isn't shared");
+    }
 }

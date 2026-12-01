@@ -410,6 +410,14 @@ pub(crate) fn warm_gpu_then(features: wgpu::Features, frame: impl FnOnce(&super:
     super::prewarm::warm_then(features, frame, done)
 }
 
+#[cfg(target_os = "linux")]
+pub(crate) use super::prewarm::WarmOn;
+
+#[cfg(target_os = "linux")]
+pub(crate) fn warm_gpu_on_then(gpu: impl FnOnce(&dyn Fn() -> bool) -> Option<std::sync::Arc<super::Gpu>> + Send + 'static, frame: impl FnOnce(&super::Gpu, &mut Renderer) + Send + 'static, done: impl FnOnce() + Send + 'static) -> std::io::Result<WarmOn> {
+    super::prewarm::warm_on_then(gpu, frame, done)
+}
+
 /// Whether `warm_gpu_then` left a device for the window's surface (or another surface's lives).
 #[cfg(target_os = "linux")]
 pub(crate) fn warm_gpu_made() -> bool {

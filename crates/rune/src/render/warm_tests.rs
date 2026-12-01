@@ -23,6 +23,52 @@ mod lost {
     }
 }
 
+#[cfg(all(target_os = "linux", feature = "test-gpu-noop"))]
+mod on_live {
+    use std::sync::Arc;
+    use std::sync::mpsc::{Receiver, channel};
+    use std::time::Duration;
+
+    use crate::render::gpu::pool::GpuPool;
+    use crate::render::prewarm::{WarmOn, warm_on_then};
+    use crate::render::Gpu;
+
+    fn job(pool: &GpuPool) -> (WarmOn, Receiver<bool>) {
+        let coming = pool.coming().expect("another job is making a device");
+        let (drew, finished) = channel();
+        let drew_too = drew.clone();
+        let made = warm_on_then(move |stopped| coming.wait_unless(stopped), move |_, _| drew.send(true).unwrap(), move || drew_too.send(false).unwrap())
+            .expect("the job's thread starts");
+        (made, finished)
+    }
+
+    #[test]
+    fn a_hand_over_started_while_another_makes_the_device_builds_on_that_device() {
+        let mut pool = GpuPool::default();
+        let making = pool.making();
+        let (made, finished) = job(&pool);
+        assert!(finished.recv_timeout(Duration::from_millis(200)).is_err(), "the job waits while the other makes the device");
+        let gpu = Arc::new(Gpu::test_noop());
+        making.made(&gpu);
+        assert_eq!(finished.recv_timeout(Duration::from_secs(30)), Ok(true), "the job draws its warm frame on that device");
+        assert_eq!(finished.recv_timeout(Duration::from_secs(30)), Ok(false), "then reports");
+        let (on, _) = made.take().expect("the renderer waits for the window's surface");
+        assert!(Arc::ptr_eq(&on, &gpu), "one device for both windows");
+        assert!(made.take().is_none(), "one window takes it");
+    }
+
+    #[test]
+    fn a_hand_over_whose_device_never_came_reports_with_none() {
+        let mut pool = GpuPool::default();
+        let making = pool.making();
+        let (made, finished) = job(&pool);
+        drop(making);
+        assert_eq!(finished.recv_timeout(Duration::from_secs(30)), Ok(false), "the job reports without drawing");
+        assert!(made.take().is_none());
+        assert!(pool.coming().is_none(), "a settled device is no longer coming");
+    }
+}
+
 #[cfg(not(target_arch = "wasm32"))]
 mod warm_renderer {
     use crate::render::{Gpu, Renderer};

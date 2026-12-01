@@ -7,7 +7,7 @@
 //! device, the pool offers it, whichever surface made it and in whatever order they close.
 
 use std::sync::{Arc, Weak};
-#[cfg(target_os = "windows")]
+#[cfg(any(target_os = "windows", target_os = "linux"))]
 use std::sync::{Condvar, Mutex};
 
 use crate::render::Gpu;
@@ -16,7 +16,7 @@ use crate::render::Gpu;
 #[derive(Default)]
 pub(crate) struct GpuPool {
     devices: Vec<Weak<Gpu>>,
-    #[cfg(target_os = "windows")]
+    #[cfg(any(target_os = "windows", target_os = "linux"))]
     coming: Weak<Coming>,
 }
 
@@ -48,11 +48,17 @@ impl GpuPool {
     pub(crate) fn forget_lost(&mut self) { self.prune(); }
 
     /// The device a hand-over job is making now, if one is.
-    #[cfg(target_os = "windows")]
-    pub(crate) fn coming(&self) -> Option<Arc<Coming>> { self.coming.upgrade() }
+    #[cfg(any(target_os = "windows", target_os = "linux"))]
+    pub(crate) fn coming(&self) -> Option<Arc<Coming>> {
+        self.coming.upgrade().filter(|coming| match &*coming.state.lock().unwrap_or_else(|e| e.into_inner()) {
+            Settled::Making => true,
+            Settled::Made(gpu) => !gpu.is_lost(),
+            Settled::None => false,
+        })
+    }
 
     /// A hand-over job starts making a device: jobs started before it settles may wait for it.
-    #[cfg(target_os = "windows")]
+    #[cfg(any(target_os = "windows", target_os = "linux"))]
     pub(crate) fn making(&mut self) -> Making {
         let coming = Arc::new(Coming::default());
         self.coming = Arc::downgrade(&coming);
@@ -65,14 +71,14 @@ impl GpuPool {
 }
 
 /// A device a hand-over job is making, settled once (`Settled`).
-#[cfg(target_os = "windows")]
+#[cfg(any(target_os = "windows", target_os = "linux"))]
 #[derive(Default)]
 pub(crate) struct Coming {
     state: Mutex<Settled>,
     changed: Condvar,
 }
 
-#[cfg(target_os = "windows")]
+#[cfg(any(target_os = "windows", target_os = "linux"))]
 #[derive(Default)]
 enum Settled {
     /// The job is still making it.
@@ -84,14 +90,28 @@ enum Settled {
     None,
 }
 
-#[cfg(target_os = "windows")]
+#[cfg(any(target_os = "windows", target_os = "linux"))]
 impl Coming {
     /// Waits until the job settles: its device, or none.
+    #[cfg(target_os = "windows")]
     pub(crate) fn wait(&self) -> Option<Arc<Gpu>> {
         let mut state = self.state.lock().unwrap_or_else(|e| e.into_inner());
         loop {
             match &*state {
                 Settled::Making => state = self.changed.wait(state).unwrap_or_else(|e| e.into_inner()),
+                Settled::Made(gpu) => return Some(gpu.clone()),
+                Settled::None => return None,
+            }
+        }
+    }
+
+    #[cfg(target_os = "linux")]
+    pub(crate) fn wait_unless(&self, stopped: &dyn Fn() -> bool) -> Option<Arc<Gpu>> {
+        let mut state = self.state.lock().unwrap_or_else(|e| e.into_inner());
+        loop {
+            match &*state {
+                Settled::Making if stopped() => return None,
+                Settled::Making => state = self.changed.wait_timeout(state, std::time::Duration::from_millis(50)).unwrap_or_else(|e| e.into_inner()).0,
                 Settled::Made(gpu) => return Some(gpu.clone()),
                 Settled::None => return None,
             }
@@ -109,15 +129,18 @@ impl Coming {
 
 /// The making job's side of a `Coming`: it settles with the device (`made`), or without one when
 /// dropped unsettled, so no job waits on a job that ended.
-#[cfg(target_os = "windows")]
+#[cfg(any(target_os = "windows", target_os = "linux"))]
 pub(crate) struct Making(Arc<Coming>);
 
-#[cfg(target_os = "windows")]
+#[cfg(any(target_os = "windows", target_os = "linux"))]
 impl Making {
     pub(crate) fn made(&self, gpu: &Arc<Gpu>) { self.0.settle(Settled::Made(gpu.clone())); }
+
+    #[cfg(any(target_os = "windows", test))]
+    pub(crate) fn coming(&self) -> Arc<Coming> { self.0.clone() }
 }
 
-#[cfg(target_os = "windows")]
+#[cfg(any(target_os = "windows", target_os = "linux"))]
 impl Drop for Making {
     fn drop(&mut self) { self.0.settle(Settled::None); }
 }

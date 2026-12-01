@@ -291,7 +291,7 @@ impl Host {
     /// The next frame draws with what this makes; `replace_lost_surface` gives the window up if
     /// this keeps failing.
     #[allow(unsafe_code)]
-    pub(in crate::window) fn reattach(&mut self, mode: crate::gpu::fallback::GpuMode) -> Result<(), ReattachError> {
+    pub(in crate::window) fn reattach(&mut self, device: NewDevice) -> Result<(), ReattachError> {
         self.assert_no_live_frame_texture();
         if self.is_terminal_gpu_policy() {
             return Err(ReattachError::other("terminal GPU loss policy refuses device replacement"));
@@ -371,25 +371,32 @@ impl Host {
             renderer.set_prewarm_effects(prewarm_effects);
             Ok((config, renderer))
         };
-        let (gpu, surface, (config, mut renderer)) = match mode {
-            crate::gpu::fallback::GpuMode::Hardware => Gpu::for_surface_setup(
+        let (gpu, surface, (config, mut renderer)) = match device {
+            NewDevice::Pick(crate::gpu::fallback::GpuMode::Hardware) => Gpu::for_surface_setup(
                 features,
                 transparent,
                 make_surface,
                 setup_surface,
             )
+            .map(|(gpu, surface, made)| (Arc::new(gpu), surface, made))
             .map_err(|e| ReattachError::other(format_window_setup_error(e)))?,
-            crate::gpu::fallback::GpuMode::Software => Gpu::for_surface_setup_software(
+            NewDevice::Pick(crate::gpu::fallback::GpuMode::Software) => Gpu::for_surface_setup_software(
                 features,
                 make_surface,
                 setup_surface,
             )
+            .map(|(gpu, surface, made)| (Arc::new(gpu), surface, made))
             .map_err(|e| ReattachError {
                 no_software: super::gpu_loss::software_missing(e.kind, old_gpu.as_ref().is_some_and(|old| old.strong_count() > 0)),
                 message: format_window_setup_error(e),
             })?,
+            #[cfg(target_os = "linux")]
+            NewDevice::Shared(gpu, renderer) => {
+                let surface = make_surface(&gpu.instance).map_err(ReattachError::other)?;
+                let made = setup_surface(&gpu, &surface, Some(*renderer)).map_err(|e| ReattachError::other(format_window_setup_error(e)))?;
+                (gpu, surface, made)
+            }
         };
-        let gpu = Arc::new(gpu);
         // A surface that fell back to opaque draws an opaque window, as the first one did.
         self.app.rt_mut().transparent = transparent && config.alpha_mode != wgpu::CompositeAlphaMode::Opaque;
         let target_format = if srgb_blend { config.format.remove_srgb_suffix() } else { config.format };
@@ -515,7 +522,7 @@ impl Host {
                 return self.give_up_surface(format!("the window's GPU surface was lost {SURFACE_TRIES} times; giving up"));
             }
         };
-        match self.reattach(mode) {
+        match self.reattach(NewDevice::Pick(mode)) {
             Ok(()) => {
                 let on_software = self.gpu.as_ref().is_some_and(|(gpu, _)| gpu.adapter.get_info().device_type == wgpu::DeviceType::Cpu);
                 if let Some(w) = self.win.as_mut() {
@@ -589,6 +596,12 @@ pub(crate) fn alpha_mode(
         Some(wgpu::CompositeAlphaMode::PreMultiplied) => wgpu::CompositeAlphaMode::PreMultiplied,
         _ => wgpu::CompositeAlphaMode::Opaque,
     }
+}
+
+pub(in crate::window) enum NewDevice {
+    Pick(crate::gpu::fallback::GpuMode),
+    #[cfg(target_os = "linux")]
+    Shared(Arc<Gpu>, Box<Renderer>),
 }
 
 pub(in crate::window) struct ReattachError {

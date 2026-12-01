@@ -114,7 +114,9 @@ impl Sidebar {
     /// A virtualised list of `count` rows for long histories: only the rows near the viewport
     /// are built. `key(s, i)` names row `i` and `build(s, i)` builds it, typically a
     /// [`SidebarRow`], or a [`SidebarHeader`] in a flattened list of sections. `El::virtual_rows`
-    /// has the rules. Replaces any sections or children.
+    /// has the rules. Replaces any sections or children. A flattened header scrolls away with
+    /// its own row rather than sticking, since a virtual row is unmounted once it leaves the
+    /// viewport (see `El::sticky_top`); only [`Self::section`] headers stay in view.
     pub fn virtual_rows<S: 'static>(
         mut self,
         count: usize,

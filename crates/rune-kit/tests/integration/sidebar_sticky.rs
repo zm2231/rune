@@ -58,3 +58,35 @@ fn a_section_header_stays_at_the_top_until_the_next_one_pushes_it_off() {
     assert!(first.rect[1] + first.rect[3] <= top + 0.5, "the next section pushed the first header off: {:?}", first.rect);
     assert!((second.rect[1] - top).abs() < 0.5 && second.stuck > 0.0, "and its own header holds the top: {:?} (was at {second_at})", second.rect);
 }
+
+#[test]
+fn rows_stay_clipped_under_a_header_while_the_next_section_pushes_it_off() {
+    use rune::render::{Gpu, OFFSCREEN_FORMAT, Offscreen, Renderer};
+    let Some(gpu) = Gpu::test_headless() else { return };
+    fn bright(_: &(), _: &mut Cx<()>) -> El {
+        let k = Kit::neutral(true);
+        let mut sb = Sidebar::new().label("Navigation");
+        for (si, name) in SECTIONS.iter().enumerate() {
+            let rows = (0..ROWS).map(|ri| col().key(format!("row-{si}-{ri}")).w_full().h(40.0).fill(rune::Color::WHITE));
+            sb = sb.section(SidebarSection::new(*name).key(format!("sec-{si}")).rows(rows));
+        }
+        col().w(260.0).h(320.0).fill(rune::Color::BLACK).child(sb.build(&k))
+    }
+    let mut rt = Runtime::new((), bright, (260.0, 320.0), Env::new(true, 1.0));
+    for _ in 0..30 {
+        rt.frame(1.0 / 60.0);
+    }
+    let top = info(&rt, "sidebar-scroll").rect[1];
+    let header = info(&rt, "sec-0/section-header").rect[3];
+    let next = info(&rt, "sec-1/section-header").rect[1];
+    scroll_to(&mut rt, next - top - header / 2.0);
+    let first = info(&rt, "sec-0/section-header");
+    assert!(first.rect[1] < top && first.rect[1] + first.rect[3] > top, "the first header is part way out: {:?}", first.rect);
+    let mut renderer = Renderer::new(&gpu.device, OFFSCREEN_FORMAT);
+    let target = Offscreen::new(&gpu.device, 260, 320);
+    renderer.render_runtime_to_offscreen(&gpu.device, &gpu.queue, &target, &mut rt);
+    let pixels = target.read(&gpu.device);
+    let (x, y) = ((first.rect[0] + first.rect[2] * 0.6) as usize, (first.rect[1] + first.rect[3] - 4.0) as usize);
+    let i = (y * 260 + x) * 4;
+    assert!(pixels[i] <= 4, "the section's last row doesn't show through its header at ({x}, {y}): {:?}", &pixels[i..i + 4]);
+}

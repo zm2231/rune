@@ -73,8 +73,9 @@ impl RuntimeCore {
     /// has scrolled past where the header sticks; from where the next section's top comes within
     /// a header of the viewport's top (it's about to push this header away) the rows are clear,
     /// as Desktop's `search-list.tsx` takes the next section as current there. The rows clip at
-    /// the header's bottom, under its fill, so the ramp may start above it; the header keeps
-    /// the clip it had (`sticky_bands`).
+    /// the header's bottom, under its fill, so the ramp may start above it, and still clip there
+    /// while the next section pushes it away, so a header with no fill never shows them through
+    /// it; the header keeps the clip it had (`sticky_bands`).
     pub(in crate::runtime) fn fade_below_header(&mut self, section: usize, s: f32) {
         let h = section + 1;
         if self.tree.nodes.get(h).is_none_or(|c| c.parent != Some(section)) { return; }
@@ -92,10 +93,11 @@ impl RuntimeCore {
         let shift = sticky::shift(crate::el::StickyEdge::Top, inset, [top, top + height, left, left + p.rect.w], frame);
         let (band, hidden) = (frame[0] + inset, frame[0] + inset - top);
         let next_top = frame[3] + self.tree.nodes[section].inset[3];
-        if shift <= 0.0 || next_top - band < height { return; }
+        if shift <= 0.0 { return; }
+        let pushed = next_top - band < height;
         let k = inh.scale * s;
-        let (w, o) = edge_ramp(edges.fade_style, edges.fade * k, f64::from(hidden), k);
-        if w == 0.0 { return; }
+        let (w, o) = if pushed { (0.0, 0.0) } else { edge_ramp(edges.fade_style, edges.fade * k, f64::from(hidden), k) };
+        if w == 0.0 && !pushed { return; }
         let mut cold = *self.paint.inh_cold_of(&inh);
         let raw_top = cold.anchor_to[1] + (top + shift - cold.anchor[1]) * inh.scale;
         let raw_bottom = cold.anchor_to[1] + (top + shift + height - cold.anchor[1]) * inh.scale;
@@ -109,13 +111,17 @@ impl RuntimeCore {
         } else {
             raw_bottom * s
         };
-        cold.paint_fade[1] = w;
-        cold.paint_fade_origin[1] = bottom - o * paint::soft_edges::fade_extent(w);
-        let new_cold = self.paint.store_inh_cold(inh.cold, cold);
+        let faded = (w != 0.0).then(|| {
+            cold.paint_fade[1] = w;
+            cold.paint_fade_origin[1] = bottom - o * paint::soft_edges::fade_extent(w);
+            self.paint.store_inh_cold(inh.cold, cold)
+        });
         let inh = &mut self.paint.inh_scratch[section];
         self.scroll.sticky_bands.push((section, inh.paint_clip[1]));
         inh.paint_clip[1] = inh.paint_clip[1].max(bottom);
-        inh.cold = new_cold;
+        if let Some(new_cold) = faded {
+            inh.cold = new_cold;
+        }
     }
 }
 

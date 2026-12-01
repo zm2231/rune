@@ -402,6 +402,13 @@ pub(super) fn present_submitted(
         };
         #[cfg(not(all(target_os = "windows", feature = "windows-system-material")))]
         gpu.queue.present(frame);
+        #[cfg(target_os = "windows")]
+        if crate::platform::win32::traces_frames() && !gpu.is_lost() {
+            let Backing::Window(window) = &live.backing;
+            if let Some(finished) = crate::platform::win32::frame_presented(window, None, None) {
+                gpu.queue.on_submitted_work_done(finished);
+            }
+        }
         #[cfg(all(target_os = "windows", feature = "windows-system-material"))]
         { materials_ok }
         #[cfg(not(all(target_os = "windows", feature = "windows-system-material")))]

@@ -31,6 +31,8 @@ pub(crate) use configure::configure;
 pub(crate) use configure::ConfigureError;
 #[cfg(not(any(target_arch = "wasm32", target_os = "ios")))]
 pub(crate) use configure::configure_checked;
+#[cfg(target_os = "windows")]
+pub(crate) use configure::configure_window_checked;
 #[cfg(all(test, not(any(target_arch = "wasm32", target_os = "ios"))))]
 pub(crate) use configure::{ConfigureErrorKind, classify_scope_error};
 #[cfg(target_arch = "wasm32")]

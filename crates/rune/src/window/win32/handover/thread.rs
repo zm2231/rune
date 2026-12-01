@@ -5,7 +5,7 @@ use crate::gpu::fallback::Policy;
 use crate::platform::win32::dcomp_handover::Handover;
 use crate::render::gpu::pool::{Coming, Making};
 use crate::render::{Gpu, Renderer, SurfaceSetupError, format_window_setup_error, with_wine_hwnd_hint};
-use crate::window::surface::{configure_checked, drawable_size, max_surface_dim, surface_config};
+use crate::window::surface::{configure_window_checked, drawable_size, max_surface_dim, surface_config};
 
 /// Creates a plain HWND `wgpu::Surface` from a raw Win32 `hwnd` on a `DxgiFromHwnd` instance.
 #[allow(unsafe_code)]
@@ -94,7 +94,7 @@ pub(super) fn prepare(hwnd: isize, size: (u32, u32), srgb: bool, features: wgpu:
         let (config, _) = surface_config(surface, &gpu.adapter, size, srgb)
             .ok_or_else(|| SurfaceSetupError::unsupported("the GPU can't present to this window"))?;
         step("configures the swap chain");
-        configure_checked(surface, gpu, &config).map_err(|error| SurfaceSetupError::from_configure("", error))?;
+        configure_window_checked(surface, gpu, &config, Some(hwnd as usize)).map_err(|error| SurfaceSetupError::from_configure("", error))?;
         step("swap chain configured");
         let target_format = if srgb { config.format.remove_srgb_suffix() } else { config.format };
         let mut renderer = match prewarmed {

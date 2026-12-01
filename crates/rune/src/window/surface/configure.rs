@@ -74,11 +74,14 @@ fn finish_configure(errors: rune_gpu::health::ScopeErrors, config: &wgpu::Surfac
 
 #[cfg(not(target_arch = "wasm32"))]
 pub(crate) fn configure_checked(surface: &wgpu::Surface, gpu: &Gpu, config: &wgpu::SurfaceConfiguration) -> Result<(), ConfigureError> {
-    if gpu.is_lost() {
-        return Err(ConfigureError { kind: ConfigureErrorKind::DeviceLost, message: lost_device(config) });
-    }
-    let mut tries = 1;
-    let errors = loop {
+    configure_window_checked(surface, gpu, config, None)
+}
+
+#[cfg(not(target_arch = "wasm32"))]
+pub(crate) fn configure_window_checked(surface: &wgpu::Surface, gpu: &Gpu, config: &wgpu::SurfaceConfiguration, window: Option<usize>) -> Result<(), ConfigureError> {
+    let lost = || ConfigureError { kind: ConfigureErrorKind::DeviceLost, message: lost_device(config) };
+    if gpu.is_lost() { return Err(lost()); }
+    let attempt = || {
         let ((), errors) = rune_gpu::health::with_error_scopes(&gpu.device, || {
             // wgpu waits for the queue to empty, and refuses the configuration if a submission
             // lands inside the wait. Rune's media threads stay out (`rune_gpu::configure`); a
@@ -91,12 +94,10 @@ pub(crate) fn configure_checked(surface: &wgpu::Surface, gpu: &Gpu, config: &wgp
             // its surface is asked for panics.
             rune_gpu::health::poll(&gpu.device, wgpu::PollType::Poll).ok();
         });
-        if gpu.is_lost() {
-            return Err(ConfigureError { kind: ConfigureErrorKind::DeviceLost, message: lost_device(config) });
-        }
-        if tries == RACED_TRIES || !errors.validation.as_ref().is_some_and(submit_raced) { break errors; }
-        tries += 1;
+        if gpu.is_lost() { Err(lost()) } else { Ok(errors) }
     };
+    let raced = |out: &Result<rune_gpu::health::ScopeErrors, ConfigureError>| out.as_ref().is_ok_and(|errors| errors.validation.as_ref().is_some_and(submit_raced));
+    let errors = again_while_raced(window, attempt, raced, |line| eprintln!("{line}"))?;
     finish_configure(errors, config)?;
     configured(surface);
     Ok(())
@@ -104,6 +105,18 @@ pub(crate) fn configure_checked(surface: &wgpu::Surface, gpu: &Gpu, config: &wgp
 
 #[cfg(not(target_arch = "wasm32"))]
 const RACED_TRIES: u32 = 4;
+
+#[cfg(not(target_arch = "wasm32"))]
+fn again_while_raced<T>(window: Option<usize>, mut attempt: impl FnMut() -> T, raced: impl Fn(&T) -> bool, mut log: impl FnMut(&str)) -> T {
+    let mut tries = 1;
+    loop {
+        let out = attempt();
+        if tries == RACED_TRIES || !raced(&out) { return out; }
+        tries += 1;
+        let whose = window.map_or_else(|| "a window's".to_owned(), |hwnd| format!("the window {hwnd:#x}'s"));
+        log(&format!("rune: {whose} swap chain was refused: a frame reached the GPU while it waited for the GPU to go idle; configures again (attempt {tries} of {RACED_TRIES})"));
+    }
+}
 
 #[cfg(not(target_arch = "wasm32"))]
 fn submit_raced(error: &wgpu::Error) -> bool {

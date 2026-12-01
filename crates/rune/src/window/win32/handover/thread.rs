@@ -83,7 +83,7 @@ pub(super) fn prepare(hwnd: isize, size: (u32, u32), srgb: bool, vsync: bool, fe
         {
             config.alpha_mode = mode;
         }
-        configure_checked(surface, gpu, &config).map_err(|error| SurfaceSetupError::from_configure("", error))?;
+        crate::window::surface::configure_window_checked(surface, gpu, &config, Some(hwnd as usize)).map_err(|error| SurfaceSetupError::from_configure("", error))?;
         let target_format = crate::window::blend_target(config.format, srgb);
         let mut renderer = match prewarmed {
             Some(mut renderer) => {

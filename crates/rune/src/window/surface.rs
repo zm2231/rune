@@ -36,6 +36,8 @@ pub(in crate::window) mod win;
 pub(crate) use backoff::{Backoff, BackoffEffect, BackoffEvent};
 #[cfg(not(target_arch = "wasm32"))]
 pub(crate) use configure::{ConfigureError, configure, configure_checked, generation as surface_generation};
+#[cfg(target_os = "windows")]
+pub(crate) use configure::configure_window_checked;
 #[cfg(test)]
 pub(crate) use configure::{ConfigureErrorKind, classify_scope_error};
 #[cfg(target_arch = "wasm32")]

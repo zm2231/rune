@@ -120,9 +120,9 @@ test-support = []
 test-gpu-counters = ["wgpu/counters"]
 # GPU-free wgpu noop backend for Linux surface-failure and device-loss tests.
 test-gpu-noop = ["wgpu/noop"]
-# macOS: AppKit checks that need the process's main thread, run by the harness-free `tests/tray_macos.rs`
-# and `tests/native_menu_macos.rs` from their own `main`. Rune's own test builds turn it on.
-test-main-thread = []
+# macOS: AppKit checks that need the process's main thread, run by the harness-free `tests/tray_macos.rs`,
+# `tests/native_menu_macos.rs` and `tests/clipboard_off_main_macos.rs` from their own `main`. Rune's own test builds turn it on.
+test-main-thread = ["objc2-image-io/CGImageDestination"]
 
 [dependencies]
 # The accessibility tree's types; the platform adapters below come with `accessibility`.
@@ -263,9 +263,6 @@ swash = { workspace = true }
 procwatch = { workspace = true }
 
 # A UI Automation client for `tests/accessibility_windows.rs`.
-[target.'cfg(target_os = "macos")'.dev-dependencies]
-objc2-image-io = { workspace = true, features = ["std", "CGImageDestination", "CGImageProperties", "CGImageSource", "objc2-core-graphics"] }
-
 [target.'cfg(target_os = "windows")'.dev-dependencies]
 windows = { workspace = true, features = ["Win32_Foundation", "Win32_System_Com", "Win32_UI_Accessibility"] }
 
@@ -434,6 +431,10 @@ harness = false
 
 [[test]]
 name = "native_menu_macos"
+harness = false
+
+[[test]]
+name = "clipboard_off_main_macos"
 harness = false
 
 [lints]

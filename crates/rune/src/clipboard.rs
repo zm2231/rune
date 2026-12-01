@@ -30,7 +30,7 @@ mod secret;
 mod secret_tests;
 pub(crate) mod tx;
 #[cfg(target_os = "macos")]
-mod macos;
+pub(crate) mod macos;
 #[cfg(not(target_arch = "wasm32"))]
 mod native;
 #[cfg(target_os = "linux")]

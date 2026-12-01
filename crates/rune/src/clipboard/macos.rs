@@ -183,29 +183,19 @@ fn declare_utf8(html: &str) -> std::borrow::Cow<'_, str> {
     format!("<meta charset=\"utf-8\">{html}").into()
 }
 
+#[cfg(feature = "test-main-thread")]
+#[path = "main_thread_checks.rs"]
+pub mod main_thread_checks;
+
+#[cfg(any(test, feature = "test-main-thread"))]
+#[path = "macos_fixtures.rs"]
+mod fixtures;
+
 #[cfg(test)]
 mod tests {
     use super::*;
+    use super::fixtures::{RTF, encode, photos, png_2x3, tiff_of};
     use crate::platform::macos::test_pasteboard;
-
-    const RTF: &str = r"{\rtf1\ansi\ansicpg1252\cocoartf2761
-{\fonttbl\f0\fswiss\fcharset0 Helvetica;}
-\pard\f0\fs24 Hello \b bold\b0  and \i italic\i0  caf\'e9}";
-
-    /// Off the main thread, as on the clipboard worker, and bounded so a main-thread wait in
-    /// AppKit fails the test instead of hanging it.
-    #[test]
-    fn rtf_becomes_html_off_the_main_thread() {
-        let (send, recv) = std::sync::mpsc::channel();
-        std::thread::spawn(move || { send.send(rtf_to_html(RTF.as_bytes())).ok(); });
-        let html = recv.recv_timeout(std::time::Duration::from_secs(20)).expect("conversion finished").expect("converted");
-        let text: String = super::super::sanitize_html(&html);
-        assert!(text.contains("Hello") && text.contains("bold") && text.contains("café"), "{text}");
-        assert!(html.contains("font-weight: bold") || html.contains("<b>"), "{html}");
-        assert!(rtf_to_html(b"not rtf").is_none());
-        assert!(rtf_to_html(&[]).is_none());
-        assert!(rtf_to_html(&vec![b'a'; MAX_RTF_CONVERT_BYTES + 1]).is_none(), "oversized RTF is refused before AppKit");
-    }
 
     /// A private pasteboard, never the user's. Skipped where there is no pasteboard server (a
     /// build machine's SSH session).
@@ -305,52 +295,6 @@ mod tests {
                 }
             });
         }
-    }
-
-    fn png_2x3() -> Vec<u8> {
-        let rgba: Vec<u8> = (0..6u8).flat_map(|i| [i * 40, 255 - i * 40, 128, 255]).collect();
-        crate::drag_out::encode_png(2, 3, &rgba).unwrap()
-    }
-
-    fn tiff_of(png: &[u8]) -> Vec<u8> { png_to_tiff(png).unwrap().to_vec() }
-
-    fn encode(png: &[u8], kind: &str, orientation: Option<i64>) -> Option<Vec<u8>> {
-        use objc2_core_foundation::CFMutableData;
-        use objc2_image_io::CGImageDestination;
-        // SAFETY: the sources and destination are live ImageIO objects over owned `CFData`, and the
-        // properties dictionary is keyed by `CFString` with `CFNumber` values, as ImageIO expects.
-        unsafe {
-            let image = CGImageSource::with_data(&CFData::from_bytes(png), None)?.image_at_index(0, None)?;
-            let data = CFMutableData::new(None, 0)?;
-            let destination = CGImageDestination::with_data(&data, &CFString::from_str(kind), 1, None)?;
-            let orientation = orientation.map(CFNumber::new_i64);
-            let properties = orientation.as_deref().map(|o| CFDictionary::<CFString, CFType>::from_slices(&[kCGImagePropertyOrientation], &[o.as_ref()]));
-            destination.add_image(&image, properties.as_deref().map(|p| p.as_opaque()));
-            destination.finalize().then(|| data.to_vec())
-        }
-    }
-
-    fn photos() -> Vec<(&'static str, Vec<u8>)> {
-        let mut photos = vec![("public.tiff", tiff_of(&png_2x3()))];
-        for kind in ["public.jpeg", "com.compuserve.gif", "public.heic"] {
-            match encode(&png_2x3(), kind, None) {
-                Some(bytes) => photos.push((kind, bytes)),
-                None => assert_eq!(kind, "public.heic", "ImageIO encodes {kind} on every Mac"),
-            }
-        }
-        photos
-    }
-
-    #[test]
-    fn images_become_png_off_the_main_thread() {
-        for (kind, bytes) in photos() {
-            let (send, recv) = std::sync::mpsc::channel();
-            std::thread::spawn(move || { send.send(image_to_png(&bytes).map(|i| (i.size(), i.png().starts_with(b"\x89PNG")))).ok(); });
-            let converted = recv.recv_timeout(std::time::Duration::from_secs(20)).expect("conversion finished");
-            assert_eq!(converted, Some(((2, 3), true)), "{kind}");
-        }
-        assert!(image_to_png(b"not an image").is_none());
-        assert!(image_to_png(&[]).is_none());
     }
 
     fn packbits_tiff(side: u32) -> Vec<u8> {

@@ -122,9 +122,21 @@ mod mac {
         );
         println!("--- {case}: {status:?}\n{log}");
         if let Some(stack) = hung {
+            if main_thread(&stack).contains("SLSMainConnection") {
+                println!(
+                    "macos_callback_panic: skipped ({case}'s NSApplication waited {CHILD_DEADLINE:?} for the WindowServer to answer its first connection)\n{stack}"
+                );
+                std::process::exit(0);
+            }
             panic!("{case}: child still running after {CHILD_DEADLINE:?}; its output:\n{log}\nsample of the child:\n{stack}");
         }
         (status, log)
+    }
+
+    fn main_thread(stack: &str) -> &str {
+        let start = stack.find("com.apple.main-thread").unwrap_or(stack.len());
+        let rest = &stack[start..];
+        rest.find("Thread_").map_or(rest, |end| &rest[..end])
     }
 
     fn sample(pid: u32) -> String {

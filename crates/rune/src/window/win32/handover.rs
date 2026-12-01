@@ -82,7 +82,7 @@ pub(in crate::window) enum GpuJob {
     /// something. `ready`: since when the GPU has waited for a frame that doesn't (`gpu_ready`).
     /// `urgent`: started or escalated by a `NeedsGpu` frame (bypasses `QUIET_WAIT` and allows
     /// software adapters).
-    Building { slot: Arc<Mutex<Option<PrepareOutcome>>>, latest: Arc<Mutex<Vec<crate::render::Instance>>>, thread: std::thread::JoinHandle<()>, since: Instant, raised: bool, tries: u8, animating: bool, ready: Option<Instant>, urgent: bool, _making: Option<Arc<Coming>> },
+    Building { slot: Arc<Mutex<Option<PrepareOutcome>>>, latest: Arc<Mutex<Vec<crate::render::Instance>>>, thread: std::thread::JoinHandle<()>, since: Instant, raised: bool, tries: u8, animating: bool, ready: Option<Instant>, urgent: bool, slow: bool, _making: Option<Arc<Coming>> },
     /// It failed `TRIES` times: the window stays on the CPU.
     Failed,
 }
@@ -214,7 +214,7 @@ pub(super) const fn needs_gpu_frame_action(
 /// a busy machine's other work can hold it off for seconds.
 const RAISE_AFTER: Duration = Duration::from_millis(500);
 /// Past this, a GPU thread still making the GPU is logged as slow (it can't be stopped).
-const BUILD_SLOW: Duration = Duration::from_secs(20);
+const BUILD_SLOW: Duration = Duration::from_secs(10);
 /// While no frame has been drawn by both renderers, one is asked for this often, in sight or not.
 const NUDGE_EVERY: Duration = Duration::from_millis(100);
 /// The longest the GPU may take to finish the frame both drew: then the hand-over fails.
@@ -375,7 +375,11 @@ impl Host {
         let SurfaceMode::Cpu { job, .. } = &mut w.native.mode else { return };
         let GpuJob::Waiting { tries, retry_at } = *job else { return };
         if retry_at.is_some() { crate::marks::mark("gpu.window.retry"); }
-        let Some(hwnd) = crate::platform::win32::hwnd(&w.window) else { *job = GpuJob::Failed; return };
+        let Some(hwnd) = crate::platform::win32::hwnd(&w.window) else {
+            eprintln!("rune: the window stays on the CPU renderer: it has no window handle for the GPU to draw to");
+            *job = GpuJob::Failed;
+            return;
+        };
         let slot = Arc::new(Mutex::new(None));
         let (out, handle, srgb, size) = (slot.clone(), self.native_handle.clone(), self.app.rt().srgb_blend(), (w.config.width, w.config.height));
         // What the window draws, for the GPU thread's first frame of its own (`warm_frame`): each CPU
@@ -418,7 +422,7 @@ impl Host {
             handle.send(WakeEvent::GpuReady);
         });
         match spawned {
-            Ok(thread) => { crate::marks::mark("gpu.window.start"); *job = GpuJob::Building { slot, latest, thread, since: crate::time::now(), raised: !below, tries: tries + 1, animating: false, ready: None, urgent, _making: making }; }
+            Ok(thread) => { crate::marks::mark("gpu.window.start"); *job = GpuJob::Building { slot, latest, thread, since: crate::time::now(), raised: !below, tries: tries + 1, animating: false, ready: None, urgent, slow: false, _making: making }; }
             Err(error) => self.fail_gpu(format!("its thread couldn't start: {error}"), tries + 1),
         }
     }
@@ -533,6 +537,7 @@ impl Host {
         // slow to finish would read to the worker as a window at rest.
         if !matches!(w.native.mode, SurfaceMode::HandingOver { .. }) { renderer.set_prewarm_effects(self.prewarm_effects); }
         self.gpu = Some((gpu, renderer));
+        crate::platform::win32::gpu_step(|| hwnd_id(&w.window), || format!("hand-over attached in {} ms", crate::time::now().saturating_duration_since(now).as_millis()));
         w.request_redraw();
     }
 
@@ -553,7 +558,13 @@ impl Host {
         }
         let SurfaceMode::HandingOver { done, readback, paused: false, .. } = &mut l.native.mode else { return };
         let Some(surface) = l.surface.as_ref() else { return };
-        let Ok(frame) = acquire(surface, gpu, &l.config, l.surface_ok, 1, &mut self.meter) else { return };
+        let frame = match acquire(surface, gpu, &l.config, l.surface_ok, 1, &mut self.meter) {
+            Ok(frame) => frame,
+            Err(missed) => {
+                crate::platform::win32::gpu_step(|| hwnd_id(&l.window), || format!("hand-over frame: no swap-chain texture: {missed:?}"));
+                return;
+            }
+        };
         self.terminal_loss.note_frame_texture_acquired_direct();
         let target_format = if self.app.rt().srgb_blend() { l.config.format.remove_srgb_suffix() } else { l.config.format };
         debug_assert_eq!(renderer.format(), target_format);
@@ -623,10 +634,13 @@ impl Host {
         let set = flag.clone();
         gpu.queue.on_submitted_work_done(move || set.store(true, Ordering::Release));
         *done = Some((flag, crate::time::now()));
+        let hwnd = hwnd_id(&l.window);
+        crate::platform::win32::gpu_step(|| hwnd, || "hand-over frame drawn by both renderers, waits for the GPU".to_owned());
         // A thread waits for the GPU and wakes the loop, which commits (`hand_over_if_done`).
         let (waiting, handle) = (gpu.clone(), self.native_handle.clone());
         let spawned = std::thread::Builder::new().name("rune-gpu-wait".into()).spawn(move || {
             rune_gpu::health::poll(&waiting.device, wgpu::PollType::wait_indefinitely()).ok();
+            crate::platform::win32::gpu_step(|| hwnd, || "hand-over frame finished on the GPU".to_owned());
             handle.send(WakeEvent::GpuReady);
         });
         if let Err(error) = spawned { eprintln!("rune: could not wait for the GPU's frame: {error}"); }
@@ -725,7 +739,7 @@ impl Host {
         if self.poll_gpu_loss() { return; }
         let Some(w) = self.win.as_mut() else { return };
         match &mut w.native.mode {
-            SurfaceMode::Cpu { job: GpuJob::Building { thread, since, raised, ready, .. }, .. } => {
+            SurfaceMode::Cpu { job: GpuJob::Building { thread, since, raised, ready, slow, .. }, .. } => {
                 if ready.is_some_and(|at| now >= at + QUIET_WAIT) { return self.gpu_ready(); }
                 if !*raised && now >= *since + RAISE_AFTER {
                     *raised = true;
@@ -733,7 +747,11 @@ impl Host {
                     crate::marks::mark("gpu.window.raised");
                     crate::platform::win32::gpu_step(|| hwnd_id(&w.window), || "hand-over thread raised to normal priority".to_owned());
                 }
-                if now >= *since + BUILD_SLOW { crate::marks::mark("gpu.window.slow"); }
+                if !*slow && now >= *since + BUILD_SLOW {
+                    *slow = true;
+                    crate::marks::mark("gpu.window.slow");
+                    eprintln!("rune: the window stays on the CPU renderer while its GPU is made: not ready after {} s", BUILD_SLOW.as_secs());
+                }
             }
             SurfaceMode::HandingOver { done: None, since, nudged, tries, .. } => {
                 if now >= *since + FINISH_LIMIT {
@@ -765,7 +783,8 @@ impl Win {
         match &self.native.mode {
             SurfaceMode::Cpu { job: GpuJob::Building { ready: Some(at), urgent: false, .. }, .. } => Some(*at + QUIET_WAIT),
             SurfaceMode::Cpu { job: GpuJob::Building { since, raised: false, .. }, .. } => Some(*since + RAISE_AFTER),
-            SurfaceMode::Cpu { job: GpuJob::Building { since, .. }, .. } => Some(*since + BUILD_SLOW).filter(|&at| at > now),
+            SurfaceMode::Cpu { job: GpuJob::Building { since, slow: false, .. }, .. } => Some(*since + BUILD_SLOW).filter(|&at| at > now),
+            SurfaceMode::Cpu { job: GpuJob::Building { slow: true, .. }, .. } => None,
             SurfaceMode::HandingOver { done: None, since, nudged, .. } => Some(nudged.unwrap_or(*since) + NUDGE_EVERY),
             SurfaceMode::HandingOver { done: Some((_, at)), .. } => Some(*at + FINISH_LIMIT),
             SurfaceMode::Cpu { job: GpuJob::Waiting { retry_at, .. }, .. } => retry_at.filter(|&at| at > now),
@@ -783,7 +802,7 @@ fn raise_priority(thread: &std::thread::JoinHandle<()>) {
     unsafe { SetThreadPriority(thread.as_raw_handle(), THREAD_PRIORITY_NORMAL) };
 }
 
-fn hwnd_id(window: &winit::window::Window) -> usize {
+pub(super) fn hwnd_id(window: &winit::window::Window) -> usize {
     crate::platform::win32::hwnd(window).map_or(0, |h| h as usize)
 }
 

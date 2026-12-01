@@ -123,6 +123,7 @@ mod text_case;
 mod text_geometry;
 mod theme_blend;
 mod titlebar_action_compat;
+mod try_run_errors;
 mod tx_blur;
 mod virtual_rows_append;
 mod virtual_rows_rekey;

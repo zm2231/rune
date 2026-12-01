@@ -415,9 +415,33 @@ pub(super) const HELP: &str = "usage: <app> [window]
                         rune-cpu-boot {json} (stage times, drift); --cpu-boot-threads N (6)
   other arguments are passed to the app (rune::tooling::extra_args)";
 
+thread_local! {
+    static RECOVERING: std::cell::Cell<u32> = const { std::cell::Cell::new(0) };
+}
+
+struct Died(String);
+
 pub(crate) fn die(msg: &str) -> ! {
+    if RECOVERING.get() > 0 {
+        std::panic::resume_unwind(Box::new(Died(msg.to_owned())));
+    }
     eprintln!("{msg}");
     std::process::exit(2)
+}
+
+pub(crate) fn recover<T>(f: impl FnOnce() -> T) -> Result<T, String> {
+    struct Depth;
+    impl Drop for Depth {
+        fn drop(&mut self) { RECOVERING.set(RECOVERING.get() - 1); }
+    }
+    RECOVERING.set(RECOVERING.get() + 1);
+    let depth = Depth;
+    let caught = std::panic::catch_unwind(std::panic::AssertUnwindSafe(f));
+    drop(depth);
+    caught.or_else(|payload| match payload.downcast::<Died>() {
+        Ok(died) => Err(died.0),
+        Err(payload) => std::panic::resume_unwind(payload),
+    })
 }
 
 pub(crate) fn num(s: &str) -> f64 {

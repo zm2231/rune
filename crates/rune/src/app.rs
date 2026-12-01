@@ -1259,9 +1259,11 @@ impl<S: 'static> App<S> {
     }
 
     /// On iOS the app is the screen: this returns only when it can't start or runs headless.
+    /// A headless tooling run that fails (a bad argument, an output it can't write, a frame it
+    /// can't read back) returns its error rather than exiting the process.
     #[cfg(not(target_arch = "wasm32"))]
     pub fn try_run(self) -> Result<(), String> {
-        self.try_run_start().map_err(crate::tooling::StartError::message)
+        crate::tooling::recover(|| self.try_run_start().map_err(crate::tooling::StartError::message))?
     }
 
     #[cfg(not(target_arch = "wasm32"))]

@@ -206,6 +206,7 @@ impl AnyHost for Host {
         self.in_turn(|h| h.window_event_in_turn(event_loop, id, event))
     }
     fn pointer_motion(&mut self, dx: f64, dy: f64) {
+        self.meter.saw(crate::frame::surface_stats::TurnCause::Device);
         if !self.app.rt().wants_raw_pointer_motion() { return; }
         self.in_turn(|h| h.pointer_motion_in_turn(dx, dy));
     }
@@ -303,6 +304,7 @@ impl Host {
     /// The loop's turn ends: the frame the window wants next is asked for, and on Windows a
     /// window whose paint the system keeps putting off behind another's paints now (`Redraw`).
     fn turn_ends_in_turn(&mut self, event_loop: &ActiveEventLoop, now: Instant) {
+        self.meter.end_turn();
         if self.poll_gpu_loss() { return; }
         let Some(w) = &self.win else { return };
         let paints = cfg!(target_os = "windows") && self.life.uncovered() && !w.minimized();
@@ -469,6 +471,7 @@ impl Host {
     }
 
     fn new_events_in_turn(&mut self, event_loop: &ActiveEventLoop, cause: StartCause) {
+        self.meter.turn(matches!(cause, StartCause::ResumeTimeReached { .. } | StartCause::Poll), crate::frame::surface_stats::slept(cause));
         if self.poll_gpu_loss() { return; }
         #[cfg(target_os = "macos")]
         if let Some(shadow) = self.win.as_ref().and_then(|w| w.native.shadow.as_ref()) { shadow.turn(); }
@@ -476,7 +479,6 @@ impl Host {
         self.drain_frame_presented();
         #[cfg(target_os = "macos")]
         self.poll_macos_launch_display(event_loop);
-        self.meter.turn(matches!(cause, StartCause::ResumeTimeReached { .. } | StartCause::Poll), crate::frame::surface_stats::slept(cause));
         if matches!(cause, StartCause::ResumeTimeReached { .. }) && let Some(w) = &self.win { w.cursor.reassert(); }
         if self.window_script.is_some() { self.replay_window_script(crate::time::now()); }
         #[cfg(target_os = "windows")]
@@ -662,6 +664,7 @@ impl Host {
     fn user_event_in_turn(&mut self, event_loop: &ActiveEventLoop, event: WakeEvent) {
         #[cfg(feature = "frame-profile")]
         let logged = Some(crate::frame::live_log::now());
+        self.meter.saw(crate::frame::surface_stats::TurnCause::of_wake(&event));
         let _stages = self.observability.scope_stages(None);
         self.meter.waited();
         self.handle_user_event(event_loop, event);
@@ -675,6 +678,7 @@ impl Host {
     fn window_event_in_turn(&mut self, event_loop: &ActiveEventLoop, id: WindowId, event: WindowEvent) {
         #[cfg(feature = "frame-profile")]
         let logged = (!matches!(event, WindowEvent::RedrawRequested)).then(crate::frame::live_log::now);
+        self.meter.saw(crate::frame::surface_stats::TurnCause::of_window_event(&event));
         let is_redraw = matches!(event, WindowEvent::RedrawRequested);
         let _stages = (!is_redraw).then(|| self.observability.scope_stages(None));
         if !is_redraw { self.meter.waited(); }

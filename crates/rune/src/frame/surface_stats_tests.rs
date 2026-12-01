@@ -171,3 +171,26 @@ fn surface_configure_count_tracks_totals_rates_summary_and_runtime_visibility() 
     assert_eq!(stale.totals.configures, 2);
     assert_eq!(stale.per_second.configures, 0);
 }
+
+#[test]
+fn each_turn_counts_once_under_what_began_it() {
+    let (mut meter, start) = meter();
+    meter.turn(false, false);
+    meter.saw(TurnCause::Input);
+    meter.saw(TurnCause::Redraw);
+    meter.end_turn();
+    meter.turn(true, false);
+    meter.saw(TurnCause::Tick);
+    meter.end_turn();
+    for _ in 0..3 { meter.turn(false, false); meter.end_turn(); }
+    meter.turn(false, false);
+    meter.saw(TurnCause::Tick);
+    meter.turn(false, false);
+    meter.tick(start + Duration::from_millis(1000));
+    let t = meter.shared.lock().unwrap().totals;
+    assert_eq!((t.turns, t.wakes), (7, 1));
+    assert_eq!((t.input_turns, t.redraw_turns, t.tick_turns, t.empty_turns), (1, 0, 1, 3), "a deadline's turn is its own; turns nothing reached are empty");
+    meter.end_turn();
+    meter.end_turn();
+    assert_eq!(meter.totals().empty_turns, 4, "a turn ends once");
+}

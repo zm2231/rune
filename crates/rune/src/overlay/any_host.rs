@@ -32,10 +32,10 @@ impl AnyHost for OverlayHost {
     }
 
     fn new_events(&mut self, _event_loop: &ActiveEventLoop, cause: StartCause) {
+        self.core.meter.turn(matches!(cause, StartCause::ResumeTimeReached { .. } | StartCause::Poll), crate::frame::surface_stats::slept(cause));
         if self.core.closed || self.core.poll_terminal_gpu_loss(&mut *self.app) { return; }
         self.core.after_hidden_new_turn(&mut *self.app);
         self.core.after_presented_new_turn();
-        self.core.meter.turn(matches!(cause, StartCause::ResumeTimeReached { .. } | StartCause::Poll), crate::frame::surface_stats::slept(cause));
         self.core.turn_frame.step(frame::TurnEvent::NewEvents);
         #[cfg(target_os = "macos")]
         { self.core.occlusion_read = false; }
@@ -50,12 +50,12 @@ impl AnyHost for OverlayHost {
         self.core.wake_deadline(self.app.rt())
     }
 
-    #[cfg(any(
-        target_os = "windows",
-        all(unix, not(target_os = "macos"), not(target_os = "ios"), not(target_os = "android")),
-    ))]
     fn turn_ends(&mut self, _event_loop: &ActiveEventLoop, now: Instant) {
+        self.core.meter.end_turn();
+        #[cfg(any(target_os = "windows", all(unix, not(target_os = "macos"), not(target_os = "ios"), not(target_os = "android"))))]
         self.core.sync_poll_pace(self.app.rt(), now);
+        #[cfg(not(any(target_os = "windows", all(unix, not(target_os = "macos"), not(target_os = "ios"), not(target_os = "android")))))]
+        let _ = now;
     }
 
     fn prepare_session_lock_app_wake(&mut self) -> bool {
@@ -152,6 +152,7 @@ impl AnyHost for OverlayHost {
             self.core.close_after_presented(&mut *self.app);
             return;
         }
+        self.core.meter.saw(crate::frame::surface_stats::TurnCause::of_wake(&event));
         self.core.meter.waited();
         #[cfg(target_os = "windows")]
         if matches!(event, WakeEvent::FrameSlot(_)) {
@@ -192,6 +193,7 @@ impl AnyHost for OverlayHost {
         let core = &mut self.core;
         let app = &mut *self.app;
         if core.closed || core.poll_terminal_gpu_loss(app) { return; }
+        core.meter.saw(crate::frame::surface_stats::TurnCause::of_window_event(&event));
         if !matches!(event, WindowEvent::RedrawRequested) { core.meter.waited(); }
         #[cfg(any(
             target_os = "windows",

@@ -8,14 +8,11 @@ use crate::text::{Fill, QueuedFill};
 #[path = "warm_tests.rs"]
 mod tests;
 
-static DECIDED: AtomicBool = AtomicBool::new(false);
+static STARTED: AtomicBool = AtomicBool::new(false);
 
 impl Renderer {
     pub(crate) fn warm_fill(&self, gpu: &Gpu) {
-        if !matches!(self.uber, variant::Uber::Windfoil { .. }) || DECIDED.swap(true, Ordering::AcqRel) {
-            return;
-        }
-        if gpu.adapter.get_info().device_type != wgpu::DeviceType::Cpu {
+        if !claims(&STARTED, gpu.software, matches!(self.uber, variant::Uber::Windfoil { .. })) {
             return;
         }
         let (adapter, format) = (gpu.adapter.clone(), self.format);
@@ -60,6 +57,10 @@ impl Renderer {
             None => Ok(()),
         }
     }
+}
+
+fn claims(started: &AtomicBool, software: bool, windfoil: bool) -> bool {
+    software && windfoil && !started.swap(true, Ordering::AcqRel)
 }
 
 fn draw(device: &wgpu::Device, queue: &wgpu::Queue, format: wgpu::TextureFormat) -> Result<(), String> {

@@ -23,9 +23,9 @@
 //!   drawing its bar and the longest of those frames is printed (at most 2000 frames, said when it
 //!   stops there);
 //!   then the second renderer draws the text;
-//! - `warmed`: the fill is warmed on a device of its own as a window's first present starts it on
-//!   a software adapter (`Renderer::warm_fill_on`), while the window's renderer goes on drawing its
-//!   bar, then the second renderer draws the text.
+//! - `warmed`: `Renderer::warm_fill_on` draws one fill on a device of its own, the draw a window's
+//!   first present starts on a software adapter (called directly here, not through a present),
+//!   while the window's renderer goes on drawing its bar; then the second renderer draws the text.
 
 use std::time::Duration;
 

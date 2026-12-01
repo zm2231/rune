@@ -99,6 +99,7 @@ pub(crate) struct PaintState {
     /// `El::system_material` elements built this frame, in paint order.
     pub(super) materials: Vec<crate::system_material::MaterialDraw>,
     pub(in crate::runtime) native_views: Vec<crate::native_view::NativeViewDraw>,
+    pub(in crate::runtime) dots: compositor_dots::CompositorDots,
     /// Wayland blur regions emitted by `El::system_material` elements this frame (empty unless
     /// `wayland_blur_materials` is enabled).
     pub(super) wayland_material_blurs: Vec<crate::system_material::WaylandMaterialBlur>,
@@ -178,6 +179,7 @@ impl PaintState {
             text_quads: quads::TextQuads::new(),
             materials: Vec::new(),
             native_views: Vec::new(),
+            dots: Default::default(),
             wayland_material_blurs: Vec::new(),
             #[cfg(any(test, all(target_os = "windows", feature = "windows-system-material")))]
             windows_material_draws: Vec::new(),
@@ -654,6 +656,20 @@ impl PaintState {
     #[inline]
     pub(crate) fn native_views(&self) -> &[crate::native_view::NativeViewDraw] {
         &self.native_views
+    }
+
+    #[cfg_attr(not(any(test, target_os = "macos")), allow(dead_code))]
+    pub(crate) fn compositor_dots(&self) -> &compositor_dots::CompositorDots {
+        &self.dots
+    }
+
+    #[cfg_attr(not(any(test, target_os = "macos")), allow(dead_code))]
+    pub(crate) fn set_compositor_dots(&mut self, on: bool) {
+        self.dots.set_on(on);
+    }
+
+    pub(in crate::runtime) fn dots_keyed(&self, n: &Node) -> bool {
+        self.srgb_blend && self.dots.keyed(n)
     }
 
     #[cfg(any(test, all(target_os = "windows", feature = "windows-system-material")))]

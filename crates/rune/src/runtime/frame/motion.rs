@@ -154,6 +154,7 @@ impl RuntimeCore {
         let edge = self.laid_edge_scroll(app);
         if edge.repaint { animating |= self.build(); }
         self.collect_native_views();
+        animating |= self.settle_compositor_dots();
         animating |= edge.queued;
         self.report_at_bottom();
         animating |= self.report_visible_rows();

@@ -5,7 +5,11 @@ impl Host {
         #[cfg(any(target_os = "macos", all(target_os = "windows", feature = "windows-system-material")))]
         let native = self.win.as_ref().is_some_and(|l| l.native.materials.native());
         #[cfg(target_os = "macos")]
-        self.app.rt_mut().paint.set_native_materials(native);
+        {
+            let paint = &mut self.app.rt_mut().paint;
+            paint.set_native_materials(native);
+            paint.set_compositor_dots(true);
+        }
         #[cfg(all(target_os = "windows", feature = "windows-system-material"))]
         self.app.rt_mut().paint.set_windows_acrylic_materials(native);
     }
@@ -15,7 +19,7 @@ impl Host {
         let rt = self.app.rt();
         let Some(l) = self.win.as_mut() else { return false };
         let Some(surface) = l.surface.as_ref() else { return false };
-        let hosting = !rt.paint.native_views().is_empty();
+        let hosting = !rt.paint.native_views().is_empty() || !rt.paint.compositor_dots().draws().is_empty();
         if hosting { l.native.hosts.attach(&l.window); }
         let materials = l.native.materials.update(rt.transparent, !rt.paint.materials().is_empty(), &l.window, surface);
         l.native.materials.set_hosts(surface, hosting) | materials

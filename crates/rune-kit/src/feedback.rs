@@ -16,7 +16,8 @@ mod radar;
 /// 0.2. Every spinner shares the wall clock's phase, so all of them on screen sweep together, and
 /// under reduced motion each dot holds the pose a fifth of the way into its loop, as Desktop's
 /// do. 18 points by default; Desktop's `ActivityRing` is 14 and its session progress indicator 16,
-/// both in `icon_muted`.
+/// both in `icon_muted`. On macOS Core Animation drives it (see [`rune::El::cycle_dots`]), so a
+/// window whose only motion is spinners draws no frames.
 pub struct Spinner {
     size: f32,
     color: Option<Color>,

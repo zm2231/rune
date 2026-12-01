@@ -481,9 +481,11 @@ pub(super) fn submit_and_present_window(
     #[cfg(target_os = "macos")]
     {
         let (draws, scale) = crate::system_material::present_draws(host.app.rt());
-        let hosted = host.app.rt().paint.native_views();
+        let paint = &host.app.rt().paint;
+        let dots = paint.compositor_dots();
+        let dots = crate::compositor_dots::Frame { draws: dots.draws(), clock: dots.clock(), ambient: host.ambient_period.map(|p| 1.0 / p.as_secs_f32()) };
         let native = &mut l.native;
-        native.hosts.present(hosted, scale, || native.materials.present(draws, scale, || gpu.queue.present(frame)));
+        native.hosts.present(paint.native_views(), dots, scale, || native.materials.present(draws, scale, || gpu.queue.present(frame)));
     }
     #[cfg(target_os = "windows")]
     if let (Some(rects), Some(surface)) = (&present_rect, l.surface.as_ref())

@@ -278,6 +278,8 @@ impl Host {
         self.app.release_compositor_gpu();
         #[cfg(any(test, target_os = "macos"))]
         self.app.rt_mut().paint.set_native_materials(false);
+        #[cfg(any(test, target_os = "macos"))]
+        self.app.rt_mut().paint.set_compositor_dots(false);
         #[cfg(any(test, all(target_os = "windows", feature = "windows-system-material")))]
         self.app.rt_mut().paint.set_windows_acrylic_materials(false);
 

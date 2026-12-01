@@ -1,9 +1,12 @@
 //! How long showing an overlay holds up another window's frames. A window animates every frame;
-//! at `OVERLAY_STALL_AT` seconds (default 2) its app shows an overlay, and the window's longest
-//! and median gap between drawn frames are printed, over every gap that touches the span from
-//! 50 ms before the show to two seconds after it. `OVERLAY_STALL_RESHOW=1` hides the overlay two
-//! seconds after its show and shows it again two seconds later, measured the same way.
-//! `OVERLAY_STALL_SECONDS` quits, by default a second after the last show is measured.
+//! once its app's `poll` sees `OVERLAY_STALL_AT` seconds (default 2) it shows an overlay, and the
+//! window's longest and median gap between drawn frames are printed, over every gap that touches
+//! the span from 50 ms before the show to two seconds after it, with when the show came after the
+//! window's first drawn frame and the longest gap that starts inside the span (a window still
+//! finishing its own first frames when the show comes has a gap that starts before it).
+//! `OVERLAY_STALL_RESHOW=1` hides the overlay two seconds after its show and shows it again two
+//! seconds later, measured the same way. The app quits once every show is measured, or at
+//! `OVERLAY_STALL_SECONDS` (by default 30 seconds after the last show is due).
 //!
 //! On Windows, `RUNE_CLOAK_LOG=1` adds `rune-gpu` lines timing each step of the overlay's GPU
 //! setup on the UI thread, and `rune-frame` lines for every window present.
@@ -14,7 +17,7 @@ use std::cell::RefCell;
 use std::rc::Rc;
 use std::time::Duration;
 use rune::time::Instant;
-use rune::{App, AppSpec, Color, Cx, El, FrameOutcome, OverlayHandle, OverlaySpec, RunOptions, Tx, WindowSpec, el, text};
+use rune::{App, AppHandle, AppSpec, Color, Cx, El, FrameOutcome, OverlayHandle, OverlaySpec, RunOptions, Tx, WindowSpec, el, text};
 
 const FRAME: Duration = Duration::from_millis(8);
 const SPAN: f64 = 2.0;
@@ -25,11 +28,12 @@ struct State {
     plan: Vec<(f64, bool)>,
 }
 
-#[derive(Default)]
 struct Gaps {
     frames: Vec<Instant>,
     shows: Vec<Instant>,
     printed: usize,
+    expected: usize,
+    app: AppHandle<State>,
 }
 
 impl Gaps {
@@ -39,6 +43,7 @@ impl Gaps {
             if at.saturating_duration_since(show) < Duration::from_secs_f64(SPAN) { break; }
             self.print(show);
             self.printed += 1;
+            if self.printed == self.expected { self.app.quit(); }
         }
     }
 
@@ -48,12 +53,15 @@ impl Gaps {
         let first = self.frames.iter().rposition(|t| *t <= from).unwrap_or(0);
         let last = self.frames.iter().position(|t| *t >= to).unwrap_or(self.frames.len().saturating_sub(1));
         let span = self.frames.get(first..=last).unwrap_or_default();
-        let mut gaps: Vec<f64> = span.windows(2).map(|w| w[1].saturating_duration_since(w[0]).as_secs_f64() * 1e3).collect();
+        let gap = |w: &[Instant]| w[1].saturating_duration_since(w[0]).as_secs_f64() * 1e3;
+        let mut gaps: Vec<f64> = span.windows(2).map(gap).collect();
         let worst = gaps.iter().copied().fold(0.0, f64::max);
+        let inside = span.windows(2).filter(|w| w[0] >= from).map(gap).fold(0.0, f64::max);
         gaps.sort_by(f64::total_cmp);
         let median = gaps.get(gaps.len() / 2).copied().unwrap_or(0.0);
+        let after_first = self.frames.first().map_or(0.0, |f| show.saturating_duration_since(*f).as_secs_f64());
         eprintln!(
-            "overlay-stall show {}: worst gap {worst:.1}ms, median {median:.1}ms over {} frames",
+            "overlay-stall show {}: worst gap {worst:.1}ms, median {median:.1}ms over {} frames; shown {after_first:.2}s after the window's first drawn frame; worst gap starting inside the span {inside:.1}ms",
             self.printed + 1, span.len(),
         );
     }
@@ -98,11 +106,13 @@ fn main() {
         plan.extend([(at + SPAN, false), (at + 2.0 * SPAN, true)]);
     }
     let last = plan.iter().filter(|(_, show)| *show).map(|(at, _)| *at).fold(0.0, f64::max);
-    let quit = seconds("OVERLAY_STALL_SECONDS", last + SPAN + 1.0);
+    let expected = plan.iter().filter(|(_, show)| *show).count();
+    let quit = seconds("OVERLAY_STALL_SECONDS", last + 30.0);
     rune::run_windows_with(RunOptions { accessory: false }, move |_| {
-        let gaps = Rc::new(RefCell::new(Gaps::default()));
         let spec = AppSpec { poll: Some(poll), ..AppSpec::new("Overlay stall", (420.0, 200.0), || State { t: 0.0, overlay: None, plan: Vec::new() }, view) };
-        let mut app = App::new(spec).on_frame_encoded(move |f| {
+        let app = App::new(spec);
+        let gaps = Rc::new(RefCell::new(Gaps { frames: Vec::new(), shows: Vec::new(), printed: 0, expected, app: app.handle() }));
+        let mut app = app.on_frame_encoded(move |f| {
             if f.outcome() != FrameOutcome::Drawn || f.window() != Some("main") { return; }
             let mut gaps = gaps.borrow_mut();
             SHOWS.with(|shows| gaps.shows.clone_from(&shows.borrow()));

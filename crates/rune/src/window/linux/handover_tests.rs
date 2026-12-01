@@ -57,7 +57,7 @@ fn orders() -> Vec<Vec<Event>> {
 
 fn building(explicit_sync: bool) -> (SurfaceMode, std::sync::Arc<std::sync::atomic::AtomicUsize>) {
     let (cpu, sent) = Cpu::fake(explicit_sync);
-    (SurfaceMode::Cpu { cpu, job: GpuJob::Building { tries: 1, latest: Default::default(), pick: Default::default() } }, sent)
+    (SurfaceMode::Cpu { cpu, job: GpuJob::Building { tries: 1, latest: Default::default(), pick: Default::default(), device: None } }, sent)
 }
 
 #[test]
@@ -237,4 +237,19 @@ fn opaque_second_window_ignores_pooled_software_gpu_under_auto_automatic() {
     assert!(!linux_opens_on_cpu(CpuFirst::Off, Policy::Automatic, false, false, Some(Cpu)));
     assert!(linux_opens_on_cpu(CpuFirst::Only, Policy::Automatic, false, false, Some(DiscreteGpu)));
     assert!(linux_opens_on_cpu(CpuFirst::Only, Policy::Automatic, false, false, Some(Cpu)));
+}
+
+#[test]
+fn a_hand_over_builds_on_the_device_a_window_opening_on_the_gpu_would_take() {
+    use super::shares_device;
+
+    let unasked = || -> Option<bool> { panic!("only a software device asks for hardware") };
+    assert!(shares_device(Policy::Pinned, true, true, unasked), "one device for every window on a pinned adapter");
+    assert!(shares_device(Policy::Automatic, true, false, unasked), "a live hardware device, as a window opening on the GPU shares it");
+    assert!(shares_device(Policy::Automatic, true, true, || Some(false)), "the software device when there is no other");
+    assert!(!shares_device(Policy::Automatic, true, true, || Some(true)), "a hardware adapter beats the app's software device");
+    assert!(!shares_device(Policy::Automatic, true, true, || None), "unknown adapters: pick afresh");
+    for policy in [Policy::Pinned, Policy::Automatic] {
+        assert!(!shares_device(policy, false, false, unasked), "a device without the window's features isn't shared");
+    }
 }

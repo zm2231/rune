@@ -78,7 +78,7 @@ pub(in crate::window) enum GpuJob {
     /// something. `ready`: since when the GPU has waited for a frame that doesn't (`gpu_ready`).
     /// `urgent`: started or escalated by a `NeedsGpu` frame (bypasses `QUIET_WAIT` and allows
     /// software adapters).
-    Building { slot: Arc<Mutex<Option<PrepareOutcome>>>, latest: Arc<Mutex<Vec<crate::render::Instance>>>, thread: std::thread::JoinHandle<()>, since: Instant, raised: bool, tries: u8, animating: bool, ready: Option<Instant>, urgent: bool },
+    Building { slot: Arc<Mutex<Option<PrepareOutcome>>>, latest: Arc<Mutex<Vec<crate::render::Instance>>>, thread: std::thread::JoinHandle<()>, since: Instant, raised: bool, tries: u8, animating: bool, ready: Option<Instant>, urgent: bool, _making: Option<Arc<Coming>> },
     /// It failed `TRIES` times: the window stays on the CPU.
     Failed,
 }
@@ -396,6 +396,7 @@ impl Host {
                 }
             }
         };
+        let making = match &share { Share::Own(making) => Some(making.coming()), Share::Live(_) | Share::Coming(_) => None };
         let hwnd = hwnd as isize;
         let spawned = std::thread::Builder::new().name("rune-gpu-window".into()).spawn(move || {
             if below { lower_priority(); }
@@ -412,7 +413,7 @@ impl Host {
             handle.send(WakeEvent::GpuReady);
         });
         match spawned {
-            Ok(thread) => { crate::marks::mark("gpu.window.start"); *job = GpuJob::Building { slot, latest, thread, since: crate::time::now(), raised: !below, tries: tries + 1, animating: false, ready: None, urgent }; }
+            Ok(thread) => { crate::marks::mark("gpu.window.start"); *job = GpuJob::Building { slot, latest, thread, since: crate::time::now(), raised: !below, tries: tries + 1, animating: false, ready: None, urgent, _making: making }; }
             Err(error) => self.fail_gpu(format!("its thread couldn't start: {error}"), tries + 1),
         }
     }
@@ -424,7 +425,7 @@ impl Host {
         if self.poll_gpu_loss() { return; }
         if self.win.as_ref().is_some_and(|w| matches!(w.native.mode, SurfaceMode::HandingOver { .. })) { return self.hand_over_if_done(); }
         let Some(w) = self.win.as_mut() else { return };
-        let SurfaceMode::Cpu { job: GpuJob::Building { slot, tries, animating, ready, urgent, .. }, .. } = &mut w.native.mode else { return };
+        let SurfaceMode::Cpu { job: GpuJob::Building { slot, tries, animating, ready, urgent, _making: making, .. }, .. } = &mut w.native.mode else { return };
         let (tries, urgent) = (*tries, *urgent);
         let mut slot = slot.lock().unwrap_or_else(|e| e.into_inner());
         // Ready while the CPU frames move something (a view fading in): an idle hand-over waits
@@ -441,6 +442,7 @@ impl Host {
         }
         let Some(made) = slot.take() else { return };
         drop(slot);
+        let _making = making.take();
         let prepared = match made {
             PrepareOutcome::Ready(prepared) => *prepared,
             PrepareOutcome::SoftwareDeferred => {

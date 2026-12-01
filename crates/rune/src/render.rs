@@ -111,7 +111,7 @@ pub(crate) use warmup::park_gpu;
 #[cfg(not(any(target_arch = "wasm32", target_os = "ios")))]
 pub(crate) use warmup::surface_gpu;
 #[cfg(target_os = "linux")]
-pub(crate) use warmup::{warm_gpu_made, warm_gpu_then};
+pub(crate) use warmup::{WarmOn, warm_gpu_made, warm_gpu_on_then, warm_gpu_then};
 
 pub use backdrop_blur::MAX_BACKDROP_BLURS;
 pub use device::Gpu;

@@ -30,11 +30,14 @@ use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
 use super::cpu_frame::{Cpu, RetiredCpu};
+use crate::gpu::fallback::Policy;
 use crate::machine::Effects;
-use crate::render::{Gpu, Instance, Renderer};
+use crate::render::gpu::pool::Making;
+use crate::render::{Gpu, Instance, Renderer, WarmOn};
 use crate::time::Instant;
 use crate::window::WakeEvent;
 use crate::window::host::Host;
+use crate::window::host::create::NewDevice;
 use crate::window::surface::Win;
 use crate::window::warm_frame::{warm_frame, warm_instances};
 
@@ -65,13 +68,19 @@ pub(in crate::window) enum GpuJob {
     /// `latest`: what the window draws now, for the frame that thread draws once before it
     /// reports (`warm_frame`); each CPU frame leaves its own here. `pick`: what the thread found
     /// and whether a software GPU is to be left alone (`Pick`).
-    Building { tries: u8, latest: Arc<Mutex<Latest>>, pick: Arc<Pick> },
+    Building { tries: u8, latest: Arc<Mutex<Latest>>, pick: Arc<Pick>, device: Option<JobDevice> },
     /// The GPU made after the first frame was a software one, and the window stays on the CPU
     /// (`defers_software`). Not tried again on idle; a frame that needs the GPU takes it
     /// (`Host::start_gpu_for_needs_gpu`).
     SoftwareDeferred,
     /// It failed `TRIES` times: the window stays on the CPU.
     Failed,
+}
+
+pub(in crate::window) enum JobDevice {
+    Own(Making),
+    Shared(WarmOn),
+    Waited(WarmOn),
 }
 
 /// A CPU frame as the GPU thread's warm frame draws it: its instances (`warm_instances`) and
@@ -176,6 +185,10 @@ impl Default for Pick {
 impl Pick {
     pub(super) fn new(defer_software: bool) -> Self {
         Pick { state: Mutex::new(PickState::Pending { defer_software }) }
+    }
+
+    pub(super) fn defers(&self) -> bool {
+        matches!(*self.state.lock().unwrap_or_else(|e| e.into_inner()), PickState::Pending { defer_software: true } | PickState::Deferred { .. })
     }
 
     pub(super) fn step(&self, event: PickEvent) -> Effects<PickEffect> {
@@ -313,13 +326,27 @@ impl Host {
             warm_frame(gpu, renderer, format, srgb, size, &instances);
             crate::marks::mark("gpu.window.warmed");
         };
-        let started = crate::render::warm_gpu_then(self.app.compositor_features(), frame, move || handle.send(WakeEvent::GpuReady));
+        let features = self.app.compositor_features();
+        let policy = crate::gpu::pick::env_policy();
+        let done = move || handle.send(WakeEvent::GpuReady);
+        let started = {
+            let mut pool = self.gpu_pool.borrow_mut();
+            let live = pool.find(|gpu| shares(policy, gpu, features));
+            match (live, pool.coming()) {
+                (Some(gpu), _) => crate::render::warm_gpu_on_then(move |_| Some(gpu), frame, done).map(JobDevice::Shared),
+                (None, Some(coming)) => crate::render::warm_gpu_on_then(move |stopped| coming.wait_unless(stopped).filter(|gpu| shares(policy, gpu, features)), frame, done).map(JobDevice::Waited),
+                (None, None) => {
+                    let making = pool.making();
+                    crate::render::warm_gpu_then(features, frame, done).map(|()| JobDevice::Own(making))
+                }
+            }
+        };
         let Some(w) = self.win.as_mut() else { return };
         let SurfaceMode::Cpu { job, .. } = &mut w.native.mode else { return };
         match started {
-            Ok(()) => {
+            Ok(device) => {
                 crate::marks::mark("gpu.window.start");
-                *job = GpuJob::Building { tries: tries + 1, latest, pick };
+                *job = GpuJob::Building { tries: tries + 1, latest, pick, device: Some(device) };
             }
             Err(error) => self.fail_gpu(format!("its thread couldn't start: {error}"), tries + 1),
         }
@@ -332,12 +359,23 @@ impl Host {
         if self.poll_gpu_loss() { return; }
         let Some(w) = self.win.as_mut() else { return };
         let SurfaceMode::Cpu { job, .. } = &mut w.native.mode else { return };
-        let GpuJob::Building { tries, pick, .. } = job else { return };
+        let GpuJob::Building { tries, pick, device, .. } = job else { return };
         let (tries, pick) = (*tries, pick.clone());
         crate::marks::mark("gpu.window.ready");
-        // Every adapter refused a device: a surface made now would only ask them again, on this
-        // thread, and would put a driver on a window the CPU keeps drawing.
-        if !crate::render::warm_gpu_made() { return self.fail_gpu("no GPU gave a device".into(), tries); }
+        let (device, making) = match device.take() {
+            Some(JobDevice::Shared(warm) | JobDevice::Waited(warm)) if let Some((gpu, renderer)) = warm.take() => (NewDevice::Shared(gpu, Box::new(renderer)), None),
+            Some(JobDevice::Waited(_)) => {
+                *job = GpuJob::Waiting { tries: tries - 1, retry_at: None };
+                return self.start_gpu(pick.defers());
+            }
+            Some(JobDevice::Shared(_)) => return self.fail_gpu("the app's GPU device made no renderer for the window".into(), tries),
+            // Every adapter refused a device: a surface made now would only ask them again, on
+            // this thread, and would put a driver on a window the CPU keeps drawing.
+            Some(JobDevice::Own(_)) | None if !crate::render::warm_gpu_made() => return self.fail_gpu("no GPU gave a device".into(), tries),
+            Some(JobDevice::Own(making)) => (NewDevice::Pick(crate::gpu::fallback::GpuMode::Hardware), Some(making)),
+            None => (NewDevice::Pick(crate::gpu::fallback::GpuMode::Hardware), None),
+        };
+        let Some(w) = self.win.as_mut() else { return };
         for effect in pick.step(PickEvent::Ready) {
             match effect {
                 PickEffect::DeferSoftware => {
@@ -369,7 +407,8 @@ impl Host {
         crate::marks::mark("gpu.window.switched");
         // In the log where a protocol trace has it in order with the display's requests.
         if std::env::var_os("RUNE_GPU_LOG").is_some_and(|v| v != "0") { eprintln!("rune: the window is the GPU's from here: the CPU sends the display nothing more"); }
-        if let Err(error) = self.reattach(crate::gpu::fallback::GpuMode::Hardware) { return self.fail_surface(error.message, tries); }
+        if let Err(error) = self.reattach(device) { return self.fail_surface(error.message, tries); }
+        if let (Some(making), Some((gpu, _))) = (making, self.gpu.as_ref()) { making.made(gpu); }
         let on_software = self.gpu.as_ref().is_some_and(|(gpu, _)| gpu.adapter.get_info().device_type == wgpu::DeviceType::Cpu);
         if on_software && let Some(w) = self.win.as_mut() { w.surface_retries.note_software(); }
         self.app.rt_mut().set_renderer_kind(crate::RendererKind::Gpu);
@@ -442,6 +481,24 @@ impl Host {
             self.start_gpu(defer);
         }
     }
+}
+
+fn shares(policy: Policy, gpu: &Gpu, features: wgpu::Features) -> bool {
+    let software = gpu.adapter.get_info().device_type == wgpu::DeviceType::Cpu;
+    let has_features = gpu.device.features().contains(features & gpu.adapter.features());
+    shares_device(policy, has_features, software, || has_hardware(&gpu.instance))
+}
+
+pub(super) fn shares_device(policy: Policy, has_features: bool, software: bool, has_hardware: impl FnOnce() -> Option<bool>) -> bool {
+    has_features && match policy {
+        Policy::Pinned => true,
+        Policy::Automatic => !software || has_hardware() == Some(false),
+    }
+}
+
+fn has_hardware(instance: &wgpu::Instance) -> Option<bool> {
+    let adapters = pollster::block_on(instance.enumerate_adapters(wgpu::Backends::all()));
+    Some(adapters.iter().any(|adapter| adapter.get_info().device_type != wgpu::DeviceType::Cpu))
 }
 
 impl Win {

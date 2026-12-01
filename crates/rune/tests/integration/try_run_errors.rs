@@ -2,6 +2,7 @@ use rune::*;
 
 fn view(_: &(), _: &mut Cx<()>) -> El { el().size(40.0, 40.0) }
 
+#[cfg(not(target_arch = "wasm32"))]
 #[test]
 fn a_headless_output_that_cannot_be_written_is_an_error_not_an_exit() {
     if !rune::render::Gpu::test_adapter_available() { return; }

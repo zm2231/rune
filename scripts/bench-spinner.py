@@ -21,7 +21,12 @@ Configurations (`--only` picks by name):
 Rounds alternate the order of configurations (forward, then reversed). Per run the app measures,
 after its warmup, over `--seconds`: main-thread and whole-process CPU (thread_info,
 proc_pid_rusage), presents and failed drawable acquisitions (WindowHandle::surface_stats), package
-idle and interrupt wakeups, and the kernel's billed energy estimate. The script adds
+idle and interrupt wakeups, and the kernel's billed energy estimate. It counts event-loop turns
+by what began each (SurfaceCounts): a deadline, input, the window's redraw request, another window
+event, a display tick, another Rune wake, raw device motion, or nothing that reached Rune (empty:
+the OS woke the run loop for a source it handles itself). `--sample DIR` then runs each
+configuration once more, unmeasured, and saves a five-second sample of the process, whose main
+thread's stacks name the run-loop source behind empty turns. The script adds
 WindowServer's CPU over the same window (ps), because a Core Animation spinner moves the
 compositing cost there rather than removing it. Medians across rounds, then each against idle.
 
@@ -49,7 +54,9 @@ import sys
 
 from perf_binary import perf_binary
 
+CAUSES = ['deadline', 'input', 'redraw', 'window', 'tick', 'wake', 'device', 'empty']
 METRICS = ['main_cpu_pct', 'total_cpu_pct', 'windowserver_cpu_pct', 'presents_per_s', 'main_us_per_present',
+           'loop_turns_per_s', *[f'turns_{c}_per_s' for c in CAUSES],
            'idle_wakeups_per_s', 'interrupt_wakeups_per_s', 'billed_energy_mw', 'failed_acquires_per_s']
 
 
@@ -78,7 +85,7 @@ def windowserver():
     return int(pids[0])
 
 
-def run(binary, kind, n, fps, a, ws):
+def run(binary, kind, n, fps, a, ws, sample=None):
     cmd = [binary, '--kind', kind, '--spinners', str(n), '--fps', str(fps), '--warmup', str(a.warmup), '--seconds', str(a.seconds)]
     proc = subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
     start = None
@@ -88,6 +95,10 @@ def run(binary, kind, n, fps, a, ws):
         if 'spinner-cost: measuring' in line:
             start = cpu_seconds(ws)
             break
+    sampled = None
+    if sample is not None and start is not None:
+        sampled = subprocess.run(['sample', str(proc.pid), str(int(min(5, a.seconds))), '-mayDie', '-file', str(sample)],
+                                 capture_output=True, text=True, check=False)
     out, rest = proc.communicate(timeout=a.warmup + a.seconds + 30)
     end = cpu_seconds(ws)
     if proc.returncode != 0 or start is None:
@@ -97,6 +108,11 @@ def run(binary, kind, n, fps, a, ws):
         sys.exit(f'no result from {" ".join(cmd)}:\n{out}{rest}')
     result = json.loads(match.group(1))
     result['windowserver_cpu_pct'] = (end - start) / result['seconds'] * 100
+    causes = result.pop('turns_by_cause_per_s', {})
+    for cause in CAUSES:
+        result[f'turns_{cause}_per_s'] = causes.get(cause)
+    if sample is not None and sampled is not None and (sampled.returncode != 0 or not sample.is_file()):
+        print(f'no sample of {" ".join(cmd)}: sample exited {sampled.returncode}: {sampled.stderr.strip()}', file=sys.stderr)
     return result
 
 
@@ -110,6 +126,8 @@ def main():
     p.add_argument('--counts', default='1,10')
     p.add_argument('--only', default='', help='comma-separated configuration names')
     p.add_argument('--compare', help='a baseline perf binary to pair every run with')
+    p.add_argument('--sample', type=pathlib.Path,
+                   help='after the rounds, one unmeasured run per configuration and build with a main-thread sample saved here')
     a = p.parse_args()
     builds = [('', str(perf_binary(a.binary)))]
     if a.compare:
@@ -131,8 +149,18 @@ def main():
                 log.write(json.dumps(result) + '\n')
                 log.flush()
                 runs[name + suffix].append(result)
+                causes = ' '.join(f'{c} {result[f"turns_{c}_per_s"]:.0f}' for c in CAUSES if (result[f'turns_{c}_per_s'] or 0) >= 0.5)
                 print(f'round {r} {name}{suffix}: main {result["main_cpu_pct"]:.2f}% total {result["total_cpu_pct"]:.2f}% '
-                      f'WindowServer {result["windowserver_cpu_pct"]:.2f}% presents {result["presents_per_s"]:.1f}/s', file=sys.stderr)
+                      f'WindowServer {result["windowserver_cpu_pct"]:.2f}% presents {result["presents_per_s"]:.1f}/s '
+                      f'turns {result.get("loop_turns_per_s") or 0:.0f}/s ({causes})', file=sys.stderr)
+    if a.sample:
+        a.sample.mkdir(parents=True, exist_ok=True)
+        for name, suffix, binary in order:
+            path = a.sample / f'{name}{suffix.replace("@", "-")}.txt'
+            path.unlink(missing_ok=True)
+            run(binary, *table[name], a, ws, sample=path)
+            if path.is_file():
+                print(f'sampled {name}{suffix}: {path}', file=sys.stderr)
     def median(values):
         values = [v for v in values if v is not None]
         return statistics.median(values) if values else None

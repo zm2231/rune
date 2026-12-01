@@ -90,7 +90,7 @@ fn report(args: Args, a: &Snap, b: &Snap) -> String {
             "\"main_cpu_pct\":{:.3},\"total_cpu_pct\":{:.3},\"main_us_per_present\":{},",
             "\"presents_per_s\":{:.2},\"redraws_per_s\":{:.2},\"loop_turns_per_s\":{:.2},\"failed_acquires_per_s\":{:.2},",
             "\"idle_wakeups_per_s\":{:.2},\"interrupt_wakeups_per_s\":{:.2},\"billed_energy_mw\":{:.3},",
-            "\"instructions_per_s\":{:.0},\"cycles_per_s\":{:.0}}}"
+            "\"instructions_per_s\":{:.0},\"cycles_per_s\":{:.0},\"turns_by_cause_per_s\":{}}}"
         ),
         kind, args.spinners, args.fps, wall,
         main_ms_per_s / 10.0, (b.task_ns - a.task_ns) / 1e7 / wall,
@@ -100,7 +100,23 @@ fn report(args: Args, a: &Snap, b: &Snap) -> String {
         per_s(a.idle_wakeups, b.idle_wakeups), per_s(a.interrupt_wakeups, b.interrupt_wakeups),
         per_s(a.billed_energy_nj, b.billed_energy_nj) / 1e6,
         per_s(a.instructions, b.instructions), per_s(a.cycles, b.cycles),
+        causes(&a.counts, &b.counts, wall),
     )
+}
+
+fn causes(a: &SurfaceCounts, b: &SurfaceCounts, wall: f64) -> String {
+    let rows = [
+        ("deadline", a.wakes, b.wakes),
+        ("input", a.input_turns, b.input_turns),
+        ("redraw", a.redraw_turns, b.redraw_turns),
+        ("window", a.window_turns, b.window_turns),
+        ("tick", a.tick_turns, b.tick_turns),
+        ("wake", a.wake_turns, b.wake_turns),
+        ("device", a.device_turns, b.device_turns),
+        ("empty", a.empty_turns, b.empty_turns),
+    ];
+    let fields: Vec<String> = rows.iter().map(|(k, x, y)| format!("\"{k}\":{:.2}", y.saturating_sub(*x) as f64 / wall)).collect();
+    format!("{{{}}}", fields.join(","))
 }
 
 fn rusage() -> libc::rusage_info_v4 {

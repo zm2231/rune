@@ -74,6 +74,7 @@ members = [
     "examples/motion-bento/chaos",
     "examples/site-scenes",
     "examples/psychoscript-panel",
+    "examples/spinner-cost",
 ]
 # Default cargo check/test targets: the core framework, libraries and theme.
 # Excludes examples/*, www/app, rune-psychoscript (optional pure-Rust JS scripting crate), rune-notify/rune-mac

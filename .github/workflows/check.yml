@@ -1,6 +1,7 @@
 name: check
 
-# Fast Linux compile check for core crates (rune and rune-kit) on pull requests and pushes to dev.
+# Fast Linux compile check for core crates (rune and rune-kit), and rune's web build for wasm32 with warnings denied
+# (WebGPU and WebGL, its unit and integration tests, and a release build), on pull requests and pushes to dev.
 on:
   push:
     branches: [dev]
@@ -30,3 +31,19 @@ jobs:
           shared-key: check
           cache-on-failure: true
       - run: cargo check -p rune -p rune-kit
+
+  wasm:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v5
+      - name: Rust toolchain
+        run: rustup toolchain install
+      - uses: Swatinem/rust-cache@v2
+        with:
+          shared-key: wasm
+          cache-on-failure: true
+      - run: cargo lint-wasm
+      - run: cargo lint-webgl
+      - run: cargo lint-wasm-tests
+      - run: cargo check -p rune --release --no-default-features --target wasm32-unknown-unknown

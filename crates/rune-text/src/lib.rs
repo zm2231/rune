@@ -46,6 +46,8 @@ pub use atlas::Atlas;
 pub use atlas::AtlasPage;
 pub use atlas::GlyphQuad;
 #[doc(hidden)]
+pub use atlas::fill::Fill;
+#[doc(hidden)]
 pub use atlas::fill::QueuedFill;
 #[doc(hidden)]
 pub use atlas::fill_bench;

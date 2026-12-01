@@ -1289,7 +1289,8 @@ Staying fast afterwards is "Fast apps" (`site/src/FastApps.tsx`) and "Smooth scr
   what each frame a renderer prepares before its first submit draws with (target format, blending,
   shader, pinned and subpixel pipelines, whether glyph masks are filled on the GPU, instance
   kinds) and which other pipelines it has built (extra formats, layers, additive blending, blurs,
-  backdrops, native surfaces, springs).
+  backdrops, native surfaces, springs), and how long warming the text fill took on a software
+  adapter.
   On Linux under `CpuFirst::Auto` with `WGPU_ADAPTER_NAME` unset, an opaque window whose background
   GPU turns out to be a software one (lavapipe, llvmpipe) stays on `CpuPainter` instead of handing
   over; a frame that later needs a GPU-only feature hands over to it, keeping the previous frame

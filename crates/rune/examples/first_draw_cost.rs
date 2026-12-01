@@ -22,7 +22,10 @@
 //!   queue of its own) draws the text with a GPU fill first, while the window's renderer goes on
 //!   drawing its bar and the longest of those frames is printed (at most 2000 frames, said when it
 //!   stops there);
-//!   then the second renderer draws the text.
+//!   then the second renderer draws the text;
+//! - `warmed`: the fill is warmed on a device of its own as a window's first present starts it on
+//!   a software adapter (`Renderer::warm_fill_on`), while the window's renderer goes on drawing its
+//!   bar, then the second renderer draws the text.
 
 use std::time::Duration;
 
@@ -99,8 +102,25 @@ fn side(gpu: &Gpu, window: &mut Probe) {
     let side_gpu = Gpu::headless();
     let mut warm = Probe::new(&side_gpu, "side renderer, own wgpu device");
     let (cpu, submitted) = warm.submit(&side_gpu, Scene::Filled);
+    bars_while(gpu, window, "window: bars while the side text runs", || !matches!(side_gpu.device.poll(wgpu::PollType::Poll), Ok(wgpu::PollStatus::QueueEmpty)));
+    wait(&side_gpu, "side: text, gpu fill, from its submit", cpu, submitted);
+}
+
+fn warmed(gpu: &Gpu, window: &mut Probe) {
+    let adapter = gpu.adapter.clone();
+    let start = rune::time::now();
+    let warming = std::thread::spawn(move || Renderer::warm_fill_on(&adapter, FORMAT));
+    bars_while(gpu, window, "window: bars while the fill warms", || !warming.is_finished());
+    let took = ms(start, rune::time::now());
+    match warming.join() {
+        Ok(Ok(())) => println!("first-draw {:<48} done in {took:.1} ms", "fill warmed on a device of its own"),
+        Ok(Err(why)) => println!("first-draw {:<48} failed after {took:.1} ms: {why}", "fill warmed on a device of its own"),
+        Err(_) => println!("first-draw {:<48} panicked", "fill warmed on a device of its own"),
+    }
+}
+
+fn bars_while(gpu: &Gpu, window: &mut Probe, label: &str, running: impl Fn() -> bool) {
     let (mut frames, mut worst) = (0_u32, 0.0_f64);
-    let running = || !matches!(side_gpu.device.poll(wgpu::PollType::Poll), Ok(wgpu::PollStatus::QueueEmpty));
     while running() && frames < CAP {
         let (bar_cpu, bar_submitted) = window.submit(gpu, Scene::Bar);
         let took = match gpu.device.poll(wgpu::PollType::wait_indefinitely()) {
@@ -111,9 +131,8 @@ fn side(gpu: &Gpu, window: &mut Probe) {
         frames += 1;
         std::thread::sleep(Duration::from_millis(8));
     }
-    let capped = if frames == CAP && running() { ", stopped at the cap with the side text still running" } else { "" };
-    println!("first-draw {:<48} {frames} frames, longest {worst:.1} ms{capped}", "window: bars while the side text runs");
-    wait(&side_gpu, "side: text, gpu fill, from its submit", cpu, submitted);
+    let capped = if frames == CAP && running() { ", stopped at the cap with it still running" } else { "" };
+    println!("first-draw {label:<48} {frames} frames, longest {worst:.1} ms{capped}");
 }
 
 fn main() {
@@ -137,6 +156,7 @@ fn main() {
             window.frame(&gpu, Scene::Filled, "window: text, gpu fill, again");
         }
         "side" => side(&gpu, &mut window),
+        "warmed" => warmed(&gpu, &mut window),
         _ => {}
     }
 

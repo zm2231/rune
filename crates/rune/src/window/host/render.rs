@@ -585,6 +585,8 @@ pub(super) fn submit_and_present_window(
         #[cfg(target_os = "macos")]
         if let Some(shadow) = &l.native.shadow { shadow.presented(); }
         renderer.warm_effects(&gpu.device);
+        #[cfg(not(target_arch = "wasm32"))]
+        renderer.warm_fill(gpu);
     }
     #[cfg(feature = "frame-profile")]
     profile.build_frame(

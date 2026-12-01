@@ -77,22 +77,41 @@ pub(crate) fn configure_checked(surface: &wgpu::Surface, gpu: &Gpu, config: &wgp
     if gpu.is_lost() {
         return Err(ConfigureError { kind: ConfigureErrorKind::DeviceLost, message: lost_device(config) });
     }
-    let ((), errors) = rune_gpu::health::with_error_scopes(&gpu.device, || {
-        // No other thread of Rune's submits while wgpu waits for the queue to empty: a submission
-        // that lands inside the wait makes it refuse the configuration (`rune_gpu::configure`).
-        rune_gpu::configure::configuring(|| surface.configure(&gpu.device, config));
-        // `Device::destroy` only marks the device invalid: its lost callback runs when the device
-        // next maintains itself, at the soonest a poll. Without this, a device destroyed before it
-        // reported itself configures nothing while `is_lost` still reads false, and the drawable
-        // its surface is asked for panics.
-        rune_gpu::health::poll(&gpu.device, wgpu::PollType::Poll).ok();
-    });
-    if gpu.is_lost() {
-        return Err(ConfigureError { kind: ConfigureErrorKind::DeviceLost, message: lost_device(config) });
-    }
+    let mut tries = 1;
+    let errors = loop {
+        let ((), errors) = rune_gpu::health::with_error_scopes(&gpu.device, || {
+            // wgpu waits for the queue to empty, and refuses the configuration if a submission
+            // lands inside the wait. Rune's media threads stay out (`rune_gpu::configure`); a
+            // window's own frames or another window's hand-over on a shared device can still
+            // land, and then the configure is made again.
+            rune_gpu::configure::configuring(|| surface.configure(&gpu.device, config));
+            // `Device::destroy` only marks the device invalid: its lost callback runs when the device
+            // next maintains itself, at the soonest a poll. Without this, a device destroyed before it
+            // reported itself configures nothing while `is_lost` still reads false, and the drawable
+            // its surface is asked for panics.
+            rune_gpu::health::poll(&gpu.device, wgpu::PollType::Poll).ok();
+        });
+        if gpu.is_lost() {
+            return Err(ConfigureError { kind: ConfigureErrorKind::DeviceLost, message: lost_device(config) });
+        }
+        if tries == RACED_TRIES || !errors.validation.as_ref().is_some_and(submit_raced) { break errors; }
+        tries += 1;
+    };
     finish_configure(errors, config)?;
     configured(surface);
     Ok(())
+}
+
+#[cfg(not(target_arch = "wasm32"))]
+const RACED_TRIES: u32 = 4;
+
+#[cfg(not(target_arch = "wasm32"))]
+fn submit_raced(error: &wgpu::Error) -> bool {
+    use wgpu::wgc::{error::ContextError, present::ConfigureSurfaceError};
+    let wgpu::Error::Validation { source, .. } = error else { return false };
+    source.downcast_ref::<ContextError>()
+        .and_then(|context| context.source.downcast_ref::<ConfigureSurfaceError>())
+        .is_some_and(|error| matches!(error, ConfigureSurfaceError::GpuWaitTimeout))
 }
 
 /// Configures `surface`, returning the formatted error string on failure.
@@ -183,3 +202,7 @@ pub(crate) fn configure_then(
     }
     on_result(configure(surface, gpu, config));
 }
+
+#[cfg(all(test, not(target_arch = "wasm32")))]
+#[path = "configure_tests.rs"]
+mod tests;

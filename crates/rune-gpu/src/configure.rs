@@ -4,8 +4,9 @@
 //! requires the device's queue to be empty. A submission from another thread that lands between
 //! the wait and the check makes it refuse the configuration (`GpuWaitTimeout`), and the window
 //! is left with a surface that has no swap chain. So every `Surface::configure` runs inside
-//! [`configuring`], and a thread other than the one that configures surfaces submits through
-//! [`Gate::try_submit`], which does nothing while a surface is being configured.
+//! [`configuring`], and a media thread submits through [`Gate::try_submit`], which does nothing
+//! while a surface is being configured. Window frames don't go through the gate, so a configure
+//! that one lands inside is made again.
 
 use std::sync::{Mutex, TryLockError};
 

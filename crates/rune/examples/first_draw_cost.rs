@@ -3,6 +3,10 @@
 //! their surfaces have. Each line times the CPU's part (upload, encode, submit) and how long the
 //! GPU then takes to finish the frame.
 //!
+//! Text is drawn two ways: with masks rasterized on the CPU and uploaded (`cpu masks`), and with
+//! masks the renderer fills into a fresh atlas page on the GPU (`gpu fill`), as a window's or an
+//! overlay's renderer does once it is attached to its runtime's text.
+//!
 //! Run with `--profile perf` (never opens a window):
 //! ```sh
 //! WGPU_ADAPTER_NAME="Microsoft Basic Render Driver" cargo run --profile perf -p rune --example first_draw_cost
@@ -10,12 +14,14 @@
 //!
 //! The window's renderer draws its bar twice, then again once the pipelines it builds on threads
 //! have settled (`FIRST_DRAW_SETTLE_MS`, default 1000). Then, with `FIRST_DRAW_MODE`:
-//! - `window` (default): the window's renderer draws the overlay's text itself, then a second
-//!   renderer on the same device draws it as an overlay would;
+//! - `window` (default): the window's renderer draws the overlay's text itself, first with CPU
+//!   masks and then with a GPU fill, then a second renderer on the same device draws it as an
+//!   overlay would;
 //! - `overlay`: only the second renderer draws the text, as overlay-stall's overlay does;
 //! - `side`: a renderer on a wgpu device of its own (on Direct3D 12, the same native device with a
-//!   queue of its own) draws the text first, while the window's renderer goes on drawing its bar
-//!   and the longest of those frames is printed (at most 2000 frames, said when it stops there);
+//!   queue of its own) draws the text with a GPU fill first, while the window's renderer goes on
+//!   drawing its bar and the longest of those frames is printed (at most 2000 frames, said when it
+//!   stops there);
 //!   then the second renderer draws the text.
 
 use std::time::Duration;
@@ -32,14 +38,15 @@ const CAP: u32 = 2000;
 #[derive(Clone, Copy)]
 enum Scene {
     Bar,
-    Pill,
+    Words,
+    Filled,
 }
 
 fn view(scene: &Scene, _: &mut Cx<Scene>) -> El {
     match scene {
         Scene::Bar => el().w_full().h_full().fill(Color { r: 0.02, g: 0.03, b: 0.04, a: 1.0 })
             .child(el().size(40.0, 40.0).radius(8.0).fill(Color { r: 0.2, g: 0.6, b: 1.0, a: 1.0 }).pin(Some(40.0), Some(80.0), None, None)),
-        Scene::Pill => el().padding(12.0).radius(16.0).fill(Color { r: 0.1, g: 0.12, b: 0.16, a: 0.95 })
+        Scene::Words | Scene::Filled => el().padding(12.0).radius(16.0).fill(Color { r: 0.1, g: 0.12, b: 0.16, a: 0.95 })
             .child(text("overlay").color(Color::WHITE)),
     }
 }
@@ -51,7 +58,7 @@ fn ms(from: Instant, to: Instant) -> f64 {
 struct Probe {
     renderer: Renderer,
     target: Offscreen,
-    runtimes: [Runtime<Scene>; 2],
+    runtimes: [Runtime<Scene>; 3],
 }
 
 impl Probe {
@@ -60,7 +67,9 @@ impl Probe {
         let renderer = Renderer::new(&gpu.device, FORMAT);
         println!("first-draw {what:<48} made in {:.1} ms", ms(start, rune::time::now()));
         let runtime = |scene| Runtime::new(scene, view, (W as f32, H as f32), Env::new(true, 1.0));
-        Probe { renderer, target: Offscreen::with_format(&gpu.device, W, H, FORMAT), runtimes: [runtime(Scene::Bar), runtime(Scene::Pill)] }
+        let mut filled = runtime(Scene::Filled);
+        renderer.attach_text(&mut filled.text.atlas);
+        Probe { renderer, target: Offscreen::with_format(&gpu.device, W, H, FORMAT), runtimes: [runtime(Scene::Bar), runtime(Scene::Words), filled] }
     }
 
     fn submit(&mut self, gpu: &Gpu, scene: Scene) -> (f64, Instant) {
@@ -89,7 +98,7 @@ fn wait(gpu: &Gpu, step: &str, cpu: f64, submitted: Instant) {
 fn side(gpu: &Gpu, window: &mut Probe) {
     let side_gpu = Gpu::headless();
     let mut warm = Probe::new(&side_gpu, "side renderer, own wgpu device");
-    let (cpu, submitted) = warm.submit(&side_gpu, Scene::Pill);
+    let (cpu, submitted) = warm.submit(&side_gpu, Scene::Filled);
     let (mut frames, mut worst) = (0_u32, 0.0_f64);
     let running = || !matches!(side_gpu.device.poll(wgpu::PollType::Poll), Ok(wgpu::PollStatus::QueueEmpty));
     while running() && frames < CAP {
@@ -104,7 +113,7 @@ fn side(gpu: &Gpu, window: &mut Probe) {
     }
     let capped = if frames == CAP && running() { ", stopped at the cap with the side text still running" } else { "" };
     println!("first-draw {:<48} {frames} frames, longest {worst:.1} ms{capped}", "window: bars while the side text runs");
-    wait(&side_gpu, "side: the text, from its submit", cpu, submitted);
+    wait(&side_gpu, "side: text, gpu fill, from its submit", cpu, submitted);
 }
 
 fn main() {
@@ -122,15 +131,17 @@ fn main() {
 
     match mode.as_str() {
         "window" => {
-            window.frame(&gpu, Scene::Pill, "window: the overlay's text, first time");
-            window.frame(&gpu, Scene::Pill, "window: the overlay's text again");
+            window.frame(&gpu, Scene::Words, "window: text, cpu masks, first time");
+            window.frame(&gpu, Scene::Words, "window: text, cpu masks, again");
+            window.frame(&gpu, Scene::Filled, "window: text, gpu fill, first time");
+            window.frame(&gpu, Scene::Filled, "window: text, gpu fill, again");
         }
         "side" => side(&gpu, &mut window),
         _ => {}
     }
 
     let mut overlay = Probe::new(&gpu, "overlay renderer, same device");
-    overlay.frame(&gpu, Scene::Pill, "overlay: text, first frame");
-    overlay.frame(&gpu, Scene::Pill, "overlay: text, second frame");
+    overlay.frame(&gpu, Scene::Filled, "overlay: text, gpu fill, first frame");
+    overlay.frame(&gpu, Scene::Filled, "overlay: text, gpu fill, second frame");
     window.frame(&gpu, Scene::Bar, "window: bar, last");
 }

@@ -714,7 +714,7 @@ impl Host {
             self.latch_loss_latch(crate::render::loss_latch::GpuFailureKind::InitFailed, why);
             return;
         }
-        eprintln!("rune: the window stays on the CPU renderer for now (try {tries} of {TRIES}): {why}");
+        eprintln!("rune: the window {:#x} stays on the CPU renderer for now (try {tries} of {TRIES}): {why}", self.hwnd_id());
         crate::marks::mark("gpu.window.failed");
         if !crate::marks::noted("gpu.window.why") { crate::marks::note("gpu.window.why", Box::leak(why.into_boxed_str())); }
         let Some(w) = self.win.as_mut() else { return };
@@ -750,7 +750,7 @@ impl Host {
                 if !*slow && now >= *since + BUILD_SLOW {
                     *slow = true;
                     crate::marks::mark("gpu.window.slow");
-                    eprintln!("rune: the window stays on the CPU renderer while its GPU is made: not ready after {} s", BUILD_SLOW.as_secs());
+                    eprintln!("rune: the window {:#x} stays on the CPU renderer while its GPU is made: not ready after {} s", hwnd_id(&w.window), BUILD_SLOW.as_secs());
                 }
             }
             SurfaceMode::HandingOver { done: None, since, nudged, tries, .. } => {

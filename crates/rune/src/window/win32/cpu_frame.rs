@@ -332,7 +332,10 @@ impl FrameHost for CpuWindowFrame<'_> {
         // nothing new until it is (a repaint the system asks for meanwhile gets the last frame).
         if let Some(w) = self.host.win.as_mut() && let SurfaceMode::HandingOver { cpu, done, paused, since, readback, .. } = &mut w.native.mode {
             if self.host.app.rt().has_pending_input() {
-                if !*paused { crate::marks::mark("gpu.window.paused"); }
+                if !*paused {
+                    crate::marks::mark("gpu.window.paused");
+                    crate::platform::win32::gpu_step(|| super::handover::hwnd_id(&w.window), || "hand-over paused: input came".to_owned());
+                }
                 (*done, *readback, *paused, *since) = (None, None, true, crate::time::now());
             } else if done.is_some() {
                 if owed { copy_last(cpu, &w.window); }
@@ -560,6 +563,7 @@ impl FrameHost for CpuWindowFrame<'_> {
             && *paused && !info.animating && !self.host.app.rt().has_pending_input()
         {
             (*paused, *since) = (false, crate::time::now());
+            crate::platform::win32::gpu_step(|| super::handover::hwnd_id(&l.window), || "hand-over resumes at a frame at rest".to_owned());
         }
         crate::time::now()
     }

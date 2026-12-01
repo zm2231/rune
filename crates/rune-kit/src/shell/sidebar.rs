@@ -3,7 +3,7 @@
 
 use std::borrow::Cow;
 
-use rune::{Anim, Color, Drag, El, GrowthSpec, Icon, Key, Phase, PointerEvent, ScrollSpec, TextEdit, TextStyle, Tx, col, el, icon, row, text, text_input};
+use rune::{Anim, Color, Drag, El, GrowthSpec, Icon, Key, Phase, PointerEvent, ScrollFade, ScrollSpec, TextEdit, TextStyle, Tx, col, el, icon, row, text, text_input};
 
 use super::reorder::Reorder;
 use crate::{ControlSize, IconButton, IconButtonVariant, Kit, Spinner};
@@ -20,13 +20,16 @@ pub const TWO_LINE_ROW_HEIGHT: f32 = 40.0;
 pub const INDENT: f32 = 16.0;
 /// Rows sit this far in from the sidebar's sides.
 const INSET: f32 = 8.0;
+/// The list's bottom edge fades over this many points while rows are hidden below it.
+const EDGE_FADE: f32 = 16.0;
 
 enum Body {
     Items(Vec<Themed>),
     Virtual(Box<dyn FnOnce(El, f32) -> El>),
 }
 
-/// A sidebar's content: header, a scrolling list of sections and rows, and footer.
+/// A sidebar's content: header, a scrolling list of sections and rows, and footer. A section's
+/// header stays at the list's top while its rows scroll under it, until the next pushes it off.
 /// `Sidebar::new().header(..).section(..).footer(..).build(&kit)`. The list is one Tab stop
 /// that lands on the selected row. Up and Down move the selection (it follows focus, as in a
 /// source list), Home and End go to the ends, typing a row's first letters jumps to it, and
@@ -78,8 +81,9 @@ impl Sidebar {
         self.row_gap = points.max(0.0);
         self
     }
-    /// The height of [`Self::virtual_rows`]' rows (default [`ROW_HEIGHT`] at the kit's
-    /// [`Kit::text_scale`]). Give the rows the
+    /// The height of the list's rows: [`Self::virtual_rows`]' rows (default [`ROW_HEIGHT`] at
+    /// the kit's [`Kit::text_scale`]), and the least the list's top fade spans, so a row scrolled
+    /// half under a section header never shows its second line on its own. Give the rows the
     /// same height with [`SidebarRow::height`].
     pub fn row_height(mut self, points: f32) -> Self {
         self.row_height = Some(points.max(1.0));
@@ -131,6 +135,7 @@ impl Sidebar {
 
     pub fn build(self, k: &Kit) -> El {
         let inset = self.inset;
+        let fade = k.text_size(TWO_LINE_ROW_HEIGHT).max(self.row_height.unwrap_or(0.0));
         let list = col().key("sidebar-list").role("list").label(self.label).focus_group().focus_follows().w_full().px(inset);
         let list = match self.body {
             Body::Items(items) => list.pb(INSET).gap(self.row_gap).children(items.into_iter().map(|f| f(k))),
@@ -148,7 +153,7 @@ impl Sidebar {
                 .grow(1.0)
                 .min_h(0.0)
                 .scroll(ScrollSpec { stick_bottom: false })
-                .scroll_edge_fade(16.0)
+                .scroll_fade(ScrollFade::strength(fade).below_sticky().with_end(ScrollFade::strength(EDGE_FADE)))
                 .child(list),
         );
         if !self.footer.is_empty() {
@@ -291,7 +296,7 @@ impl SidebarSection {
 
     pub fn build(self, k: &Kit) -> El {
         let title = self.header.title.clone();
-        let mut s = col().key(self.key).role("group").label(title).w_full().gap(2.0).motion(k.motion.disclosure).child(self.header.build(k));
+        let mut s = col().key(self.key).role("group").label(title).w_full().gap(2.0).motion(k.motion.disclosure).child(self.header.build(k).sticky_top(0.0));
         if !self.collapsed {
             s = s.children(self.rows);
         }

@@ -1,9 +1,10 @@
 //! How long showing an overlay holds up another window's frames. A window animates every frame;
 //! once its app's `poll` sees `OVERLAY_STALL_AT` seconds (default 2) it shows an overlay, and the
 //! window's longest and median gap between drawn frames are printed, over every gap that touches
-//! the span from 50 ms before the show to two seconds after it, with when the show came after the
-//! window's first drawn frame and the longest gap that starts inside the span (a window still
-//! finishing its own first frames when the show comes has a gap that starts before it).
+//! the span from 50 ms before the show to two seconds after it, with how long after the window's
+//! first drawn frame the show came (or that it came before it) and the longest gap that starts
+//! inside the span (a window still finishing its own first frames when the show comes has a gap
+//! that starts before it).
 //! `OVERLAY_STALL_RESHOW=1` hides the overlay two seconds after its show and shows it again two
 //! seconds later, measured the same way. The app quits once every show is measured, or at
 //! `OVERLAY_STALL_SECONDS` (by default 30 seconds after the last show is due).
@@ -59,9 +60,12 @@ impl Gaps {
         let inside = span.windows(2).filter(|w| w[0] >= from).map(gap).fold(0.0, f64::max);
         gaps.sort_by(f64::total_cmp);
         let median = gaps.get(gaps.len() / 2).copied().unwrap_or(0.0);
-        let after_first = self.frames.first().map_or(0.0, |f| show.saturating_duration_since(*f).as_secs_f64());
+        let when = match self.frames.first() {
+            Some(first) if show >= *first => format!("shown {:.2}s after the window's first drawn frame", show.duration_since(*first).as_secs_f64()),
+            _ => "shown before the window's first drawn frame".to_owned(),
+        };
         eprintln!(
-            "overlay-stall show {}: worst gap {worst:.1}ms, median {median:.1}ms over {} frames; shown {after_first:.2}s after the window's first drawn frame; worst gap starting inside the span {inside:.1}ms",
+            "overlay-stall show {}: worst gap {worst:.1}ms, median {median:.1}ms over {} frames; {when}; worst gap starting inside the span {inside:.1}ms",
             self.printed + 1, span.len(),
         );
     }

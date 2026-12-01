@@ -1,0 +1,19 @@
+[package]
+name = "spinner-cost"
+version = "0.0.1"
+edition.workspace = true
+license.workspace = true
+publish = false
+
+[dependencies]
+rune = { workspace = true, default-features = true }
+rune-kit = { workspace = true, default-features = true }
+
+[target.'cfg(target_os = "macos")'.dependencies]
+libc = { workspace = true }
+objc2 = { workspace = true }
+objc2-core-foundation = { workspace = true, features = ["std", "CFCGTypes"] }
+objc2-foundation = { workspace = true, features = ["std", "NSString"] }
+
+[lints]
+workspace = true

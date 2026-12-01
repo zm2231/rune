@@ -14,6 +14,8 @@ pub struct Gpu {
     /// Cached adapter backend so per-frame checks avoid `adapter.get_info()` heap allocations.
     #[cfg(not(any(target_arch = "wasm32", target_os = "ios")))]
     pub(super) backend: wgpu::Backend,
+    #[cfg(not(target_arch = "wasm32"))]
+    pub(super) software: bool,
     /// Shared device-lost and uncaptured-error callback state (`gpu::loss`).
     pub(super) callbacks: super::gpu::loss::GpuCallbacks,
     /// D3D12 removes a device before wgpu hears of it (`Gpu::is_lost`).

@@ -278,8 +278,8 @@ impl Gpu {
     /// under `cfg(test)` nothing logs so Rune's own tests see wgpu's panic.
     pub(crate) fn made(instance: wgpu::Instance, adapter: wgpu::Adapter, device: wgpu::Device, queue: wgpu::Queue,
         draws_surfaces: bool) -> Gpu {
-        #[cfg(not(any(target_arch = "wasm32", target_os = "ios")))]
-        let backend = adapter.get_info().backend;
+        #[cfg(not(target_arch = "wasm32"))]
+        let info = adapter.get_info();
         let callbacks = GpuCallbacks::new(&device, draws_surfaces);
         let removal = rune_gpu::health::Removal::watch(&device);
         Gpu {
@@ -288,7 +288,9 @@ impl Gpu {
             device,
             queue,
             #[cfg(not(any(target_arch = "wasm32", target_os = "ios")))]
-            backend,
+            backend: info.backend,
+            #[cfg(not(target_arch = "wasm32"))]
+            software: info.device_type == wgpu::DeviceType::Cpu,
             callbacks,
             removal,
         }

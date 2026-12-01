@@ -70,6 +70,8 @@ def run(binary, kind, n, fps, a, ws):
     cmd = [binary, '--kind', kind, '--spinners', str(n), '--fps', str(fps), '--warmup', str(a.warmup), '--seconds', str(a.seconds)]
     proc = subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
     start = None
+    if proc.stderr is None:
+        sys.exit('no stderr pipe')
     for line in proc.stderr:
         if 'spinner-cost: measuring' in line:
             start = cpu_seconds(ws)
@@ -114,15 +116,19 @@ def main():
                 runs[name].append(result)
                 print(f'round {r} {name}: main {result["main_cpu_pct"]:.2f}% total {result["total_cpu_pct"]:.2f}% '
                       f'WindowServer {result["windowserver_cpu_pct"]:.2f}% presents {result["presents_per_s"]:.1f}/s', file=sys.stderr)
-    med = {name: {m: statistics.median(x[m] for x in rs if x[m] is not None) if any(x[m] is not None for x in rs) else None
-                  for m in METRICS} for name, rs in runs.items()}
+    def median(rs, m):
+        values = [x[m] for x in rs if x[m] is not None]
+        return statistics.median(values) if values else None
+
+    med = {name: {m: median(rs, m) for m in METRICS} for name, rs in runs.items()}
     idle = med['idle']
     summary = {}
     for name in names:
         row = dict(med[name])
         if name != 'idle':
             for m in ('main_cpu_pct', 'total_cpu_pct', 'windowserver_cpu_pct', 'idle_wakeups_per_s', 'billed_energy_mw'):
-                row[f'{m}_over_idle'] = row[m] - idle[m]
+                mine, floor = row[m], idle[m]
+                row[f'{m}_over_idle'] = None if mine is None or floor is None else mine - floor
         row['spread_main_cpu_pct'] = [min(x['main_cpu_pct'] for x in runs[name]), max(x['main_cpu_pct'] for x in runs[name])]
         summary[name] = row
     warnings = [f'{name}: {row["failed_acquires_per_s"]:.1f} failed acquires/s (window occluded or starved)'

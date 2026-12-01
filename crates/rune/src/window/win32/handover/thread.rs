@@ -65,6 +65,7 @@ pub(super) fn share_on(policy: Policy, gpu: &Gpu, features: wgpu::Features, has_
 #[allow(unsafe_code)]
 #[allow(clippy::too_many_arguments)]
 pub(super) fn prepare(hwnd: isize, size: (u32, u32), srgb: bool, features: wgpu::Features, latest: &Mutex<Vec<crate::render::Instance>>, defer_software: bool, shared: Option<Arc<Gpu>>, making: Option<&Making>) -> PrepareOutcome {
+    let step = |what: &str| crate::platform::win32::gpu_step(|| hwnd as usize, || format!("hand-over thread: {what}"));
     let handover = match Gpu::dx12_swapchain_kind() {
         wgpu::Dx12SwapchainKind::DxgiFromHwnd => None,
         wgpu::Dx12SwapchainKind::DxgiFromVisual => match Handover::new(hwnd).map_err(with_wine_hwnd_hint) {
@@ -72,6 +73,7 @@ pub(super) fn prepare(hwnd: isize, size: (u32, u32), srgb: bool, features: wgpu:
             Err(error) => return PrepareOutcome::Failed(error),
         },
     };
+    step("visual made");
     let make_surface = |instance: &wgpu::Instance| match &handover {
         Some(handover) => {
             // SAFETY: the visual stays alive while the surface does: the surface takes its own
@@ -91,7 +93,9 @@ pub(super) fn prepare(hwnd: isize, size: (u32, u32), srgb: bool, features: wgpu:
         let size = drawable_size(None, size, max_surface_dim(Some(gpu)));
         let (config, _) = surface_config(surface, &gpu.adapter, size, srgb)
             .ok_or_else(|| SurfaceSetupError::unsupported("the GPU can't present to this window"))?;
+        step("configures the swap chain");
         configure_checked(surface, gpu, &config).map_err(|error| SurfaceSetupError::from_configure("", error))?;
+        step("swap chain configured");
         let target_format = if srgb { config.format.remove_srgb_suffix() } else { config.format };
         let mut renderer = match prewarmed {
             Some(mut renderer) => {
@@ -101,6 +105,7 @@ pub(super) fn prepare(hwnd: isize, size: (u32, u32), srgb: bool, features: wgpu:
             None => Renderer::try_new_classified(&gpu.device, target_format).map_err(SurfaceSetupError::from_shader)?,
         };
         renderer.attach_gpu(gpu);
+        step("renderer made");
         Ok(SetupOutcome::Ready(Box::new((config, renderer))))
     };
     let on_shared = shared.is_some();
@@ -131,6 +136,7 @@ pub(super) fn prepare(hwnd: isize, size: (u32, u32), srgb: bool, features: wgpu:
     let instances = std::mem::take(&mut *latest.lock().unwrap_or_else(|e| e.into_inner()));
     warm_frame(&gpu, &mut renderer, target_format, srgb, (config.width, config.height), &instances);
     crate::marks::mark("gpu.window.warmed");
+    step("warm frame drawn, reports ready");
     PrepareOutcome::Ready(Box::new(Prepared { gpu, renderer, surface, config, handover }))
 }
 

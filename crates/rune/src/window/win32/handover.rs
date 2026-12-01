@@ -318,7 +318,7 @@ impl Host {
 
     /// The window's HWND as a number, for `RUNE_CLOAK_LOG` lines; 0 without one.
     fn hwnd_id(&self) -> usize {
-        self.win.as_ref().and_then(|w| crate::platform::win32::hwnd(&w.window)).map_or(0, |h| h as usize)
+        self.win.as_ref().map_or(0, |w| hwnd_id(&w.window))
     }
 
     /// Whether the GPU is due to start now (`cpu_idle`).
@@ -404,6 +404,7 @@ impl Host {
         let hwnd = hwnd as isize;
         let spawned = std::thread::Builder::new().name("rune-gpu-window".into()).spawn(move || {
             if below { lower_priority(); }
+            crate::platform::win32::gpu_step(|| hwnd as usize, || "hand-over thread: started".to_owned());
             let (shared, making) = match share {
                 Share::Live(gpu) => (Some(gpu), None),
                 Share::Coming(coming) => {
@@ -438,6 +439,7 @@ impl Host {
         let now = crate::time::now();
         let ready_ok = matches!(slot.as_ref(), Some(PrepareOutcome::Ready(_)));
         if ready_ok && *animating && !urgent {
+            if ready.is_none() { crate::platform::win32::gpu_step(|| hwnd_id(&w.window), || "hand-over ready: waits for a frame at rest".to_owned()); }
             let ready_since = *ready.get_or_insert(now);
             if should_defer_quiet_wait(true, true, false, now, ready_since) {
                 crate::marks::mark("gpu.window.deferred");
@@ -468,6 +470,7 @@ impl Host {
             PrepareOutcome::Failed(error) => return self.fail_gpu(error, tries),
         };
         crate::marks::mark("gpu.window.ready");
+        crate::platform::win32::gpu_step(|| hwnd_id(&w.window), || "hand-over ready: attaches".to_owned());
         let Prepared { gpu, mut renderer, surface, mut config, handover } = prepared;
         if self.terminal_loss.is_terminal() {
             if gpu.is_lost() || gpu.sample_removal() {
@@ -648,6 +651,7 @@ impl Host {
                 if let Err(error) = committed { return self.fail_gpu(format!("the GPU couldn't take over the window: {error}"), tries); }
                 let SurfaceMode::HandingOver { cpu, handover, readback, .. } = std::mem::replace(&mut w.native.mode, SurfaceMode::Gpu) else { unreachable!() };
                 crate::marks::mark("gpu.window.handed");
+                crate::platform::win32::gpu_step(|| hwnd_id(&w.window), || "hand-over committed".to_owned());
                 // The window is the GPU's: its effects are named now (`gpu_ready`), and the warm
                 // worker starts its rest from here.
                 renderer.set_prewarm_effects(self.prewarm_effects);
@@ -727,6 +731,7 @@ impl Host {
                     *raised = true;
                     raise_priority(thread);
                     crate::marks::mark("gpu.window.raised");
+                    crate::platform::win32::gpu_step(|| hwnd_id(&w.window), || "hand-over thread raised to normal priority".to_owned());
                 }
                 if now >= *since + BUILD_SLOW { crate::marks::mark("gpu.window.slow"); }
             }
@@ -776,6 +781,10 @@ fn raise_priority(thread: &std::thread::JoinHandle<()>) {
     use windows_sys::Win32::System::Threading::{SetThreadPriority, THREAD_PRIORITY_NORMAL};
     // SAFETY: the GPU thread's own handle, open as long as `thread` is.
     unsafe { SetThreadPriority(thread.as_raw_handle(), THREAD_PRIORITY_NORMAL) };
+}
+
+fn hwnd_id(window: &winit::window::Window) -> usize {
+    crate::platform::win32::hwnd(window).map_or(0, |h| h as usize)
 }
 
 static FIRST_GPU: AtomicBool = AtomicBool::new(false);

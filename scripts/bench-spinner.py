@@ -53,10 +53,11 @@ def configs(counts):
 
 def cpu_seconds(pid):
     text = subprocess.run(['ps', '-o', 'time=', '-p', str(pid)], capture_output=True, text=True, check=True).stdout.strip()
+    days, _, clock = text.rpartition('-')
     total = 0.0
-    for part in text.split(':'):
+    for part in clock.split(':'):
         total = total * 60 + float(part)
-    return total
+    return total + (int(days) * 86400 if days else 0)
 
 
 def windowserver():

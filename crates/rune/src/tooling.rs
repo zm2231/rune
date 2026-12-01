@@ -328,7 +328,7 @@ pub fn run_windows_with<I: IntoIterator<Item: Into<crate::AnyWindowSpec>>>(optio
 /// (no display over ssh or in CI, no Wayland or X11 server), fails, or no initial window can
 /// be created.
 pub fn try_run_windows_with<I: IntoIterator<Item: Into<crate::AnyWindowSpec>>>(options: crate::RunOptions, factory: impl FnOnce(&[crate::Display]) -> I + 'static) -> Result<(), String> {
-    run_window_factory(options, window_args(None, Args::parse), erase(factory)).map_err(StartError::message)
+    recover(|| run_window_factory(options, window_args(None, Args::parse), erase(factory)).map_err(StartError::message))?
 }
 
 /// Run a window factory with explicit Rune arguments, without reading the host CLI.
@@ -340,7 +340,8 @@ pub fn run_windows_with_args<I: IntoIterator<Item: Into<crate::AnyWindowSpec>>>(
 /// `run_windows_with_args`, returning an error instead of exiting when the event loop can't
 /// start, fails, or no initial window can be created.
 pub fn try_run_windows_with_args<I: IntoIterator<Item: Into<crate::AnyWindowSpec>>>(options: crate::RunOptions, args: impl IntoIterator<Item = String>, factory: impl FnOnce(&[crate::Display]) -> I + 'static) -> Result<(), String> {
-    run_window_factory(options, window_args(Some(args.into_iter().collect()), Args::parse), erase(factory)).map_err(StartError::message)
+    let argv = args.into_iter().collect();
+    recover(|| run_window_factory(options, window_args(Some(argv), Args::parse), erase(factory)).map_err(StartError::message))?
 }
 
 /// What `run` says to a release build without the `tooling` feature asked for a headless run.

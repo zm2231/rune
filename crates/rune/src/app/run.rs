@@ -81,9 +81,11 @@ impl<S: 'static> App<S> {
         crate::platform::ios::run(self)
     }
 
+    /// A headless tooling run that fails (a bad argument, an output it can't write, a frame it
+    /// can't read back) returns its error rather than exiting the process.
     #[cfg(all(not(target_arch = "wasm32"), not(target_os = "android"), not(target_os = "ios")))]
     pub fn try_run(self) -> Result<(), String> {
-        self.try_run_start().map_err(crate::tooling::StartError::message)
+        crate::tooling::recover(|| self.try_run_start().map_err(crate::tooling::StartError::message))?
     }
 
     #[cfg(all(not(target_arch = "wasm32"), not(target_os = "android"), not(target_os = "ios")))]

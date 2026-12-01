@@ -5,6 +5,8 @@ mod dots;
 mod layers;
 pub(in crate::runtime) mod pose;
 mod primitives;
+mod reach;
+mod reset;
 
 impl RuntimeCore {
     pub(in crate::runtime) fn build(&mut self) -> bool {
@@ -26,48 +28,14 @@ impl RuntimeCore {
         if let Some(after) = self.text.begin_frame_pinned(pinned_pages) {
             self.schedule_wakes([after]);
         }
-        self.marks.clear();
-        self.paint.icon_aprons.clear();
-        self.surfaces.clear();
-        self.paint.clear_materials();
-        self.hit.hits.clear();
-        self.hit.wheel_hits.clear();
-        self.clear_help_hits();
-        self.clear_drop_hits();
-        self.motion.reset_loops_active();
-        self.paint.scale_frame = None;
-        self.paint.videos_active = false;
-        self.paint.animated_icons = false;
-        self.paint.animated_icons_shown = false;
-        self.paint.node_animated_icon = false;
-        self.paint.icon_anim_wake = None;
         let now = crate::time::now();
         let video_clock = match self.wall_start {
             None => crate::video::Clock::Virtual(self.clock),
             Some(_) => crate::video::Clock::Display(self.frame.frame_target().filter(|t| *t > now).unwrap_or(now)),
         };
         let mut video_signature = 0u64;
-        self.motion.clear_loop_wake();
-        self.hit.overlay_hits.clear();
         let n_nodes = self.tree.nodes.len();
-        self.paint.inh_scratch.clear();
-        self.paint.inh_cold.clear();
-        self.paint.turn_scratch.clear();
-        self.paint.unturned_drawn.clear();
-        self.paint.inh_scratch.resize(n_nodes, Inh::default());
-        self.paint.drawn.clear();
-        self.paint.drawn.resize(n_nodes, [0.0; 4]);
-        self.paint.drawn_scale.clear();
-        self.paint.drawn_scale.resize(n_nodes, 1.0);
-        self.paint.seen.clear();
-        self.paint.seen.resize(n_nodes, false);
-        self.scroll.stuck.clear();
-        self.scroll.sticky_bands.clear();
-        self.scroll.sticky_frame.clear();
-        if self.tree.has_sticky {
-            self.scroll.stuck.resize(n_nodes, 0.0);
-            self.scroll.sticky_frame.resize(n_nodes, sticky::UNBOUNDED);
-        }
+        self.reset_paint_frame(n_nodes);
         let sel_ranges = self.selection_ranges();
         let mark_ranges = self.mark_ranges();
         self.ime_area = None;
@@ -481,50 +449,11 @@ impl RuntimeCore {
                 inherit_fade(&mut fade, &mut fade_origin, [r[0] + ins[0], r[1] + ins[1], r[2] - ins[2], r[3] - ins[3]], fea);
             }
             let m = filter_margin + 2.0;
-            let visible = match node_turn {
-                None => {
-                    let vis_clip = if pinh.in_cache() { intersect(pinh.clip, clip) } else { clip };
-                    // Under a clip with no area nothing draws, however near its edge.
-                    vis_clip[2] > vis_clip[0] && vis_clip[3] > vis_clip[1]
-                        && screen_r[2] >= vis_clip[0].max(vp[0]) - m
-                        && screen_r[0] <= vis_clip[2].min(vp[2]) + m
-                        && screen_r[3] >= vis_clip[1].max(vp[1]) - m
-                        && screen_r[1] <= vis_clip[3].min(vp[3]) + m
-                }
-                Some(t) => {
-                    let lc = intersect(pinh.clip, clip);
-                    let oc = t.outer_clip;
-                    r[2] >= lc[0] - m && r[0] <= lc[2] + m && r[3] >= lc[1] - m && r[1] <= lc[3] + m
-                        && screen_r[2] >= oc[0].max(vp[0]) - m
-                        && screen_r[0] <= oc[2].min(vp[2]) + m
-                        && screen_r[3] >= oc[1].max(vp[1]) - m
-                        && screen_r[1] <= oc[3].min(vp[3]) + m
-                }
-            };
+            let visible = reach::shows(node_turn.as_ref(), (pinh.clip, pinh.in_cache()), clip, screen_r, r, vp, m);
             self.paint.seen[i] = visible;
 
-            // A slide may sweep wholly outside its clip; judge visibility at its resting place.
-            let home = match n.looping.as_ref().map(|l| l.kind) {
-                Some(rune_motion::LoopKind::Slide { .. } | rune_motion::LoopKind::SlideEased { .. }) => {
-                    let o = self.scene.get(n.id, prop::OFFSET).unwrap_or(rune_motion::Vec2::ZERO);
-                    [r[0] - o.x * s, r[1] - o.y * s, r[2] - o.x * s, r[3] - o.y * s]
-                }
-                _ => r,
-            };
-            // A loop at its brightest under one 8-bit step can't be seen: let it sleep.
-            let loop_vis = match node_turn {
-                None => home[2] > clip[0].max(vp[0] - filter_margin) && home[0] < clip[2].min(vp[2] + filter_margin)
-                    && home[3] > clip[1].max(vp[1] - filter_margin) && home[1] < clip[3].min(vp[3] + filter_margin),
-                Some(t) => {
-                    let lc = intersect(pinh.clip, clip);
-                    let sh = t.bbox(home);
-                    let oc = t.outer_clip;
-                    home[2] > lc[0] - filter_margin && home[0] < lc[2] + filter_margin
-                        && home[3] > lc[1] - filter_margin && home[1] < lc[3] + filter_margin
-                        && sh[2] > oc[0].max(vp[0] - filter_margin) && sh[0] < oc[2].min(vp[2] + filter_margin)
-                        && sh[3] > oc[1].max(vp[1] - filter_margin) && sh[1] < oc[3].min(vp[3] + filter_margin)
-                }
-            };
+            let home = self.loop_home(n, r, s);
+            let loop_vis = reach::loop_shows(node_turn.as_ref(), pinh.clip, clip, home, vp, filter_margin);
             if self.frame.live.visible() && base_opacity >= 1.0 / 255.0 && !self.reduced_motion && loop_vis {
                 self.motion.schedule_loop_wake(&mut self.paint, &self.scene, self.clock, self.time_scale, node_id, lnow, now, &mut ambient);
             }

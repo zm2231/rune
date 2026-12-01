@@ -4,6 +4,7 @@
 use std::sync::atomic::Ordering;
 
 use super::Host;
+use super::missed::{LostPresent, MissState, apply_lost_present_core, apply_missed_core};
 use super::render::{
     FrameProfile, PreparedWindowFrame, open_trace_if_needed, prepare_window_render,
     record_trace_frame, render_window_frame, submit_and_present_window,
@@ -20,7 +21,7 @@ use crate::window::chrome::sync_platform_core;
 use crate::window::handle::native_window_number;
 use crate::window::state::{Cover, RestEvent, rest};
 use crate::window::surface::{
-    Backoff, BackoffEffect, BackoffEvent, Missed, Presented, SurfaceRetries, Win, acquire,
+    BackoffEffect, BackoffEvent, Missed, Presented, Win, acquire,
     reblend_core,
 };
 #[cfg(target_os = "macos")]
@@ -35,75 +36,6 @@ static FIRST_BUILD: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBoo
 /// The first frame the swap chain called occluded (a window DXGI won't present, as on a desktop
 /// no one sees): the window then waits `OCCLUDED_RETRY` before it tries again.
 static FIRST_OCCLUDED: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
-
-/// Window-neutral miss state passed to [`apply_missed_core`] by [`Host::missed_frame`] and
-/// unit tests.
-struct MissState<'a> {
-    app: &'a mut dyn super::WindowApp,
-    clipboard: &'a crate::clipboard::Client,
-    reports: &'a mut crate::frame::encoded::FrameReports,
-    presented: &'a mut Option<Presented>,
-    backoff: &'a mut Backoff,
-    surface_ok: &'a mut bool,
-}
-
-/// Window-neutral miss accounting shared by [`Host::missed_frame`] and unit tests: clears the
-/// cached presented frame, marks the surface unconfigured when needed, advances backoff, steps
-/// `covered_wake` iff this frame has not already stepped, flushes the clipboard, and reports a
-/// skipped frame.
-fn apply_missed_core(
-    state: MissState<'_>,
-    missed: Missed,
-    paced: bool,
-    stepped: bool,
-    now: Instant,
-) -> crate::machine::Effects<BackoffEffect> {
-    if missed == Missed::Unconfigured { *state.surface_ok = false; }
-    *state.presented = None;
-    let effects = state.backoff.step(BackoffEvent::Missed { missed, paced, now });
-    // What this frame would have run still runs, without drawing (`covered_step`). Misses
-    // come at the retry's pace, not the display's.
-    if !stepped { state.app.covered_wake(); }
-    state.clipboard.flush_core(state.app.rt_mut());
-    crate::haptics::flush_live(state.app.rt_mut(), false);
-    state.reports.skipped();
-    effects
-}
-
-/// Outcome of settling a frame whose GPU device was lost during submission or presentation.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-enum LostPresent {
-    Retry,
-    GiveUp,
-}
-
-/// Window-neutral accounting when `gpu.is_lost()` is already true after `submit_and_present`:
-/// invalidates the surface and cached presentation, marks the host idle, reports a skipped frame,
-/// and either arms a bounded backoff retry or reports `GiveUp` once `SurfaceRetries` is exhausted.
-#[allow(clippy::too_many_arguments)]
-fn apply_lost_present_core(
-    surface_retries: &SurfaceRetries,
-    policy: crate::gpu::fallback::Policy,
-    software_available: bool,
-    surface_ok: &mut bool,
-    presented: &mut Option<Presented>,
-    backoff: &mut Backoff,
-    reports: &mut crate::frame::encoded::FrameReports,
-    idle: &mut bool,
-    now: Instant,
-) -> LostPresent {
-    *surface_ok = false;
-    *presented = None;
-    *idle = true;
-    reports.skipped();
-    match surface_retries.loss_retry(now, policy, software_available) {
-        Some(at) => {
-            let _ = backoff.step(BackoffEvent::At(at));
-            LostPresent::Retry
-        }
-        None => LostPresent::GiveUp,
-    }
-}
 
 impl Host {
     /// A shown frame with no drawable. Asking for a redraw here would turn the loop at once, for
@@ -405,11 +337,8 @@ impl FrameHost for WindowFrame<'_> {
             #[cfg(target_os = "macos")]
             l.set_live_resize(false);
             l.backoff_step(BackoffEvent::Lapsed);
-            #[cfg(target_os = "macos")]
-            { self.host.app.rt_mut().paint.set_native_materials(l.native.materials.native()); }
-            #[cfg(all(target_os = "windows", feature = "windows-system-material"))]
-            { self.host.app.rt_mut().paint.set_windows_acrylic_materials(l.native.materials.native()); }
             if self.host.frame_reports.wanted() { self.host.frame_reports.set_refresh(display_hz(l)); }
+            self.host.sync_paint_materials();
             Gate::QuietTimer
         } else {
             #[cfg(target_os = "macos")]
@@ -429,11 +358,8 @@ impl FrameHost for WindowFrame<'_> {
         l.set_live_resize(self.resizing && self.state.live_resize);
         // Acquire before latching live values so a drawable wait cannot age the input.
         l.backoff_step(BackoffEvent::Lapsed);
-        #[cfg(target_os = "macos")]
-        { self.host.app.rt_mut().paint.set_native_materials(l.native.materials.native()); }
-        #[cfg(all(target_os = "windows", feature = "windows-system-material"))]
-        { self.host.app.rt_mut().paint.set_windows_acrylic_materials(l.native.materials.native()); }
         if self.host.frame_reports.wanted() { self.host.frame_reports.set_refresh(display_hz(l)); }
+        self.host.sync_paint_materials();
     }
 
     fn needs_reblend(&self) -> bool {
@@ -594,53 +520,10 @@ impl FrameHost for WindowFrame<'_> {
                 return PostStepCheck::Missed(Missed::Timeout);
             }
         }
-        #[cfg(target_os = "macos")]
+        #[cfg(any(target_os = "macos", all(target_os = "windows", feature = "windows-system-material")))]
         if !self.state.materials_checked {
             self.state.materials_checked = true;
-            let rt = self.host.app.rt();
-            if let Some(l) = self.host.win.as_mut()
-                && let Some(surface) = l.surface.as_ref()
-            {
-                let hosting = !rt.paint.native_views().is_empty();
-                if hosting { l.native.hosts.attach(&l.window); }
-                let materials = l.native.materials.update(rt.transparent, !rt.paint.materials().is_empty(), &l.window, surface);
-                if l.native.materials.set_hosts(surface, hosting) | materials {
-                    return PostStepCheck::Reacquire(ReacquireReason::NativeMaterials);
-                }
-            }
-        }
-        #[cfg(all(target_os = "windows", feature = "windows-system-material"))]
-        if !self.state.materials_checked {
-            self.state.materials_checked = true;
-            let device_type = self.host.gpu.as_ref().map(|(gpu, _)| gpu.adapter.get_info().device_type);
-            let transparent = self.host.options.transparent;
-            let window_backdrop = self.host.app.rt().window_backdrop();
-            let found = !self.host.app.rt().paint.windows_material_draws().is_empty();
-            let high_contrast = self.host.app.rt().system_contrast().is_some();
-            if let Some(l) = self.host.win.as_mut()
-                && (found || l.native.materials.native())
-            {
-                let mut effects = crate::system_material::windows::current_policy();
-                effects.high_contrast |= high_contrast;
-                let hwnd = crate::platform::win32::hwnd(&l.window).map(|h| h as isize);
-                let inputs = crate::system_material::windows::MaterialInputs {
-                    transparent,
-                    build: crate::platform::win32::dark_mode::windows_build(),
-                    swapchain: crate::render::Gpu::dx12_swapchain_kind(),
-                    alpha_mode: l.surface.is_some().then_some(l.config.alpha_mode),
-                    cpu_painter: l.native.mode.cpu_draws(),
-                    renderer_kind: self.host.app.rt().renderer_kind(),
-                    device_type,
-                    window_backdrop,
-                    mode: l.native.materials.mode(),
-                    has_handover: l.native.mode.handover().is_some(),
-                    effects,
-                };
-                let native = &mut l.native;
-                if native.materials.update(hwnd, inputs, found, native.mode.handover_mut()) {
-                    return PostStepCheck::Reacquire(ReacquireReason::NativeMaterials);
-                }
-            }
+            if self.host.native_materials_changed() { return PostStepCheck::Reacquire(ReacquireReason::NativeMaterials); }
         }
         #[cfg(all(unix, not(target_os = "macos"), not(target_os = "ios"), not(target_os = "android")))]
         if self.host.prepare_wayland_material_blur() {
@@ -659,16 +542,7 @@ impl FrameHost for WindowFrame<'_> {
             #[cfg(any(all(test, not(target_arch = "wasm32")), target_os = "macos", target_os = "ios", all(target_os = "windows", feature = "windows-system-material")))]
             ReacquireReason::NativeMaterials => {
                 // Rebuild with the updated native-materials state before acquiring the replacement drawable.
-                #[cfg(target_os = "macos")]
-                {
-                    let native = self.host.win.as_ref().is_some_and(|l| l.native.materials.native());
-                    self.host.app.rt_mut().paint.set_native_materials(native);
-                }
-                #[cfg(all(target_os = "windows", feature = "windows-system-material"))]
-                {
-                    let native = self.host.win.as_ref().is_some_and(|l| l.native.materials.native());
-                    self.host.app.rt_mut().paint.set_windows_acrylic_materials(native);
-                }
+                self.host.sync_paint_materials();
                 #[cfg(not(any(target_os = "macos", target_os = "ios", all(target_os = "windows", feature = "windows-system-material"))))]
                 self.host.app.rt_mut().paint.set_native_materials(true);
                 let more = self.host.app.frame(0.0);

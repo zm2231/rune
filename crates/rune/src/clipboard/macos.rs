@@ -329,9 +329,13 @@ mod tests {
 \pard\f0\fs24 Hello \b bold\b0  and \i italic\i0  caf\'e9}";
 
     /// Off the main thread, as on the clipboard worker, and bounded so a main-thread wait in
-    /// AppKit fails the test instead of hanging it.
+    /// AppKit fails the test instead of hanging it. The main thread of a re-run that runs nothing
+    /// else blocks without servicing its queue, so the limit measures the conversion alone, not a
+    /// conversion starved by the thousands of tests sharing the CPU in the lib run.
     #[test]
-    fn rtf_becomes_html_off_the_main_thread() {
+    fn rtf_becomes_html_off_the_main_thread() { crate::testing::on_main(); }
+
+    fn rtf_becomes_html_off_the_main_thread_on_main(_mtm: objc2::MainThreadMarker) {
         let (send, recv) = std::sync::mpsc::channel();
         std::thread::spawn(move || { send.send(rtf_to_html(RTF.as_bytes())).ok(); });
         let html = recv.recv_timeout(std::time::Duration::from_secs(20)).expect("conversion finished").expect("converted");
@@ -478,7 +482,9 @@ mod tests {
     }
 
     #[test]
-    fn images_become_png_off_the_main_thread() {
+    fn images_become_png_off_the_main_thread() { crate::testing::on_main(); }
+
+    fn images_become_png_off_the_main_thread_on_main(_mtm: objc2::MainThreadMarker) {
         for (kind, bytes) in photos() {
             let (send, recv) = std::sync::mpsc::channel();
             std::thread::spawn(move || { send.send(image_to_png(&bytes).map(|i| (i.size(), i.png().starts_with(b"\x89PNG")))).ok(); });
@@ -546,5 +552,10 @@ mod tests {
             let image = read(&pb, true).and_then(|c| c.image().cloned());
             assert_eq!(image.map(|i| i.size()), Some((2, 3)), "{kind}");
         }
+    }
+
+    crate::testing::register_main_thread_tests! {
+        rtf_becomes_html_off_the_main_thread => rtf_becomes_html_off_the_main_thread_on_main,
+        images_become_png_off_the_main_thread => images_become_png_off_the_main_thread_on_main,
     }
 }

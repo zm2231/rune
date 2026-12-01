@@ -37,6 +37,21 @@ pub struct SurfaceCounts {
     pub turns: u64,
     /// Turns a deadline or poll started, rather than an event.
     pub wakes: u64,
+    /// Turns an input event (pointer, key, scroll, touch, gesture, IME, file drag) started.
+    pub input_turns: u64,
+    /// Turns the window's own redraw request started.
+    pub redraw_turns: u64,
+    /// Turns another window event started: a move, resize, focus, occlusion, scale or theme change.
+    pub window_turns: u64,
+    /// Turns a display tick started.
+    pub tick_turns: u64,
+    /// Turns another of Rune's wakes started: an app or live-value update, a window request.
+    pub wake_turns: u64,
+    /// Turns a raw device event (mouse motion) started.
+    pub device_turns: u64,
+    /// Turns that brought this surface nothing: the OS woke the loop for a source it handles
+    /// itself, such as a Core Animation commit, a system timer or a Mach message.
+    pub empty_turns: u64,
 }
 
 impl SurfaceCounts {
@@ -55,6 +70,13 @@ impl SurfaceCounts {
             outdated: self.outdated - earlier.outdated,
             turns: self.turns - earlier.turns,
             wakes: self.wakes - earlier.wakes,
+            input_turns: self.input_turns - earlier.input_turns,
+            redraw_turns: self.redraw_turns - earlier.redraw_turns,
+            window_turns: self.window_turns - earlier.window_turns,
+            tick_turns: self.tick_turns - earlier.tick_turns,
+            wake_turns: self.wake_turns - earlier.wake_turns,
+            device_turns: self.device_turns - earlier.device_turns,
+            empty_turns: self.empty_turns - earlier.empty_turns,
         }
     }
 
@@ -65,6 +87,8 @@ impl SurfaceCounts {
         SurfaceCounts {
             redraws: r(self.redraws), unpaced: r(self.unpaced), presents: r(self.presents), skipped: r(self.skipped),
             occluded: r(self.occluded), timeouts: r(self.timeouts), outdated: r(self.outdated), turns: r(self.turns), wakes: r(self.wakes),
+            input_turns: r(self.input_turns), redraw_turns: r(self.redraw_turns), window_turns: r(self.window_turns), tick_turns: r(self.tick_turns),
+            wake_turns: r(self.wake_turns), device_turns: r(self.device_turns), empty_turns: r(self.empty_turns),
         }
     }
 }
@@ -151,8 +175,78 @@ pub(crate) struct SurfaceMeter {
     pacing: Pacing,
     /// A timer or event came since the last redraw.
     waited: bool,
+    #[cfg(not(target_os = "ios"))]
+    turn: Turn,
     spin: Spin,
     shared: Arc<Mutex<SurfaceStats>>,
+}
+
+#[cfg(not(any(target_arch = "wasm32", target_os = "ios")))]
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Turn {
+    Ended,
+    Unclaimed,
+    Claimed,
+}
+
+#[cfg(not(any(target_arch = "wasm32", target_os = "ios")))]
+#[derive(Clone, Copy, Debug)]
+enum TurnEvent {
+    Began { woke: bool },
+    Saw(TurnCause),
+    Ended,
+}
+
+#[cfg(not(any(target_arch = "wasm32", target_os = "ios")))]
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum TurnCount {
+    Cause(TurnCause),
+    Empty,
+}
+
+#[cfg(not(any(target_arch = "wasm32", target_os = "ios")))]
+fn step_turn(turn: &mut Turn, event: TurnEvent) -> Effects<TurnCount> {
+    let unclaimed = *turn == Turn::Unclaimed;
+    match event {
+        TurnEvent::Began { woke } => *turn = if woke { Turn::Claimed } else { Turn::Unclaimed },
+        TurnEvent::Saw(cause) if unclaimed => {
+            *turn = Turn::Claimed;
+            return Effects::one(TurnCount::Cause(cause));
+        }
+        TurnEvent::Saw(_) => return Effects::none(),
+        TurnEvent::Ended => *turn = Turn::Ended,
+    }
+    if unclaimed { Effects::one(TurnCount::Empty) } else { Effects::none() }
+}
+
+#[cfg(not(any(target_arch = "wasm32", target_os = "ios")))]
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum TurnCause {
+    Input,
+    Redraw,
+    Window,
+    Tick,
+    Wake,
+    Device,
+}
+
+#[cfg(not(any(target_arch = "wasm32", target_os = "ios")))]
+impl TurnCause {
+    pub(crate) fn of_window_event(event: &winit::event::WindowEvent) -> TurnCause {
+        use winit::event::WindowEvent as W;
+        match event {
+            W::RedrawRequested => TurnCause::Redraw,
+            W::KeyboardInput { .. } | W::ModifiersChanged(_) | W::Ime(_) | W::CursorMoved { .. } | W::CursorEntered { .. }
+            | W::CursorLeft { .. } | W::MouseWheel { .. } | W::MouseInput { .. } | W::PinchGesture { .. } | W::PanGesture { .. }
+            | W::DoubleTapGesture { .. } | W::RotationGesture { .. } | W::TouchpadPressure { .. } | W::AxisMotion { .. }
+            | W::Touch(_) | W::DroppedFile(_) | W::HoveredFile(_) | W::HoveredFileCancelled => TurnCause::Input,
+            _ => TurnCause::Window,
+        }
+    }
+
+    pub(crate) fn of_wake(event: &crate::window::WakeEvent) -> TurnCause {
+        if matches!(event, crate::window::WakeEvent::DisplayTick(_)) { TurnCause::Tick } else { TurnCause::Wake }
+    }
 }
 
 /// Whether the surface is spinning, by whole one-second windows.
@@ -204,7 +298,7 @@ impl SurfaceMeter {
         shared.lock().unwrap().name = name.to_owned();
         Self {
             totals: SurfaceCounts::default(), base: SurfaceCounts::default(), started: crate::time::now(), pacing: Pacing::Idle,
-            waited: false, spin: Spin::Calm, shared,
+            waited: false, #[cfg(not(target_os = "ios"))] turn: Turn::Ended, spin: Spin::Calm, shared,
         }
     }
 
@@ -251,10 +345,33 @@ impl SurfaceMeter {
     /// was still ahead when the loop slept (`waited`) paces the redraw it asks for.
     #[cfg(not(target_os = "ios"))]
     pub(crate) fn turn(&mut self, woke: bool, waited: bool) {
+        self.step_turn(TurnEvent::Began { woke });
         self.totals.turns += 1;
         if woke { self.totals.wakes += 1; }
         self.waited |= waited;
         self.tick(crate::time::now());
+    }
+
+    #[cfg(not(target_os = "ios"))]
+    pub(crate) fn saw(&mut self, cause: TurnCause) { self.step_turn(TurnEvent::Saw(cause)); }
+
+    #[cfg(not(target_os = "ios"))]
+    pub(crate) fn end_turn(&mut self) { self.step_turn(TurnEvent::Ended); }
+
+    #[cfg(not(target_os = "ios"))]
+    fn step_turn(&mut self, event: TurnEvent) {
+        let t = &mut self.totals;
+        for count in step_turn(&mut self.turn, event) {
+            *match count {
+                TurnCount::Cause(TurnCause::Input) => &mut t.input_turns,
+                TurnCount::Cause(TurnCause::Redraw) => &mut t.redraw_turns,
+                TurnCount::Cause(TurnCause::Window) => &mut t.window_turns,
+                TurnCount::Cause(TurnCause::Tick) => &mut t.tick_turns,
+                TurnCount::Cause(TurnCause::Wake) => &mut t.wake_turns,
+                TurnCount::Cause(TurnCause::Device) => &mut t.device_turns,
+                TurnCount::Empty => &mut t.empty_turns,
+            } += 1;
+        }
     }
 
     pub(crate) fn set_pacing(&mut self, pacing: Pacing) {

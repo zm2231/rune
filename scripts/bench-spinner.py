@@ -33,7 +33,9 @@ compositing cost there rather than removing it. Medians across rounds, then each
 `--compare BASELINE` runs every configuration on a second build as well (a saved
 `--profile perf` binary that keeps the target/perf/ layout), the two back to back in an order that
 flips each round, and adds `name@base` medians and the median of each round's paired difference
-(this build minus the baseline):
+(this build minus the baseline), over all rounds and over quiet pairs alone, where neither run saw
+input or raw mouse motion: desktop activity wakes even an idle window's loop, so it is the main
+noise on a machine in use:
 
   git worktree add .worktrees/spinner-base <baseline rev>
   (cd .worktrees/spinner-base && cargo build --profile perf -p spinner-cost)
@@ -179,11 +181,17 @@ def main():
                 row[f'{m}_over_idle'] = None if mine is None or floor is None else mine - floor
         row['spread_main_cpu_pct'] = [min(x['main_cpu_pct'] for x in runs[label]), max(x['main_cpu_pct'] for x in runs[label])]
         summary[label] = row
-    paired = {}
+    def quiet(r):
+        moved = [r.get(f'turns_{c}_per_s') for c in ('input', 'device')]
+        return None not in moved and sum(moved) < 1
+
+    paired, paired_quiet = {}, {}
     if a.compare:
         for name in names:
             pairs = list(zip(runs[name], runs[name + '@base']))
             paired[name] = {m: median(diff(x[m], y[m]) for x, y in pairs) for m in METRICS}
+            still = [(x, y) for x, y in pairs if quiet(x) and quiet(y)]
+            paired_quiet[name] = {'pairs': len(still), **{m: median(diff(x[m], y[m]) for x, y in still) for m in METRICS}}
     warnings = [f'{name}: {row["failed_acquires_per_s"]:.1f} failed acquires/s (window occluded or starved)'
                 for name, row in summary.items() if row['failed_acquires_per_s']]
     warnings += [f'{name}: no presents, so the window is not drawing' for name, row in summary.items()
@@ -192,6 +200,7 @@ def main():
     out = {'rounds': a.rounds, 'seconds': a.seconds, 'medians': summary, 'warnings': warnings}
     if a.compare:
         out['paired_this_minus_base'] = paired
+        out['paired_quiet_this_minus_base'] = paired_quiet
     print(json.dumps(out, indent=2))
 
 

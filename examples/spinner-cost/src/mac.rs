@@ -90,7 +90,7 @@ fn report(args: Args, a: &Snap, b: &Snap) -> String {
             "\"main_cpu_pct\":{:.3},\"total_cpu_pct\":{:.3},\"main_us_per_present\":{},",
             "\"presents_per_s\":{:.2},\"redraws_per_s\":{:.2},\"loop_turns_per_s\":{:.2},\"failed_acquires_per_s\":{:.2},",
             "\"idle_wakeups_per_s\":{:.2},\"interrupt_wakeups_per_s\":{:.2},\"billed_energy_mw\":{:.3},",
-            "\"instructions_per_s\":{:.0},\"cycles_per_s\":{:.0},\"turns_by_cause_per_s\":{}}}"
+            "\"instructions_per_s\":{:.0},\"cycles_per_s\":{:.0},\"timed_late_ms\":{},\"turns_by_cause_per_s\":{}}}"
         ),
         kind, args.spinners, args.fps, wall,
         main_ms_per_s / 10.0, (b.task_ns - a.task_ns) / 1e7 / wall,
@@ -100,8 +100,17 @@ fn report(args: Args, a: &Snap, b: &Snap) -> String {
         per_s(a.idle_wakeups, b.idle_wakeups), per_s(a.interrupt_wakeups, b.interrupt_wakeups),
         per_s(a.billed_energy_nj, b.billed_energy_nj) / 1e6,
         per_s(a.instructions, b.instructions), per_s(a.cycles, b.cycles),
+        timed_late_ms(&a.counts, &b.counts),
         causes(&a.counts, &b.counts, wall),
     )
+}
+
+fn timed_late_ms(a: &SurfaceCounts, b: &SurfaceCounts) -> String {
+    let wakes = b.timed_wakes.saturating_sub(a.timed_wakes);
+    if wakes == 0 {
+        return "null".into();
+    }
+    format!("{:.2}", b.timed_late_us.saturating_sub(a.timed_late_us) as f64 / wakes as f64 / 1e3)
 }
 
 fn causes(a: &SurfaceCounts, b: &SurfaceCounts, wall: f64) -> String {

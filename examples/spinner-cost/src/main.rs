@@ -22,6 +22,7 @@ pub struct Args {
     pub spinners: usize,
     pub kind: Kind,
     pub fps: f32,
+    pub linear: bool,
     pub warmup: f64,
     pub seconds: f64,
 }
@@ -41,6 +42,11 @@ impl Args {
             spinners: num("--spinners", 1.0) as usize,
             kind,
             fps: num("--fps", 0.0) as f32,
+            linear: match get("--blend").as_deref().unwrap_or("srgb") {
+                "srgb" => false,
+                "linear" => true,
+                other => panic!("--blend {other}: expected srgb or linear"),
+            },
             warmup: num("--warmup", 3.0),
             seconds: num("--seconds", 20.0),
         };
@@ -95,6 +101,9 @@ fn main() {
         .configured_options(options.macos(rune::MacWindowOptions::default().shadow(false)));
     if args.fps > 0.0 && args.kind != Kind::Layer {
         app = app.ambient_fps(args.fps);
+    }
+    if args.linear {
+        app = app.srgb_blend(false);
     }
     #[cfg(target_os = "macos")]
     let app = app.on_ready(move |window| probe.ready(window));

@@ -7,6 +7,8 @@
 //! way. Opens overlays, so it only runs with RUNE_GUI_TESTS=1 in a desktop session, on Windows and
 //! Linux.
 
+mod gui_checks;
+
 #[cfg(target_os = "macos")]
 fn main() {
     println!("overlay_gpu_lifecycle: skipped on macOS, where release_gpu_after keeps a panel's surface; overlay_soak checks that every show draws on one device");
@@ -160,7 +162,7 @@ mod lazy {
                 println!("| --- | --- |");
                 for (name, ms) in r { println!("| {name} | {} |", ms.map_or("none".into(), |ms| format!("{ms:.0} ms"))); }
             });
-            if run.is_err() { eprintln!("overlay_gpu_lifecycle: failed"); std::process::exit(1); }
+            if let Err(panic) = &run { crate::gui_checks::failed("overlay_gpu_lifecycle", panic.as_ref()) }
             *out.lock().unwrap() = Some(run.is_ok());
             handle.quit();
         });

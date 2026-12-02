@@ -4,6 +4,8 @@
 //! nonactivating. Starts a helper app to hold the focus (handed to it with CuaDriver when
 //! nothing yields), so it only runs with RUNE_GUI_TESTS=1 in a logged-in macOS GUI session.
 
+mod gui_checks;
+
 #[cfg(not(target_os = "macos"))]
 fn main() {}
 
@@ -63,7 +65,7 @@ mod mac {
     }
 
     fn helper() {
-        std::thread::spawn(|| { std::thread::sleep(Duration::from_secs(60)); std::process::exit(0) });
+        crate::macos_support::exit_with_parent();
         App::new(AppSpec::new("open activates helper", (240.0, 80.0), || (), view)).args(Vec::new()).run();
     }
 
@@ -120,7 +122,7 @@ mod mac {
                 expect_active(&main, SETTINGS_TITLE, "opening a hidden App::window window");
                 println!("App::window open: active and key");
             });
-            if run.is_err() { eprintln!("open_activates: failed"); std::process::exit(1); }
+            if let Err(panic) = &run { crate::gui_checks::failed("open_activates", panic.as_ref()) }
             *out.lock().unwrap() = Some(run.is_ok());
             main.quit();
         });

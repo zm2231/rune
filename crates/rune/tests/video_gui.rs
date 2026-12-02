@@ -4,6 +4,8 @@
 //! ends. The audio is silent and muted, so nothing is ever heard. Opens a native window, so it
 //! only runs with RUNE_GUI_TESTS=1 in a logged-in GUI session on macOS.
 
+mod gui_checks;
+
 use rune::*;
 use std::collections::BTreeSet;
 use std::sync::atomic::{AtomicUsize, Ordering};
@@ -169,7 +171,7 @@ fn main() {
             }
             println!("video_gui: audio played {duration:.2} s to the end, muted");
         });
-        if run.is_err() { eprintln!("video_gui: failed"); std::process::exit(1); }
+        if let Err(panic) = &run { crate::gui_checks::failed("video_gui", panic.as_ref()) }
         *out.lock().unwrap() = Some(run.is_ok());
         main.close();
     });

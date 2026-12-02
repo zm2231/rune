@@ -6,6 +6,8 @@
 //! next click is an ordinary press. Without it, it checks the session start and pasteboard only.
 //! Opens a window, so it only runs with RUNE_GUI_TESTS=1 in a logged-in GUI session.
 
+mod gui_checks;
+
 #[cfg(not(target_os = "macos"))]
 fn main() {}
 
@@ -120,7 +122,7 @@ mod mac {
                     std::process::exit(0);
                 }
             }));
-            if run.is_err() { eprintln!("macos_drag_out: failed"); std::process::exit(1); }
+            if let Err(panic) = &run { crate::gui_checks::failed("macos_drag_out", panic.as_ref()) }
             *out.lock().unwrap() = Some(run.is_ok());
             handle.quit();
         });

@@ -6,6 +6,8 @@
 
 #![allow(unsafe_code)]
 
+mod gui_checks;
+
 #[cfg(not(target_os = "macos"))]
 fn main() {}
 
@@ -158,7 +160,7 @@ mod mac {
                 assert!(wait(Duration::from_secs(2), || PRESSES.load(Ordering::SeqCst) == 1), "the press reaches the element");
                 assert!(wait(Duration::from_secs(2), || tooltip(&handle).is_none()), "a press hides the tooltip");
             });
-            if run.is_err() { eprintln!("help_macos: failed"); std::process::exit(1); }
+            if let Err(panic) = &run { crate::gui_checks::failed("help_macos", panic.as_ref()) }
             handle.quit();
             run.is_ok()
         });

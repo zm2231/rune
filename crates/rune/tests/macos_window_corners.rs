@@ -6,6 +6,8 @@
 
 #![allow(unsafe_code)]
 
+mod gui_checks;
+
 #[cfg(not(target_os = "macos"))]
 fn main() {}
 
@@ -141,7 +143,7 @@ mod mac {
                 println!("macos_window_corners: hide, show -> frame: {reshown} invalidateShadow");
                 assert_eq!(reshown, hidden + 1, "one resample per show");
             });
-            if run.is_err() { eprintln!("macos_window_corners: failed"); std::process::exit(1); }
+            if let Err(panic) = &run { crate::gui_checks::failed("macos_window_corners", panic.as_ref()) }
             *out.lock().unwrap() = Some(run.is_ok());
             handle.quit();
         });

@@ -8,6 +8,8 @@
 //! Opens windows, so it only runs with RUNE_GUI_TESTS=1 in a logged-in GUI session:
 //! `RUNE_GUI_TESTS=1 cargo test -p rune --features macos-background-cursor --test macos_overlay_cursor`.
 
+mod gui_checks;
+
 #[cfg(not(target_os = "macos"))]
 fn main() {}
 
@@ -158,7 +160,7 @@ mod mac {
     }
 
     fn helper() {
-        std::thread::spawn(|| { std::thread::sleep(Duration::from_secs(60)); std::process::exit(0) });
+        crate::macos_support::exit_with_parent();
         App::new(AppSpec::new("overlay cursor helper", (240.0, 80.0), || (), view)).args(Vec::new()).run();
     }
 
@@ -192,7 +194,7 @@ mod mac {
                 std::thread::sleep(Duration::from_millis(500));
                 drive(&handle, &overlay, pid);
             }));
-            if run.is_err() { eprintln!("macos_overlay_cursor: failed"); std::process::exit(1); }
+            if let Err(panic) = &run { crate::gui_checks::failed("macos_overlay_cursor", panic.as_ref()) }
             *out.lock().unwrap() = Some(run.is_ok());
             handle.quit();
         });

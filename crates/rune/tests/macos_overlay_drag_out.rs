@@ -13,6 +13,8 @@
 //! goes; that moves the cursor but posts no events. Opens windows, so it only runs with
 //! RUNE_GUI_TESTS=1 in a logged-in GUI session.
 
+mod gui_checks;
+
 #[cfg(not(target_os = "macos"))]
 fn main() {}
 
@@ -264,7 +266,7 @@ mod mac {
                 ready_rx.recv_timeout(Duration::from_secs(30)).expect("window ready");
                 drive(handle.clone(), overlay.clone(), f.clone());
             }));
-            if run.is_err() { eprintln!("macos_overlay_drag_out: failed"); std::process::exit(1); }
+            if let Err(panic) = &run { crate::gui_checks::failed("macos_overlay_drag_out", panic.as_ref()) }
             *out.lock().unwrap() = Some(run.is_ok());
             handle.quit();
         });

@@ -2,6 +2,8 @@ use std::os::unix::fs::MetadataExt;
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
+pub const PARENT: &str = "RUNE_TEST_PARENT";
+
 /// The running test binary, alone in a folder for child processes to start from: an unbundled
 /// executable's folder is its main bundle, which AppKit lists the first time anything asks for it,
 /// and `target/<profile>/deps` can hold hundreds of thousands of files. Each build gets one folder,
@@ -36,8 +38,12 @@ impl ChildExe {
         Self { exe }
     }
 
+    /// A command that starts the staged binary, telling it which process started it (see
+    /// [`exit_with_parent`](super::exit_with_parent)).
     pub fn command(&self) -> Command {
-        Command::new(&self.exe)
+        let mut command = Command::new(&self.exe);
+        command.env(PARENT, std::process::id().to_string());
+        command
     }
 }
 

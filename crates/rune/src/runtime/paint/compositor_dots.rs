@@ -76,26 +76,33 @@ impl CompositorDots {
 
     pub(in crate::runtime) fn handed_node(&self, i: usize) -> bool { self.handed.iter().any(|h| h.node == i) }
 
-    pub(in crate::runtime) fn settle(&mut self, instances: &[Instance], alive: impl Fn(NodeId) -> bool) -> bool {
-        let mut changed = false;
+    pub(in crate::runtime) fn settle(&mut self, instances: &[Instance], alive: impl Fn(NodeId) -> bool, uncover: bool) -> Settled {
+        let mut out = Settled::default();
         self.covered.retain(|id| alive(*id));
         for h in &self.handed {
             let Some((draw, at)) = h.draw else { continue };
             if covers(instances, at, region(&draw)) {
                 self.covered.push(draw.id);
-                changed = true;
+                out.covered = true;
             } else {
                 self.draws.push(draw);
             }
         }
+        if !uncover { return out; }
         for f in &self.fallbacks {
             if !covers(instances, f.at, f.region) && let Some(k) = self.covered.iter().position(|id| *id == f.id) {
                 self.covered.swap_remove(k);
-                changed = true;
+                out.uncovered = true;
             }
         }
-        changed
+        out
     }
+}
+
+#[derive(Clone, Copy, Default)]
+pub(in crate::runtime) struct Settled {
+    pub(in crate::runtime) covered: bool,
+    pub(in crate::runtime) uncovered: bool,
 }
 
 fn region(draw: &DotsDraw) -> [f32; 4] {
@@ -130,8 +137,18 @@ impl RuntimeCore {
     }
 
     pub(in crate::runtime) fn settle_compositor_dots(&mut self) -> bool {
+        let mut settled = self.settle_dots(true);
+        let mut animating = settled.covered || settled.uncovered;
+        while settled.covered {
+            animating |= self.build();
+            settled = self.settle_dots(false);
+        }
+        animating
+    }
+
+    fn settle_dots(&mut self, uncover: bool) -> Settled {
         let index = &self.tree.node_index;
-        self.paint.dots.settle(&self.instances, |id| index.contains_key(&id))
+        self.paint.dots.settle(&self.instances, |id| index.contains_key(&id), uncover)
     }
 }
 

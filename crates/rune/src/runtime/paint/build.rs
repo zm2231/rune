@@ -165,7 +165,7 @@ impl RuntimeCore {
                     None => (self.paint.inh_cold_of(&pinh), pinh.cold == 0),
                 };
                 let cold_copy = *cold_ref;
-                self.keep_or_paint(i, &pinh, &cold_copy, is_default, &mut glyph_count)
+                self.keep_or_paint(i, (&pinh, &cold_copy, is_default), !layers.is_empty() || cold_copy.rounded.is_some(), &mut glyph_count)
             } {
                 skip_to = paint_index + len;
                 if self.frame.live.visible() && !self.reduced_motion {
@@ -572,7 +572,7 @@ impl RuntimeCore {
                     default_ring,
                     primitive_start,
                     mark,
-                    isolate,
+                    isolate, !layers.is_empty() || rounded.is_some(),
                     in_cache,
                     skip_paint,
                     loop_vis,

@@ -74,13 +74,45 @@ pub(crate) fn on_main() {
         crate::env::var_os(CHILD_ENV).is_none(),
         "{name}: still off the main thread in the child re-run for it"
     );
-    let exe = std::env::current_exe().unwrap_or_else(|e| panic!("{name}: the test binary's path: {e}"));
-    let status = std::process::Command::new(exe)
+    let status = std::process::Command::new(child_exe())
         .args(["--exact", &name, "--test-threads=1", "--nocapture"])
         .env(CHILD_ENV, &name)
         .status()
         .unwrap_or_else(|e| panic!("{name}: could not re-run the test binary for the main thread: {e}"));
     assert!(status.success(), "{name}: its main-thread run failed ({status})");
+}
+
+/// The running test binary, linked into a folder of its own for child re-runs to start from: an
+/// unbundled executable's folder is its main bundle, which AppKit (`NSApplication.shared`, and
+/// the first RTF conversion reading a user default) lists entry by entry, and
+/// `target/<profile>/deps` can hold hundreds of thousands of files. The folder sits beside
+/// `deps`, on its filesystem, so the link is a hard link, made again only for a new build.
+fn child_exe() -> &'static std::path::Path {
+    static EXE: std::sync::OnceLock<std::path::PathBuf> = std::sync::OnceLock::new();
+    EXE.get_or_init(|| {
+        let built = std::env::current_exe().unwrap_or_else(|e| panic!("the test binary's path: {e}"));
+        let file = built.file_name().unwrap_or_else(|| panic!("the test binary has no file name")).to_owned();
+        let profile = built.parent().and_then(std::path::Path::parent).unwrap_or_else(|| panic!("the test binary has no profile folder"));
+        let dir = profile.join("main-thread-child").join(&file);
+        std::fs::create_dir_all(&dir).unwrap_or_else(|e| panic!("create {}: {e}", dir.display()));
+        let exe = dir.join(&file);
+        let same = |a: &std::path::Path, b: &std::path::Path| {
+            use std::os::unix::fs::MetadataExt;
+            matches!((std::fs::metadata(a), std::fs::metadata(b)), (Ok(a), Ok(b)) if a.dev() == b.dev() && a.ino() == b.ino())
+        };
+        if same(&built, &exe) {
+            return exe;
+        }
+        let mut staged = file.clone();
+        staged.push(format!(".{}", std::process::id()));
+        let staged = dir.join(staged);
+        std::fs::remove_file(&staged).ok();
+        std::fs::hard_link(&built, &staged)
+            .or_else(|_| std::fs::copy(&built, &staged).map(drop))
+            .and_then(|()| std::fs::rename(&staged, &exe))
+            .unwrap_or_else(|e| panic!("place the test binary in {}: {e}", dir.display()));
+        exe
+    })
 }
 
 /// Registers this file's main-thread test bodies at image load, so a child re-run for one of them

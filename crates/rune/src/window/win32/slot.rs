@@ -50,6 +50,18 @@ impl Room<Wait> {
         self.poll_taken(object.as_ref(), || poll(device))
     }
 
+    pub(crate) fn resize_surface(&mut self, queue: &wgpu::Queue, device: &wgpu::Device, now: crate::time::Instant) -> bool {
+        let idle = !matches!(rune_gpu::health::poll(device, wgpu::PollType::Poll), Ok(wgpu::PollStatus::Poll));
+        match self.resize(now, idle) {
+            crate::window::room::Resize::Now => true,
+            crate::window::room::Resize::Waits => false,
+            crate::window::room::Resize::Marks(queued) => {
+                queue.on_submitted_work_done(move || queued.finish());
+                false
+            }
+        }
+    }
+
     /// A frame was presented on `queue`'s device: the GPU says when it finished it.
     pub(crate) fn presented_on(&mut self, queue: &wgpu::Queue) {
         let drawn = self.presented();

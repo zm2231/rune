@@ -1,7 +1,9 @@
 use std::cell::Cell;
 use std::rc::Rc;
 
-use super::{Back, Room, Take, Waitable, Waited};
+use super::{Back, RESIZE_CHECK, Resize, Room, Take, Waitable, Waited};
+
+fn ms(n: u64) -> std::time::Duration { std::time::Duration::from_millis(n) }
 
 #[derive(Default)]
 struct Object {
@@ -152,4 +154,49 @@ fn a_late_signal_after_the_next_frame_finished_is_still_the_late_frames() {
     assert_eq!(room.came_back(), Back::Again, "the late frame's signal, taken by the wait");
     assert_eq!(room.take(Some(&object), || {}), Take::Later);
     assert_eq!(room.came_back(), Back::Taken);
+}
+
+#[test]
+fn a_resize_while_the_device_has_work_queued_waits_for_that_work_without_blocking() {
+    let mut room = Room::<Wait>::default();
+    let now = crate::time::now();
+    let Resize::Marks(queued) = room.resize(now, false) else { panic!("a busy device is waited for") };
+    assert!(room.resize_owed(), "nothing draws into the swap chain at its old size");
+    assert_eq!(room.resize_deadline(), Some(now + RESIZE_CHECK), "asked again on a timer, covered or not");
+
+    let later = now + ms(5);
+    assert!(matches!(room.resize(later, false), Resize::Waits), "a resize meanwhile waits for the same work");
+    assert_eq!(room.resize_deadline(), Some(later + RESIZE_CHECK));
+    assert!(!room.resize_ready(later + RESIZE_CHECK));
+    assert_eq!(room.resize_deadline(), Some(later + 2 * RESIZE_CHECK));
+
+    queued.finish();
+    assert!(room.resize_ready(later + 2 * RESIZE_CHECK), "the work queued at the resize is done: configure now");
+    assert!(!room.resize_owed());
+    assert_eq!(room.resize_deadline(), None);
+}
+
+#[test]
+fn a_resize_on_an_idle_device_configures_at_once() {
+    let mut room = Room::<Wait>::default();
+    let now = crate::time::now();
+    assert!(matches!(room.resize(now, true), Resize::Now));
+    assert!(!room.resize_owed());
+
+    let _queued = room.resize(now, false);
+    assert!(matches!(room.resize(now, true), Resize::Now), "an owed size goes once the device is idle");
+    assert!(!room.resize_owed());
+}
+
+#[test]
+fn a_swap_chain_configured_or_made_again_owes_no_size() {
+    let mut room = Room::<Wait>::default();
+    let now = crate::time::now();
+    let _queued = room.resize(now, false);
+    room.reconfigured(true);
+    assert!(!room.resize_owed(), "configured to the window's size meanwhile");
+
+    let _queued = room.resize(now, false);
+    room.reset();
+    assert!(!room.resize_owed(), "a new swap chain is made at the window's size");
 }

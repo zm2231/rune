@@ -17,6 +17,8 @@
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
 
+use crate::time::Instant;
+
 /// Upper bound on extra polls that drain surplus counts, in case the object is not a semaphore
 /// (such as a manual-reset event in tests).
 pub(crate) const MAX_DRAIN: usize = 64;
@@ -54,10 +56,27 @@ pub(crate) struct Room<W> {
     /// Frames drawn after their wait gave up whose signal hasn't come: the next signals are
     /// theirs, oldest first, before one can be the owed frame's.
     late: u32,
+    size: Size,
 }
 
 impl<W> Default for Room<W> {
-    fn default() -> Self { Room { queue: Queue::Free, late: 0 } }
+    fn default() -> Self { Room { queue: Queue::Free, late: 0, size: Size::Current } }
+}
+
+pub(crate) const RESIZE_CHECK: std::time::Duration = std::time::Duration::from_millis(16);
+
+#[derive(Clone, Debug, Default)]
+enum Size {
+    #[default]
+    Current,
+    Owed { queued: Drawn, check: Instant },
+}
+
+#[derive(Clone, Debug)]
+pub(crate) enum Resize {
+    Now,
+    Waits,
+    Marks(Drawn),
 }
 
 #[derive(Debug, Default)]
@@ -174,6 +193,43 @@ impl<W: Waited> Room<W> {
         true
     }
 
+    pub(crate) fn resize(&mut self, now: Instant, idle: bool) -> Resize {
+        if idle {
+            self.size = Size::Current;
+            return Resize::Now;
+        }
+        if let Size::Owed { check, .. } = &mut self.size {
+            *check = now + RESIZE_CHECK;
+            return Resize::Waits;
+        }
+        let queued = Drawn::default();
+        self.size = Size::Owed { queued: queued.clone(), check: now + RESIZE_CHECK };
+        Resize::Marks(queued)
+    }
+
+    pub(crate) fn resize_owed(&self) -> bool { matches!(self.size, Size::Owed { .. }) }
+
+    pub(crate) fn resize_deadline(&self) -> Option<Instant> {
+        match &self.size {
+            Size::Owed { check, .. } => Some(*check),
+            Size::Current => None,
+        }
+    }
+
+    pub(crate) fn resize_ready(&mut self, now: Instant) -> bool {
+        match &mut self.size {
+            Size::Owed { queued, .. } if queued.done() => {
+                self.size = Size::Current;
+                true
+            }
+            Size::Owed { check, .. } => {
+                *check = now + RESIZE_CHECK;
+                false
+            }
+            Size::Current => false,
+        }
+    }
+
     /// A frame was presented: the caller finishes the returned `Drawn` when the GPU has.
     #[must_use]
     pub(crate) fn presented(&mut self) -> Drawn {
@@ -187,6 +243,7 @@ impl<W: Waited> Room<W> {
     /// discarded may never signal, so no late signal is expected; on failure the swap chain is
     /// gone.
     pub(crate) fn reconfigured(&mut self, ok: bool) {
+        self.size = Size::Current;
         if ok { self.late = 0; } else { self.reset(); }
     }
 

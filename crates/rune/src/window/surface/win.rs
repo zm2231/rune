@@ -198,6 +198,29 @@ impl Win {
         if effect == RedrawEffect::Request { self.window.request_redraw(); }
     }
 
+    #[cfg(target_os = "windows")]
+    pub(in crate::window) fn configure_when_ready(&mut self, gpu: &Gpu, now: Instant) -> bool {
+        if !self.native.slot.resize_owed() { return true; }
+        crate::window::win32::slot::poll(Some(&gpu.device));
+        if !self.native.slot.resize_ready(now) { return false; }
+        self.configure_size(gpu);
+        crate::platform::win32::frame_resized_late(&self.window);
+        true
+    }
+
+    pub(in crate::window) fn configure_size(&mut self, gpu: &Gpu) {
+        let Some(surface) = &self.surface else { return };
+        let configured = super::configure(surface, gpu, &self.config);
+        // DX12 `configure` calls `ResizeBuffers` on the same swap chain, preserving its waitable
+        // semaphore and count; only a failed configure drops the swap chain.
+        #[cfg(target_os = "windows")]
+        self.native.slot.reconfigured(configured.is_ok());
+        if let Err(error) = configured {
+            eprintln!("rune: a window's surface refused its new size: {error}");
+            self.surface_ok = false;
+        }
+    }
+
     /// Matches the drawable to the window's size; false when it already did or when the reported
     /// size is zero or exceeds the texture limit (keeping the previous drawable until a valid size
     /// arrives). A surface that refuses the new size is marked so its next frame replaces it
@@ -209,16 +232,14 @@ impl Win {
         self.config.height = height;
         // No surface: `Host::reattach` is between the old one and the new, and takes this size
         // from the window itself; or the CPU renderer draws it, whose buffer follows this size.
-        let (Some(surface), Some(gpu)) = (&self.surface, gpu) else { return true };
-        let configured = super::configure(surface, gpu, &self.config);
-        // DX12 `configure` calls `ResizeBuffers` on the same swap chain, preserving its waitable
-        // semaphore and count; only a failed configure drops the swap chain.
+        let (Some(_), Some(gpu)) = (&self.surface, gpu) else { return true };
         #[cfg(target_os = "windows")]
-        self.native.slot.reconfigured(configured.is_ok());
-        if let Err(error) = configured {
-            eprintln!("rune: a window's surface refused its new size: {error}");
-            self.surface_ok = false;
-        }
+        let now = self.native.slot.resize_surface(&gpu.queue, &gpu.device, crate::time::now());
+        #[cfg(target_os = "windows")]
+        crate::platform::win32::frame_resize(&self.window, now);
+        #[cfg(not(target_os = "windows"))]
+        let now = true;
+        if now { self.configure_size(gpu); }
         if let Some(alpha) = &mut self.alpha { alpha.resize(&gpu.device, (width, height)); }
         #[cfg(target_os = "macos")]
         if let Some(shadow) = &self.native.shadow { shadow.redraw(); }

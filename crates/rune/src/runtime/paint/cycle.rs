@@ -274,8 +274,10 @@ impl RuntimeCore {
         self.clock = wall;
         let _ = self.text.mask_cache_frame(false);
         self.sample_cycle_slots(&mut Vec::new());
-        if let (Some((due, phase)), Some(dt)) = (self.motion.loop_wake(), self.ambient.map(f64::from)) && self.clock + WAKE_SLACK >= due {
-            self.motion.set_loop_wake((self.clock + dt, phase + (self.clock + dt - due) * f64::from(self.time_scale)));
+        if let (Some((due, phase)), Some(dt)) = (self.motion.loop_wake(), self.motion.loop_step_period()) && self.clock + WAKE_SLACK >= due {
+            let ts = f64::from(self.time_scale);
+            let t = phase + (self.clock - due) * ts;
+            self.motion.set_loop_wake(crate::runtime::motion::loop_pace::next_step(Some((due, phase)), dt, self.clock, t, ts));
         }
         true
     }
@@ -392,7 +394,7 @@ impl RuntimeCore {
         self.paint.apply_slides(&poses, &mut self.instances, &mut patched);
         self.paint.apply_boxes(&boxes, &mut self.instances, &mut patched);
         let icon_wake = if has_icons { self.sample_icon_slots(&mut patched) } else { None };
-        self.rearm_loop_wake(icon_wake);
+        self.rearm_loop_wake(icon_wake, has_icons);
         patched.sort_unstable();
         patched.dedup();
         Ok(patched)
@@ -610,10 +612,13 @@ impl RuntimeCore {
     }
 
     /// Re-arms `loop_wake` to the earlier of any stepped ambient loop wake and `icon_wake`.
-    fn rearm_loop_wake(&mut self, icon_wake: Option<f64>) {
+    fn rearm_loop_wake(&mut self, icon_wake: Option<f64>, has_icons: bool) {
+        // An animated icon's wake isn't on the loop's grid.
+        let answered = self.motion.loop_wake().filter(|&(due, _)| !has_icons && self.clock + WAKE_SLACK >= due);
         self.motion.clear_loop_wake();
-        if let Some(dt) = self.ambient.map(|a| self.motion.paced(f64::from(a), self.clock)) {
-            self.motion.arm_loop_wake(self.clock + dt, self.t + dt * f64::from(self.time_scale));
+        if let Some(dt) = self.motion.loop_step_period().map(|a| self.motion.paced(a, self.clock)) {
+            let (next, at) = crate::runtime::motion::loop_pace::next_step(answered, dt, self.clock, self.t, f64::from(self.time_scale));
+            self.motion.arm_loop_wake(next, at);
         }
         if let Some(at) = icon_wake && self.time_scale > 0.0 {
             let wake = self.clock + (at - self.t).max(0.0) / f64::from(self.time_scale);

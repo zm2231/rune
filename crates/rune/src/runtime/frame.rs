@@ -248,6 +248,7 @@ impl RuntimeCore {
             crate::recorder::headless_frame(self.clock);
             live_woke |= self.take_live_wake();
         }
+        self.motion.answer_loop_wake(None);
         if let Some((deadline, animation_time)) = self.motion.loop_wake()
             && !self.animating
         {
@@ -258,7 +259,10 @@ impl RuntimeCore {
                 self.t += (elapsed - self.t - (catch_up + dt) * self.time_scale as f64).max(0.0);
                 self.scene.set_time(self.t);
             }
-            if self.clock >= deadline { self.motion.clear_loop_wake(); }
+            if self.clock >= deadline {
+                self.motion.clear_loop_wake();
+                self.motion.answer_loop_wake(Some((deadline, animation_time)));
+            }
         }
         // Bring old tracks, growth and scroll to this frame's time before a poll or update
         // retargets them. Presenting waits for `step_motion`, so the frame is sampled and

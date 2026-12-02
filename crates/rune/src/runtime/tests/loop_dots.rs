@@ -60,6 +60,11 @@ impl Host {
         self.start + std::time::Duration::from_secs_f64(secs)
     }
 
+    fn seek(&mut self, secs: f64) -> crate::time::Instant {
+        self.rt.frame.test_clock_mut().unwrap().seek(secs);
+        self.start + std::time::Duration::from_secs_f64(secs)
+    }
+
     fn frame(&mut self) -> bool {
         let at = self.next();
         let (core, mut app) = self.rt.split_mut();
@@ -69,6 +74,11 @@ impl Host {
     #[cfg(not(target_arch = "wasm32"))]
     fn step(&mut self) -> Result<Vec<u32>, &'static str> {
         let at = self.next();
+        self.step_at(at)
+    }
+
+    #[cfg(not(target_arch = "wasm32"))]
+    fn step_at(&mut self, at: crate::time::Instant) -> Result<Vec<u32>, &'static str> {
         let dt = at.saturating_duration_since(self.clock.last()).as_secs_f64();
         let patched = self.rt.core_mut().loop_step(dt)?;
         self.clock.frame_step(at, true);
@@ -168,5 +178,39 @@ fn a_one_hertz_ambient_period_still_steps_the_loop_without_a_paint() {
         assert_eq!(patched.len(), dots().len(), "second {second}");
         assert_eq!(stepped.rt.paint_count(), paints, "second {second}: the step paints nothing");
         assert_same(&stepped.dots(), &framed.dots(), &format!("second {second}"));
+    }
+}
+
+#[test]
+#[cfg(not(target_arch = "wasm32"))]
+fn late_wakes_keep_a_stepped_loop_on_its_rate() {
+    const PERIOD: f64 = 1.0 / 30.0;
+    for stepped in [true, false] {
+        let mut host = Host::new(Spin::default());
+        host.rt.core_mut().set_ambient_period(Some(std::time::Duration::from_secs_f64(PERIOD)));
+        host.frame();
+        let first = host.rt.core().motion_wake_deadline().unwrap();
+        for n in 0..12 {
+            let due = host.rt.core().motion_wake_deadline().unwrap();
+            assert!((due - (first + f64::from(n) * PERIOD)).abs() < 1e-6, "stepped {stepped}, wake {n} at {due}, not on the loop's grid from {first}");
+            let at = host.seek(due + 0.004 + 0.002 * f64::from(n % 3));
+            if stepped {
+                host.step_at(at).expect("only the loop is due");
+            } else {
+                let (core, mut app) = host.rt.split_mut();
+                host.clock.advance_core(core, &mut app, at, false);
+            }
+        }
+        let due = host.rt.core().motion_wake_deadline().unwrap();
+        let late = due + 0.6 * PERIOD;
+        let at = host.seek(late);
+        if stepped {
+            host.step_at(at).expect("only the loop is due");
+        } else {
+            let (core, mut app) = host.rt.split_mut();
+            host.clock.advance_core(core, &mut app, at, false);
+        }
+        let next = host.rt.core().motion_wake_deadline().unwrap();
+        assert!((next - (late + PERIOD)).abs() < 1e-6, "stepped {stepped}: a wake more than half a period late starts the next period from its step, not {next}");
     }
 }

@@ -10,7 +10,7 @@ pub(super) struct PaintFrameInit {
     pub(super) now: f64,
     pub(super) vp: [f32; 4],
     pub(super) glyph_count: usize,
-    pub(super) ambient: Option<f32>,
+    pub(super) ambient: Option<f64>,
     pub(super) layers: Vec<(usize, usize, usize)>,
     pub(super) paint_state_hash: u64,
     pub(super) flying: bool,
@@ -174,7 +174,7 @@ impl RuntimeCore {
         let now = self.t;
         let vp = [0.0, 0.0, self.viewport.0 * s, self.viewport.1 * s];
         let glyph_count = 0usize;
-        let ambient: Option<f32> = None;
+        let ambient: Option<f64> = None;
         // Retain scope capacity across frames. Records preserve absolute instance indices
         // for images, video insertions, retained springs and compositor list ranges.
         let mut layers = std::mem::take(&mut self.paint.layer_scratch);
@@ -450,7 +450,7 @@ impl RuntimeCore {
         mut active_cache: Option<ActiveCache>,
         mut glyph_count: usize,
         video_signature: u64,
-        ambient: Option<f32>,
+        ambient: Option<f64>,
     ) -> bool {
         if !self.paint.caret_blink_seen {
             self.edit.caret_blink.deactivate();
@@ -494,7 +494,8 @@ impl RuntimeCore {
         }
         if self.track_marks { self.marks.resize(self.instances.len(), 0); }
         self.stats.glyphs = glyph_count;
-        self.ambient = ambient;
+        self.ambient = ambient.map(|a| a as f32);
+        self.motion.set_loop_step(ambient);
         // A live transform can change hover paint with no handler and no running spring.
         // Retarget from the new geometry and schedule the frame that samples that paint. A
         // commit that moved the indices left keyboard focus hover (`El::hover_group`) to

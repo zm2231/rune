@@ -1,6 +1,8 @@
 #![allow(dead_code)]
 #![allow(unsafe_code)]
 
+pub mod child_exe;
+
 use std::process::Command;
 use std::time::Duration;
 use objc2::{class, msg_send, rc::Retained, runtime::{AnyObject, Bool}};

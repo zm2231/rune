@@ -10,7 +10,6 @@ mod mac {
     use std::ffi::c_void;
     use std::io::Read;
     use std::os::unix::process::ExitStatusExt;
-    use std::path::PathBuf;
     use std::process::{Command, Stdio};
     use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
     use std::time::Duration;
@@ -26,6 +25,8 @@ mod mac {
     use winit::platform::macos::{ActivationPolicy, EventLoopBuilderExtMacOS};
     use winit::window::WindowId;
 
+    use crate::macos_support::child_exe::ChildExe;
+
     const CASE: &str = "RUNE_MACOS_PANIC_CASE";
     const CHILD_DEADLINE: Duration = Duration::from_secs(15);
 
@@ -37,7 +38,7 @@ mod mac {
         fn CFRunLoopRunInMode(mode: *const c_void, seconds: f64, return_after_source_handled: u8) -> i32;
         fn CFRunLoopPerformBlock(rl: *mut c_void, mode: *const c_void, block: &Block<dyn Fn()>);
         fn CFRunLoopWakeUp(rl: *mut c_void);
-        fn CFRelease(cf: *const c_void);
+        fn CFRelease(cf: *mut c_void);
     }
 
     #[link(name = "CoreGraphics", kind = "framework")]
@@ -54,7 +55,7 @@ mod mac {
             if session.is_null() {
                 return false;
             }
-            CFRelease(session);
+            CFRelease(session.cast_mut());
         }
         true
     }
@@ -67,7 +68,7 @@ mod mac {
                 return None;
             }
             let s = (&*(mode as *const NSString)).to_string();
-            CFRelease(mode);
+            CFRelease(mode.cast_mut());
             Some(s)
         }
     }
@@ -106,30 +107,8 @@ mod mac {
         }
     }
 
-    struct ChildExe { dir: PathBuf, exe: PathBuf }
-
-    impl ChildExe {
-        fn new() -> Self {
-            let built = std::env::current_exe().expect("current_exe");
-            let dir = std::env::temp_dir().join(format!("rune-macos-callback-panic-{}", std::process::id()));
-            std::fs::remove_dir_all(&dir).ok();
-            std::fs::create_dir_all(&dir).expect("create the child's folder");
-            let exe = dir.join(built.file_name().expect("executable name"));
-            std::fs::hard_link(&built, &exe)
-                .or_else(|_| std::fs::copy(&built, &exe).map(drop))
-                .expect("place the child executable in its own folder");
-            Self { dir, exe }
-        }
-    }
-
-    impl Drop for ChildExe {
-        fn drop(&mut self) {
-            std::fs::remove_dir_all(&self.dir).ok();
-        }
-    }
-
     fn run_child(exe: &ChildExe, case: &str, extra_env: &[(&str, &str)]) -> (std::process::ExitStatus, String) {
-        let mut cmd = Command::new(&exe.exe);
+        let mut cmd = exe.command();
         cmd.env_remove("RUNE_HARNESS_SUITE").env(CASE, case).env("RUST_BACKTRACE", "0").stdout(Stdio::piped()).stderr(Stdio::piped());
         for &(k, v) in extra_env {
             cmd.env(k, v);
@@ -164,7 +143,7 @@ mod mac {
                 println!(
                     "macos_callback_panic: skipped ({case}'s NSApplication waited {CHILD_DEADLINE:?} for the WindowServer to answer its first connection)\n{stack}"
                 );
-                std::fs::remove_dir_all(&exe.dir).ok();
+                exe.remove();
                 std::process::exit(0);
             }
             panic!("{case}: child still running after {CHILD_DEADLINE:?}; its output:\n{log}\nsample of the child:\n{stack}");

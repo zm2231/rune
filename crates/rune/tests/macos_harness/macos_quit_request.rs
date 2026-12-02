@@ -13,7 +13,6 @@ mod mac {
     use std::cell::Cell;
     use std::ffi::c_void;
     use std::os::unix::process::ExitStatusExt;
-    use std::process::Command;
     use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
     use std::sync::Mutex;
     use std::time::Duration;
@@ -22,6 +21,8 @@ mod mac {
     use objc2::{MainThreadMarker, msg_send, runtime::AnyObject};
     use objc2_app_kit::{NSApplication, NSApplicationActivationPolicy};
     use rune::{App, AppSpec, QuitResponse, RunOptions, WindowSpec, el};
+
+    use crate::macos_support::child_exe::ChildExe;
 
     const CASE: &str = "RUNE_MACOS_QUIT_REQUEST_CASE";
     const TERMINATE_NOW: usize = 1;
@@ -138,8 +139,8 @@ mod mac {
         }
     }
 
-    fn run_child(case: &str) -> (std::process::ExitStatus, String) {
-        let out = Command::new(std::env::current_exe().expect("current_exe"))
+    fn run_child(exe: &ChildExe, case: &str) -> (std::process::ExitStatus, String) {
+        let out = exe.command()
             .env_remove("RUNE_HARNESS_SUITE")
             .env(CASE, case)
             .env("RUST_BACKTRACE", "0")
@@ -159,6 +160,7 @@ mod mac {
             println!("macos_quit_request: skipped, no window server session (no one is logged in to this Mac)");
             return;
         }
+        let exe = ChildExe::new();
         for (case, expected_markers) in [
             ("no_hook_delegate_now", &["DELEGATE_ANSWER=1", "QUIT_RAN=1"][..]),
             ("no_hook_terminate", &["BEFORE_TERMINATE", "QUIT_RAN=1"][..]),
@@ -180,7 +182,7 @@ mod mac {
                 &["AFTER_T1=h1,h2", "AFTER_T2=h1,h2,h1", "QUIT_TOTAL=2"][..],
             ),
         ] {
-            let (status, log) = run_child(case);
+            let (status, log) = run_child(&exe, case);
             assert_eq!(status.signal(), None, "{case} aborted with signal: {status:?}\n{log}");
             assert!(status.success(), "{case} failed: {status:?}\n{log}");
             for marker in expected_markers {

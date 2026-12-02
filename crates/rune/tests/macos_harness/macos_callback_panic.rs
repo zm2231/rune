@@ -143,7 +143,6 @@ mod mac {
                 println!(
                     "macos_callback_panic: skipped ({case}'s NSApplication waited {CHILD_DEADLINE:?} for the WindowServer to answer its first connection)\n{stack}"
                 );
-                exe.remove();
                 std::process::exit(0);
             }
             panic!("{case}: child still running after {CHILD_DEADLINE:?}; its output:\n{log}\nsample of the child:\n{stack}");

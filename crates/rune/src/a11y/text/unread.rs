@@ -5,7 +5,15 @@
 use super::runs::Line;
 
 fn hidden(skipped: &[(u32, u32)], start: usize, end: usize) -> usize {
-    skipped.iter().map(|&(a, b)| (b as usize).min(end).saturating_sub((a as usize).max(start))).sum()
+    let (mut n, mut reach) = (0, start);
+    for &(a, b) in skipped {
+        let (a, b) = ((a as usize).max(reach), (b as usize).min(end));
+        if b > a {
+            n += b - a;
+            reach = b;
+        }
+    }
+    n
 }
 
 pub(crate) fn mark(line: &mut Line, skipped: &[(u32, u32)]) {
@@ -15,7 +23,7 @@ pub(crate) fn mark(line: &mut Line, skipped: &[(u32, u32)]) {
     let mut at = line.range.start;
     line.hidden = line.lengths.iter().map(|&len| {
         let end = at + usize::from(len);
-        let n = hidden(skipped, at, end) as u8;
+        let n = hidden(skipped, at, end).min(usize::from(len)) as u8;
         at = end;
         n
     }).collect();

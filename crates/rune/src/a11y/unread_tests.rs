@@ -89,3 +89,19 @@ fn a_character_a_reader_was_shown_is_the_same_drawn_character_for_selection() {
         assert!(drawn.starts_with(word), "{word}: character {c} is drawn byte {byte}, {:?}", &content[byte..]);
     }
 }
+
+#[test]
+fn overlapping_ranges_a_reader_isnt_given_count_once() {
+    fn view(_: &(), _: &mut Cx<()>) -> El {
+        let said = text("keep the x words").key("overlap").isolate(9..10, Direction::Ltr).uncopied(8..11).uncopied(8..11).uncopied(9..10).selectable(true);
+        col().w(600.0).child(said)
+    }
+    let mut rt = Runtime::new((), view, (700.0, 200.0), Env::new(true, 1.0));
+    rt.frame(0.0);
+    let tree = rt.accessibility_tree();
+    let (_, node) = keyed(&tree, "overlap");
+    let runs = runs(&tree, node);
+    assert_eq!(runs.iter().map(|(_, r)| r.value().unwrap_or_default()).collect::<String>(), "keep thewords");
+    assert_eq!(node.value().or(node.label()), Some("keep thewords"), "the node and its runs agree");
+    whole(&runs);
+}

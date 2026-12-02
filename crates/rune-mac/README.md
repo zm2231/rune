@@ -6,7 +6,7 @@ blinking or taking focus.
 
 | Helper | What it does |
 | --- | --- |
-| `launch()` | Call first thing in `main`. When `scripts/mac-app` relaunched the app while it wasn't in front, it starts behind the app in front instead of taking focus. |
+| `launch() -> bool` | Call first thing in `main`. Whether the app was launched quietly (`open -g --env MAC_APP_QUIET=1`, from an installer or a rebuild); pass it to `App::open_inactive` so the app starts behind the app in front instead of taking focus. |
 | `remember_frame(name) -> bool` | Has AppKit save the window frame under `name` and restore it next launch, so a rebuild's window lands over the old one. Call it from `poll` until it returns true. |
 | `saved_size(name) -> Option<(f32, f32)>` | The size `remember_frame(name)` saved, to open the window at (`AppSpec::size`), so the layout doesn't animate to it at launch. |
 | `toggle_full_screen()`, `is_full_screen()` | The key window's macOS full screen (the green button, ⌃⌘F). |
@@ -18,14 +18,15 @@ Off macOS every helper is a no-op: `remember_frame` returns true, `saved_size` r
 
 ```rust
 fn main() {
-    rune_mac::launch();
+    let quiet = rune_mac::launch();
     let size = rune_mac::saved_size("Example").unwrap_or((900.0, 640.0));
-    rune::run(AppSpec::<State> {
+    let app = App::new(AppSpec::<State> {
         poll: Some(|s, _, _| {
             if !s.framed { s.framed = rune_mac::remember_frame("Example") }
             false
         }),
         ..AppSpec::new("Example", size, State::default, view)
     });
+    if quiet { app.open_inactive() } else { app }.run();
 }
 ```

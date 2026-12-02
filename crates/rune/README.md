@@ -1620,8 +1620,10 @@ the bundle details and how `--bundle` installs a pre-signed release bundle uncha
 
 The `rune-mac` crate holds the app's side (all no-ops off macOS):
 
-- `rune_mac::launch()`, first thing in `main`, keeps a relaunch behind the app in front from
-  activating. winit activates every app it starts, `open -g` or not.
+- `rune_mac::launch()`, first thing in `main`, says whether the app was launched quietly
+  (`open -g --env MAC_APP_QUIET=1`); pass it to `App::open_inactive`, which keeps the launch from
+  activating the app. winit activates every app it starts, `open -g` or not, unless it opens
+  inactive.
 - `rune_mac::remember_frame(name)`, called from `poll` until it returns true, has AppKit save the
   window frame and restore it next launch; `rune_mac::saved_size(name)` gives that size for
   `AppSpec::size`, so the layout doesn't animate to it at launch.

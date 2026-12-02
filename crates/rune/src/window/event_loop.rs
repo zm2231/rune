@@ -16,13 +16,13 @@ use super::Factory;
 #[cfg(not(target_arch = "wasm32"))]
 #[cfg_attr(target_os = "ios", allow(dead_code))]
 pub fn run<S: 'static>(app: App<S>, args: Args) -> Result<(), String> {
-    let accessory = app.accessory;
-    run_configured(Box::new(move |_| vec![WindowSpec::from_app("main", app).into()]), args, accessory)
+    let (accessory, inactive) = (app.accessory, app.open_inactive);
+    run_configured(Box::new(move |_| vec![WindowSpec::from_app("main", app).into()]), args, accessory, inactive)
 }
 
 #[cfg(not(target_os = "ios"))]
 pub(crate) fn run_windows(factory: Factory, args: Args, options: crate::RunOptions) -> Result<(), String> {
-    run_configured(factory, args, options.accessory)
+    run_configured(factory, args, options.accessory, false)
 }
 
 /// Without a display (no `WAYLAND_DISPLAY` or `DISPLAY`, a refused X11 connection) the event
@@ -109,14 +109,14 @@ pub(crate) fn exit_action(
 }
 
 #[cfg(target_arch = "wasm32")]
-fn run_configured(_: Factory, _: Args, _: bool) -> Result<(), String> {
+fn run_configured(_: Factory, _: Args, _: bool, _: bool) -> Result<(), String> {
     Err("native window factories are unsupported on web; use App::run for one canvas".into())
 }
 
 #[cfg(not(target_arch = "wasm32"))]
 #[allow(unsafe_code)]
-fn run_configured(factory: Factory, args: Args, accessory: bool) -> Result<(), String> {
-    let _ = accessory;
+fn run_configured(factory: Factory, args: Args, accessory: bool, open_inactive: bool) -> Result<(), String> {
+    let _ = (accessory, open_inactive);
     // A relaunch goes on once the app it restarts has exited.
     crate::render::reopen_prewarm();
     crate::relaunch::wait_for_previous();
@@ -124,9 +124,11 @@ fn run_configured(factory: Factory, args: Args, accessory: bool) -> Result<(), S
     super::display_queue::reset_closed();
     crate::tooling::perf_warn::launch::run_starts();
     crate::platform::ready_signal::run_starts();
-    // `RUNE_OPEN_INACTIVE` (a tool's launch): the app doesn't take activation at launch either.
+    // An app that opens inactive (`App::open_inactive`, or `RUNE_OPEN_INACTIVE` for a tool's
+    // launch) doesn't take activation at launch either: winit activates the app as it finishes
+    // launching, `open -g` or not.
     #[cfg(target_os = "macos")]
-    let inactive = accessory || std::env::var_os("RUNE_OPEN_INACTIVE").is_some();
+    let inactive = accessory || open_inactive || std::env::var_os("RUNE_OPEN_INACTIVE").is_some();
     // AppKit's saved window state would hold the first window off the screen until the app has
     // launched.
     #[cfg(target_os = "macos")]

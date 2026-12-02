@@ -7,7 +7,11 @@
 fn main() {}
 
 #[cfg(target_os = "macos")]
+mod macos_support;
+
+#[cfg(target_os = "macos")]
 fn main() {
+    macos_support::child_exe::rerun_alone();
     use objc2::MainThreadMarker;
     use rune::main_thread_checks::tray as checks;
     use rune::{Tray, TrayError, TrayIcon, TrayItem, TraySpec};

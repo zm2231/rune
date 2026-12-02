@@ -510,7 +510,8 @@ impl RuntimeCore {
             patched.push(s.at as u32);
         }
         if let (Some((due, phase)), Some(dt)) = (self.motion.loop_wake(), self.ambient.map(|a| self.motion.paced(f64::from(a), self.clock))) && self.clock + WAKE_SLACK >= due {
-            self.motion.set_loop_wake((self.clock + dt, phase + (self.clock + dt - due) * f64::from(self.time_scale)));
+            let next = crate::runtime::motion::loop_pace::next_step(Some(due), dt, self.clock);
+            self.motion.set_loop_wake((next, phase + (next - due) * f64::from(self.time_scale)));
         }
     }
 }

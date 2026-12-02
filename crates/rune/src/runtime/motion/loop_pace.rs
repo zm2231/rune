@@ -4,6 +4,7 @@ use super::*;
 pub(in crate::runtime) struct LoopPace {
     period: Option<f64>,
     steered_until: f64,
+    answering: Option<f64>,
 }
 
 impl tracks::MotionState {
@@ -22,5 +23,20 @@ impl tracks::MotionState {
             Some(period) if clock > self.loop_pace.steered_until => dt.max(period),
             _ => dt,
         }
+    }
+
+    pub(in crate::runtime) fn answer_loop_wake(&mut self, due: Option<f64>) {
+        self.loop_pace.answering = due;
+    }
+
+    pub(in crate::runtime) fn next_loop_wake(&self, dt: f64, clock: f64) -> f64 {
+        next_step(self.loop_pace.answering, self.paced(dt, clock), clock)
+    }
+}
+
+pub(in crate::runtime) fn next_step(due: Option<f64>, dt: f64, clock: f64) -> f64 {
+    match due {
+        Some(due) if due <= clock && clock - due <= dt / 2.0 => due + dt,
+        _ => clock + dt,
     }
 }

@@ -52,6 +52,11 @@ pub struct SurfaceCounts {
     /// Turns that brought this surface nothing: the OS woke the loop for a source it handles
     /// itself, such as a Core Animation commit, a system timer or a Mach message.
     pub empty_turns: u64,
+    /// Deadline turns whose deadline was still ahead when the loop slept.
+    pub timed_wakes: u64,
+    /// How late those turns began after their deadline, summed, in microseconds: the OS's
+    /// timer slack, or a loop held up by other work.
+    pub timed_late_us: u64,
 }
 
 impl SurfaceCounts {
@@ -77,6 +82,8 @@ impl SurfaceCounts {
             wake_turns: self.wake_turns - earlier.wake_turns,
             device_turns: self.device_turns - earlier.device_turns,
             empty_turns: self.empty_turns - earlier.empty_turns,
+            timed_wakes: self.timed_wakes - earlier.timed_wakes,
+            timed_late_us: self.timed_late_us - earlier.timed_late_us,
         }
     }
 
@@ -89,6 +96,7 @@ impl SurfaceCounts {
             occluded: r(self.occluded), timeouts: r(self.timeouts), outdated: r(self.outdated), turns: r(self.turns), wakes: r(self.wakes),
             input_turns: r(self.input_turns), redraw_turns: r(self.redraw_turns), window_turns: r(self.window_turns), tick_turns: r(self.tick_turns),
             wake_turns: r(self.wake_turns), device_turns: r(self.device_turns), empty_turns: r(self.empty_turns),
+            timed_wakes: r(self.timed_wakes), timed_late_us: r(self.timed_late_us),
         }
     }
 }
@@ -342,13 +350,18 @@ impl SurfaceMeter {
     }
 
     /// An event-loop turn, `woke` by a deadline or poll rather than an event. A deadline that
-    /// was still ahead when the loop slept (`waited`) paces the redraw it asks for.
+    /// was still ahead when the loop slept paces the redraw it asks for; `late` is how long
+    /// after it the turn began.
     #[cfg(not(target_os = "ios"))]
-    pub(crate) fn turn(&mut self, woke: bool, waited: bool) {
+    pub(crate) fn turn(&mut self, woke: bool, late: Option<Duration>) {
         self.step_turn(TurnEvent::Began { woke });
         self.totals.turns += 1;
         if woke { self.totals.wakes += 1; }
-        self.waited |= waited;
+        if let Some(late) = late {
+            self.waited = true;
+            self.totals.timed_wakes += 1;
+            self.totals.timed_late_us += u64::try_from(late.as_micros()).unwrap_or(u64::MAX);
+        }
         self.tick(crate::time::now());
     }
 
@@ -406,11 +419,16 @@ impl SurfaceMeter {
     }
 }
 
-/// Whether the loop turned on a deadline that was still ahead when it slept: an overdue one
-/// turns it at once, as a poll does.
+/// How late the loop turned after a deadline that was still ahead when it slept, at `now`;
+/// `None` for any other turn: an overdue deadline turns it at once, as a poll does.
 #[cfg(not(any(target_arch = "wasm32", target_os = "ios")))]
-pub(crate) fn slept(cause: winit::event::StartCause) -> bool {
-    matches!(cause, winit::event::StartCause::ResumeTimeReached { start, requested_resume } if requested_resume > start)
+pub(crate) fn slept(cause: winit::event::StartCause, now: Instant) -> Option<Duration> {
+    match cause {
+        winit::event::StartCause::ResumeTimeReached { start, requested_resume } if requested_resume > start => {
+            Some(now.saturating_duration_since(requested_resume))
+        }
+        _ => None,
+    }
 }
 
 /// The published stats, with rates zeroed once they are stale.

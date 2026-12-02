@@ -207,15 +207,15 @@ fn walk(events: &[Ev]) {
             Ev::Calm => {
                 for _ in 0..60 { n.redraw(true); o.redraw(true); n.presented(); o.presented(); }
                 n.skipped(); o.skipped();
-                n.turn(true, false); o.turn(true, false);
+                n.turn(true, None); o.turn(true, false);
                 Some(Duration::from_secs(1))
             }
             Ev::Waits => {
                 n.waited(); o.waited();
                 n.redraw(false); o.redraw(false);
-                n.turn(true, true); o.turn(true, true);
+                n.turn(true, Some(Duration::ZERO)); o.turn(true, true);
                 n.redraw(false); o.redraw(false);
-                n.turn(false, false); o.turn(false, false);
+                n.turn(false, None); o.turn(false, false);
                 n.redraw(false); o.redraw(false);
                 n.waited(); o.waited();
                 None

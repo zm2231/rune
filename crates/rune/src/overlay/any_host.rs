@@ -133,7 +133,7 @@ impl OverlayCore {
 
 impl AnyHost for OverlayHost {
     fn new_events(&mut self, _event_loop: &ActiveEventLoop, cause: StartCause) {
-        self.core.meter.turn(matches!(cause, StartCause::ResumeTimeReached { .. } | StartCause::Poll), crate::frame::surface_stats::slept(cause));
+        self.core.meter.turn(matches!(cause, StartCause::ResumeTimeReached { .. } | StartCause::Poll), crate::frame::surface_stats::slept(cause, crate::time::now()));
         if self.core.poll_terminal_gpu_loss(&mut *self.app) { return; }
         self.core.after_hidden_new_turn(&mut *self.app);
         self.core.turn_frame.step(frame::TurnEvent::NewEvents);

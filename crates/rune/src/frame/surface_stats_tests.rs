@@ -13,8 +13,8 @@ fn rates_are_per_second_over_the_last_window_and_go_stale() {
     for _ in 0..120 { meter.redraw(true); meter.presented(); }
     for _ in 0..3 { meter.failed(Missed::Timeout); }
     meter.skipped();
-    meter.turn(false, false);
-    meter.turn(true, false);
+    meter.turn(false, None);
+    meter.turn(true, None);
     meter.set_pacing(Pacing::DisplayLink);
     assert_eq!(meter.shared.lock().unwrap().per_second, SurfaceCounts::default(), "rates wait for a whole second");
     assert!(meter.tick(start + Duration::from_millis(1000)).is_none());
@@ -65,10 +65,10 @@ fn only_redraws_that_waited_for_nothing_are_unpaced() {
     meter.waited();
     meter.redraw(false);
     assert_eq!(meter.totals().unpaced, 0, "an event asked for it");
-    meter.turn(true, true);
+    meter.turn(true, Some(Duration::ZERO));
     meter.redraw(false);
     assert_eq!(meter.totals().unpaced, 0, "a timer that was still ahead paced it");
-    meter.turn(true, false);
+    meter.turn(true, None);
     meter.redraw(false);
     assert_eq!(meter.totals().unpaced, 1, "an overdue deadline or poll waited for nothing");
     meter.waited();
@@ -117,17 +117,17 @@ fn the_guard_warns_once_after_two_seconds_of_spinning() {
 #[cfg(not(target_os = "ios"))]
 fn each_turn_counts_once_under_what_began_it() {
     let (mut meter, start) = meter();
-    meter.turn(false, false);
+    meter.turn(false, None);
     meter.saw(TurnCause::Input);
     meter.saw(TurnCause::Redraw);
     meter.end_turn();
-    meter.turn(true, false);
+    meter.turn(true, None);
     meter.saw(TurnCause::Tick);
     meter.end_turn();
-    for _ in 0..3 { meter.turn(false, false); meter.end_turn(); }
-    meter.turn(false, false);
+    for _ in 0..3 { meter.turn(false, None); meter.end_turn(); }
+    meter.turn(false, None);
     meter.saw(TurnCause::Tick);
-    meter.turn(false, false);
+    meter.turn(false, None);
     meter.tick(start + Duration::from_millis(1000));
     let t = meter.shared.lock().unwrap().totals;
     assert_eq!((t.turns, t.wakes), (7, 1));
@@ -135,4 +135,19 @@ fn each_turn_counts_once_under_what_began_it() {
     meter.end_turn();
     meter.end_turn();
     assert_eq!(meter.totals().empty_turns, 4, "a turn ends once");
+}
+
+#[test]
+#[cfg(not(any(target_arch = "wasm32", target_os = "ios")))]
+fn deadline_turns_count_how_late_they_began() {
+    use winit::event::StartCause;
+    let (mut meter, start) = meter();
+    let at = |ms| start + Duration::from_millis(ms);
+    let ahead = StartCause::ResumeTimeReached { start: at(0), requested_resume: at(33) };
+    meter.turn(true, slept(ahead, at(83)));
+    let overdue = StartCause::ResumeTimeReached { start: at(90), requested_resume: at(84) };
+    meter.turn(true, slept(overdue, at(90)));
+    meter.turn(false, slept(StartCause::WaitCancelled { start: at(90), requested_resume: Some(at(120)) }, at(95)));
+    let t = meter.totals();
+    assert_eq!((t.wakes, t.timed_wakes, t.timed_late_us), (2, 1, 50_000), "only a deadline the loop slept for counts, by how late it turned");
 }

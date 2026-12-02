@@ -13,6 +13,9 @@ Configurations (`--only` picks by name):
   idle            16 rows, no spinner: the floor every other run is compared with
   dots-N-30       N kit Spinners (stepped at 60 fps) under App::ambient_fps(30)
   dots-N-60       the same without ambient_fps: the spinner's own 60 steps a second
+  paint-N-30      dots-N-30 under linear blending (App::srgb_blend(false)), which keeps every
+                  spinner in Rune's paint on macOS: its stepped loop, not Core Animation, moves them
+  paint-N-60      the same without ambient_fps
   rotate-N-120    N display-rate rotations, no ambient_fps: every display frame (120 Hz on ProMotion)
   rotate-N-30     the same under App::ambient_fps(30)
   layer-N-120     N CALayers turned by a CABasicAnimation, Rune drawing nothing after its first frame
@@ -24,7 +27,8 @@ proc_pid_rusage), presents and failed drawable acquisitions (WindowHandle::surfa
 idle and interrupt wakeups, and the kernel's billed energy estimate. It counts event-loop turns
 by what began each (SurfaceCounts): a deadline, input, the window's redraw request, another window
 event, a display tick, another Rune wake, raw device motion, or nothing that reached Rune (empty:
-the OS woke the run loop for a source it handles itself). `--sample DIR` then runs each
+the OS woke the run loop for a source it handles itself), and how late, on average, a deadline the
+loop slept for turned it (timed_late_ms: the OS's timer slack, or other work holding the loop). `--sample DIR` then runs each
 configuration once more, unmeasured, and saves a five-second sample of the process, whose main
 thread's stacks name the run-loop source behind empty turns. The script adds
 WindowServer's CPU over the same window (ps), because a Core Animation spinner moves the
@@ -58,16 +62,17 @@ from perf_binary import perf_binary
 
 CAUSES = ['deadline', 'input', 'redraw', 'window', 'tick', 'wake', 'device', 'empty']
 METRICS = ['main_cpu_pct', 'total_cpu_pct', 'windowserver_cpu_pct', 'presents_per_s', 'main_us_per_present',
-           'loop_turns_per_s', *[f'turns_{c}_per_s' for c in CAUSES],
+           'loop_turns_per_s', 'timed_late_ms', *[f'turns_{c}_per_s' for c in CAUSES],
            'idle_wakeups_per_s', 'interrupt_wakeups_per_s', 'billed_energy_mw', 'failed_acquires_per_s']
 
 
 def configs(counts):
-    out = {'idle': ('dots', 0, 30)}
+    out = {'idle': ('dots', 0, 30, 'srgb')}
     for n in counts:
-        out.update({f'dots-{n}-30': ('dots', n, 30), f'dots-{n}-60': ('dots', n, 0),
-                    f'rotate-{n}-120': ('rotate', n, 0), f'rotate-{n}-30': ('rotate', n, 30),
-                    f'layer-{n}-120': ('layer', n, 0), f'layer-{n}-30': ('layer', n, 30)})
+        out.update({f'dots-{n}-30': ('dots', n, 30, 'srgb'), f'dots-{n}-60': ('dots', n, 0, 'srgb'),
+                    f'paint-{n}-30': ('dots', n, 30, 'linear'), f'paint-{n}-60': ('dots', n, 0, 'linear'),
+                    f'rotate-{n}-120': ('rotate', n, 0, 'srgb'), f'rotate-{n}-30': ('rotate', n, 30, 'srgb'),
+                    f'layer-{n}-120': ('layer', n, 0, 'srgb'), f'layer-{n}-30': ('layer', n, 30, 'srgb')})
     return out
 
 
@@ -87,8 +92,9 @@ def windowserver():
     return int(pids[0])
 
 
-def run(binary, kind, n, fps, a, ws, sample=None):
-    cmd = [binary, '--kind', kind, '--spinners', str(n), '--fps', str(fps), '--warmup', str(a.warmup), '--seconds', str(a.seconds)]
+def run(binary, kind, n, fps, blend, a, ws, sample=None):
+    cmd = [binary, '--kind', kind, '--spinners', str(n), '--fps', str(fps), '--blend', blend,
+           '--warmup', str(a.warmup), '--seconds', str(a.seconds)]
     proc = subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
     start = None
     if proc.stderr is None:
@@ -152,9 +158,11 @@ def main():
                 log.flush()
                 runs[name + suffix].append(result)
                 causes = ' '.join(f'{c} {result[f"turns_{c}_per_s"]:.0f}' for c in CAUSES if (result[f'turns_{c}_per_s'] or 0) >= 0.5)
+                late = result.get('timed_late_ms')
+                late = '' if late is None else f' timers {late:.1f} ms late'
                 print(f'round {r} {name}{suffix}: main {result["main_cpu_pct"]:.2f}% total {result["total_cpu_pct"]:.2f}% '
                       f'WindowServer {result["windowserver_cpu_pct"]:.2f}% presents {result["presents_per_s"]:.1f}/s '
-                      f'turns {result.get("loop_turns_per_s") or 0:.0f}/s ({causes})', file=sys.stderr)
+                      f'turns {result.get("loop_turns_per_s") or 0:.0f}/s ({causes}){late}', file=sys.stderr)
     if a.sample:
         a.sample.mkdir(parents=True, exist_ok=True)
         for name, suffix, binary in order:
@@ -195,7 +203,7 @@ def main():
     warnings = [f'{name}: {row["failed_acquires_per_s"]:.1f} failed acquires/s (window occluded or starved)'
                 for name, row in summary.items() if row['failed_acquires_per_s']]
     warnings += [f'{name}: no presents, so the window is not drawing' for name, row in summary.items()
-                 if (name.startswith('rotate') or (name.startswith('dots') and name.endswith('@base')))
+                 if (name.startswith(('rotate', 'paint')) or (name.startswith('dots') and name.endswith('@base')))
                  and not row['presents_per_s']]
     out = {'rounds': a.rounds, 'seconds': a.seconds, 'medians': summary, 'warnings': warnings}
     if a.compare:

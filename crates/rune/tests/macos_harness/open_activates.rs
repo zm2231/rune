@@ -9,12 +9,12 @@ pub fn main() { mac::main() }
 #[cfg(target_os = "macos")]
 #[allow(unsafe_code)]
 mod mac {
-    use std::process::Command;
     use std::sync::Mutex;
     use std::time::Duration;
     use objc2::{class, msg_send, runtime::AnyObject};
     use objc2_foundation::NSString;
     use rune::*;
+    use crate::macos_support::child_exe::ChildExe;
     use crate::macos_support::{activate_helper, app_active, frontmost_pid, on_main, wait};
 
     const HELPER: &str = "RUNE_OPEN_ACTIVATES_HELPER";
@@ -68,7 +68,8 @@ mod mac {
         }
         std::thread::spawn(|| { std::thread::sleep(Duration::from_secs(90)); eprintln!("timeout"); std::process::exit(2) });
         rune::orderly_exit();
-        let mut child = Command::new(std::env::current_exe().unwrap()).env_remove("RUNE_HARNESS_SUITE").env(HELPER, "1").spawn().expect("helper");
+        let exe = ChildExe::new();
+        let mut child = exe.command().env_remove("RUNE_HARNESS_SUITE").env(HELPER, "1").spawn().expect("helper");
         let pid = child.id() as i32;
         let mut app = App::new(AppSpec::new(MAIN_TITLE, (240.0, 120.0), || (), view)).args(Vec::new())
             .accessory().windowless();

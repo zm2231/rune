@@ -37,13 +37,36 @@ fn a_reader_gets_text_without_its_isolate_marks_or_code_padding() {
     let runs = runs(&tree, picked);
     assert!(!runs.is_empty(), "selectable text has runs");
     assert_eq!(runs.iter().map(|(_, r)| r.value().unwrap_or_default()).collect::<String>(), READ, "its runs read without the marks");
-    for (_, r) in &runs {
+    whole(&runs);
+}
+
+fn whole(runs: &[(NodeId, &accesskit::Node)]) {
+    for (_, r) in runs {
         let lengths = r.character_lengths();
         assert_eq!(lengths.iter().map(|&l| usize::from(l)).sum::<usize>(), r.value().unwrap_or_default().len(), "a run's lengths cover its value");
         assert!(lengths.iter().all(|&l| l > 0));
         assert_eq!(lengths.len(), r.character_positions().unwrap_or_default().len());
         assert_eq!(lengths.len(), r.character_widths().unwrap_or_default().len());
+        assert!(r.word_starts().iter().all(|&w| usize::from(w) < lengths.len()));
     }
+}
+
+#[test]
+fn a_long_stretch_a_reader_isnt_given_is_left_out_whole() {
+    let long = format!("go{}on", "\u{202f}".repeat(100));
+    fn view(long: &String, _: &mut Cx<String>) -> El {
+        col().w(600.0).child(text(long.clone()).key("long").uncopied(2..302).selectable(true))
+    }
+    let mut rt = Runtime::new(long, view, (700.0, 200.0), Env::new(true, 1.0));
+    rt.frame(0.0);
+    let tree = rt.accessibility_tree();
+    let (_, node) = keyed(&tree, "long");
+    let runs = runs(&tree, node);
+    assert_eq!(runs.iter().map(|(_, r)| r.value().unwrap_or_default()).collect::<String>(), "goon");
+    whole(&runs);
+    let i = rt.tree.nodes.iter().position(|n| n.key.as_deref() == Some("long")).unwrap();
+    let (_, lines) = rt.core().a11y_lines(i).unwrap();
+    assert_eq!(super::text::byte_at(&lines, 0, 2), Some(2 + 300), "the reader's third character is the o after the stretch");
 }
 
 #[test]

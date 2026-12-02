@@ -46,7 +46,7 @@ impl RuntimeCore {
             for (k, l) in lines.iter().enumerate() {
                 let id = line_id(n.id, k);
                 let mut run = AkNode::new(Role::TextRun);
-                let (value, lengths) = unread::read(l, &content, &spec.cold.uncopied);
+                let (value, lengths, positions, widths, word_starts) = unread::read(l, &content, &spec.cold.uncopied);
                 run.set_value(value);
                 run.set_text_direction(if l.rtl { TextDirection::RightToLeft } else { TextDirection::LeftToRight });
                 if l.continues_line && k > 0 {
@@ -60,9 +60,9 @@ impl RuntimeCore {
                     x1: round(l.rect[0] + l.rect[2] + w.shift[0]), y1: round(l.rect[1] + l.rect[3] + w.shift[1]),
                 });
                 run.set_character_lengths(lengths);
-                run.set_character_positions(l.positions.clone());
-                run.set_character_widths(l.widths.clone());
-                run.set_word_starts(l.word_starts.clone());
+                run.set_character_positions(positions);
+                run.set_character_widths(widths);
+                run.set_word_starts(word_starts);
                 out[me].1.push_child(id);
                 out.push((id, run));
             }
@@ -264,7 +264,7 @@ impl RuntimeCore {
         }
         if n.input.is_none() {
             for l in &mut lines {
-                unread::fold(l, &spec.cold.uncopied);
+                unread::mark(l, &spec.cold.uncopied);
             }
         }
         Some((content, lines))

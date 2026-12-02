@@ -14,6 +14,7 @@ pub(crate) struct Line {
     pub word_starts: Vec<u8>,
     pub rtl: bool,
     pub continues_line: bool,
+    pub hidden: Vec<u8>,
 }
 
 /// `content`'s BiDi-split `TextRun`s from `layout` (device px at `s`), placed from `origin` in points.
@@ -81,7 +82,7 @@ fn push_waiting_ascii_line(
     out.push(Line {
         range: line_start..(line_end + br),
         rect: [origin[0], origin[1] + py / s, max_x, ascii.height / s],
-        lengths, positions, widths, word_starts, rtl: false, continues_line: false,
+        lengths, positions, widths, word_starts, rtl: false, continues_line: false, hidden: Vec::new(),
     });
     true
 }
@@ -181,7 +182,7 @@ pub(super) fn build_visual_line(
     let top = (p.y + m.block_min_coord) / s;
     let height = (m.block_max_coord - m.block_min_coord) / s;
     let rect = [origin[0] + m.offset / s, origin[1] + top, (max_right - m.offset).max(0.0) / s, height];
-    Some(Line { range, rect, lengths, positions, widths, word_starts, rtl: line_rtl, continues_line: false })
+    Some(Line { range, rect, lengths, positions, widths, word_starts, rtl: line_rtl, continues_line: false, hidden: Vec::new() })
 }
 
 fn push_bidi_line_runs(
@@ -236,6 +237,7 @@ fn push_bidi_line_runs(
             word_starts: Vec::new(),
             rtl: p.flow == crate::el::Flow::Rtl,
             continues_line: false,
+            hidden: Vec::new(),
         });
         return true;
     }
@@ -306,6 +308,7 @@ fn push_bidi_line_runs(
             word_starts,
             rtl: run_rtl,
             continues_line: si > 0,
+            hidden: Vec::new(),
         });
         si += 1;
         idx = end_idx;
@@ -338,6 +341,7 @@ fn push_piece_runs(
             word_starts: Vec::new(),
             rtl: p.flow == crate::el::Flow::Rtl,
             continues_line: false,
+            hidden: Vec::new(),
         });
     }
     finish_piece_newline(&p, content, first, true, true, out);
@@ -401,6 +405,7 @@ pub(super) fn push_piece_lines_in(
                 word_starts: Vec::new(),
                 rtl: p.flow == crate::el::Flow::Rtl,
                 continues_line: false,
+                hidden: Vec::new(),
             });
             finish_piece_newline(&p, content, first, true, false, out);
         }
@@ -449,6 +454,7 @@ pub(super) fn push_piece_lines_in(
                 word_starts: Vec::new(),
                 rtl: p.flow == crate::el::Flow::Rtl,
                 continues_line: false,
+                hidden: Vec::new(),
             });
             finish_piece_newline(&p, content, first, true, false, out);
             return;
@@ -495,14 +501,15 @@ pub(super) fn position(lines: &[Line], byte: usize) -> Option<(usize, usize)> {
     let l = &lines[k];
     let mut at = l.range.start;
     for (c, len) in l.lengths.iter().enumerate() {
-        if byte < at + *len as usize { return Some((k, c)); }
+        if byte < at + *len as usize { return Some((k, super::unread::reader_index(l, c))); }
         at += *len as usize;
     }
-    Some((k, l.lengths.len()))
+    Some((k, super::unread::reader_index(l, l.lengths.len())))
 }
 
 /// Drawn byte at line `k`'s character `c`.
 pub(crate) fn byte_at(lines: &[Line], k: usize, c: usize) -> Option<usize> {
     let l = lines.get(k)?;
+    let c = super::unread::drawn_index(l, c);
     Some(l.range.start + l.lengths.iter().take(c).map(|&n| n as usize).sum::<usize>())
 }

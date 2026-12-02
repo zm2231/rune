@@ -9,7 +9,7 @@ fn line(range: Range<usize>, left: f32, top: f32, width: f32, newline: bool) -> 
     Line {
         range, rect: [left, top, drawn as f32 * width, 20.0], lengths: vec![1; count],
         positions: (0..drawn).map(|k| k as f32 * width).chain(newline.then_some(drawn as f32 * width)).collect(),
-        widths, word_starts: Vec::new(), rtl: false, continues_line: false,
+        widths, word_starts: Vec::new(), rtl: false, continues_line: false, hidden: Vec::new(),
     }
 }
 
@@ -31,7 +31,7 @@ fn a_caret_stands_at_its_characters_left_edge_on_its_line() {
 
 #[test]
 fn an_empty_field_has_a_caret_on_its_one_empty_line() {
-    let empty = Line { range: 0..0, rect: [16.0, 8.0, 0.0, 20.0], lengths: Vec::new(), positions: Vec::new(), widths: Vec::new(), word_starts: Vec::new(), rtl: false, continues_line: false };
+    let empty = Line { range: 0..0, rect: [16.0, 8.0, 0.0, 20.0], lengths: Vec::new(), positions: Vec::new(), widths: Vec::new(), word_starts: Vec::new(), rtl: false, continues_line: false, hidden: Vec::new() };
     let g = Geometry::new(&[empty]);
     assert_eq!(g.caret(0), Some([16.0, 8.0, 0.0, 20.0]));
     assert_eq!(g.closest(300.0, 300.0), Some(0));

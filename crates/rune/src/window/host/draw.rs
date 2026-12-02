@@ -291,6 +291,14 @@ impl FrameHost for WindowFrame<'_> {
         // The swap chain still holds a frame the compositor hasn't shown: this one draws when it
         // has room, built from the input that came by then (`slot`).
         #[cfg(target_os = "windows")]
+        if let Some(l) = self.host.win.as_mut() && let Some((gpu, _)) = self.host.gpu.as_ref() && l.native.slot.resize_owed() {
+            if !l.configure_when_ready(gpu, crate::time::now()) { return Gate::Skip; }
+            if !l.surface_ok {
+                l.request_redraw();
+                return Gate::Skip;
+            }
+        }
+        #[cfg(target_os = "windows")]
         if !hidden && let Some(l) = self.host.win.as_mut() && let Some(surface) = l.surface.as_ref() {
             let handle = self.host.native_handle.clone();
             let device = self.host.gpu.as_ref().map(|(gpu, _)| &gpu.device);

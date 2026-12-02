@@ -87,10 +87,15 @@ impl AnyHost for Host {
         let resize_sync = win.and_then(|w| w.native.resize_sync.deadline());
         #[cfg(not(target_os = "windows"))]
         let resize_sync = None;
+        #[cfg(target_os = "windows")]
+        let resize_owed = win.and_then(|w| w.native.slot.resize_deadline());
+        #[cfg(not(target_os = "windows"))]
+        let resize_owed = None;
         runtime.into_iter()
             .chain(handover)
             .chain(covered_draw)
             .chain(resize_sync)
+            .chain(resize_owed)
             .chain(win.and_then(|w| w.first_frame.deadline().map(|(retry, _)| retry)))
             .chain(win.and_then(|w| w.first_frame.ready_deadline()))
             .chain(win.and_then(|w| w.first_frame.check_at()))
@@ -359,6 +364,12 @@ impl Host {
                     w.native.damage.reset();
                     w.request_redraw();
                 }
+            }
+            if let (Some(w), Some((gpu, _))) = (&mut self.win, &self.gpu)
+                && w.native.slot.resize_deadline().is_some_and(|due| due <= now)
+                && w.configure_when_ready(gpu, now)
+            {
+                w.request_redraw();
             }
         }
         #[cfg(any(target_os = "windows", target_os = "linux"))]

@@ -166,6 +166,16 @@ pub(crate) fn frame_take(window: &winit::window::Window, take: Take) {
     frame_line(window_id(window), what);
 }
 
+pub(crate) fn frame_resize(window: &winit::window::Window, now: bool) {
+    if !on() { return; }
+    frame_line(window_id(window), if now { "resized: swap chain configured" } else { "resized while its frame is on the gpu: the next frame configures the swap chain" });
+}
+
+pub(crate) fn frame_resized_late(window: &winit::window::Window) {
+    if !on() { return; }
+    frame_line(window_id(window), "swap chain configured to the size it waited with");
+}
+
 fn gpu_line(hwnd: usize, what: &str) {
     let now = crate::time::now();
     eprintln!("rune-gpu {hwnd:#x} t={:.3}s {what}", now.saturating_duration_since(origin()).as_secs_f64());

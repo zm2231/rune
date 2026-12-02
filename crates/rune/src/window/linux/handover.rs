@@ -548,7 +548,7 @@ fn count_drift(gpu: Arc<Gpu>, readback: Readback) {
     let spawned = std::thread::Builder::new().name("rune-drift".into()).spawn(move || {
         let slice = readback.buffer.slice(..);
         slice.map_async(wgpu::MapMode::Read, |_| {});
-        if rune_gpu::health::poll(&gpu.device, wgpu::PollType::wait_indefinitely()).is_err() { return; }
+        if rune_gpu::health::wait_for_queue(&gpu.device, &gpu.queue).is_err() { return; }
         let (width, height) = readback.size;
         let Ok(gpu_px) = slice.get_mapped_range() else { return };
         crate::render::cpu_boot::drift(crate::render::cpu_boot::Pixels::bgra(&readback.cpu, width, height, width as usize * 4), crate::render::cpu_boot::Pixels::bgra(&gpu_px, width, height, readback.row as usize));

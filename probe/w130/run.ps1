@@ -1,6 +1,6 @@
 # W130: second-window show on WARP. Run in the rune repo root, checked out at the commit under test.
 # Put observe.cs next to this script. Usage: .\run.ps1 -Out C:\w130\<label> [-Runs 2]
-param([Parameter(Mandatory)][string]$Out, [int]$Runs = 2)
+param([Parameter(Mandatory)][string]$Out, [int]$Runs = 2, [string[]]$Only = @())
 $ErrorActionPreference = 'Stop'
 New-Item -ItemType Directory -Force $Out | Out-Null
 Add-Type -Path "$PSScriptRoot\observe.cs" -ReferencedAssemblies System.Drawing
@@ -9,6 +9,7 @@ cargo build -p lab
 $exe = (Resolve-Path target\debug\lab.exe).Path
 $modes = @(
   @{ name = 'default';      env = @{};                                             secs = 12; resize = 0 },
+  @{ name = 'default-rsz';  env = @{};                                             secs = 12; resize = 4.5 },
   @{ name = 'gpufirst';     env = @{ RUNE_CPU_FIRST = '0' };                       secs = 14; resize = 0 },
   @{ name = 'gpufirst-rsz'; env = @{ RUNE_CPU_FIRST = '0' };                       secs = 14; resize = 4.5 },
   @{ name = 'reshow';       env = @{ LAB_RESHOW_AT = '15' };                       secs = 20; resize = 0 },
@@ -16,6 +17,7 @@ $modes = @(
   @{ name = 'reopen';       env = @{ LAB_REOPEN_AT = '15' };                       secs = 20; resize = 0 }
 )
 foreach ($r in 1..$Runs) { foreach ($m in $modes) {
+  if ($Only.Count -gt 0 -and $Only -notcontains $m.name) { continue }
   $tag = "$($m.name)-$r"
   Get-ChildItem env: | Where-Object { $_.Name -match '^(RUNE_|WGPU_|LAB_)' } | ForEach-Object { Remove-Item "env:$($_.Name)" }
   $env:RUNE_CLOAK_LOG = '1'; $env:LAB_TIMINGS = '1'; $env:LAB_SECOND = 'glow'

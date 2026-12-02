@@ -24,7 +24,7 @@ public static class W130Observer {
   [DllImport("user32.dll")] static extern bool SetProcessDPIAware();
   [DllImport("dwmapi.dll")] static extern int DwmGetWindowAttribute(IntPtr h, int a, out int v, int n);
 
-  const uint NOSIZE = 0x1, NOZORDER = 0x4, NOACTIVATE = 0x10;
+  const uint NOSIZE = 0x1, NOZORDER = 0x4, NOACTIVATE = 0x10, ASYNC = 0x4000;
   // Main window: mostly off screen to the left, so it never covers the second window.
   const int MAIN_X = -1200, MAIN_Y = 0;
   // Second window, and where the resize moves its top-left (growing it by the difference, so the
@@ -111,8 +111,8 @@ public static class W130Observer {
         }
         if (!resized && t >= resizeAt && handles[1] != IntPtr.Zero) {
           RECT wr; GetWindowRect(handles[1], out wr);
-          SetWindowPos(handles[1], IntPtr.Zero, GROWN_X, GROWN_Y, wr.R - wr.L + (wr.L - GROWN_X), wr.B - wr.T + (wr.T - GROWN_Y), NOZORDER | NOACTIVATE);
-          o.WriteLine("{0:F3}s resized [Rune Lab 2] up and left by ({1},{2})", (DateTime.Now - start).TotalSeconds, wr.L - GROWN_X, wr.T - GROWN_Y);
+          SetWindowPos(handles[1], IntPtr.Zero, GROWN_X, GROWN_Y, wr.R - wr.L + (wr.L - GROWN_X), wr.B - wr.T + (wr.T - GROWN_Y), NOZORDER | NOACTIVATE | ASYNC);
+          o.WriteLine("{0:F3}s resize posted to [Rune Lab 2], up and left by ({1},{2})", (DateTime.Now - start).TotalSeconds, wr.L - GROWN_X, wr.T - GROWN_Y);
           resized = true;
           last[1] = null;
         }

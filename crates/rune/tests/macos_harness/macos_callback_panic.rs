@@ -10,6 +10,7 @@ mod mac {
     use std::ffi::c_void;
     use std::io::Read;
     use std::os::unix::process::ExitStatusExt;
+    use std::path::PathBuf;
     use std::process::{Command, Stdio};
     use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
     use std::time::Duration;
@@ -105,8 +106,29 @@ mod mac {
         }
     }
 
-    fn run_child(case: &str, extra_env: &[(&str, &str)]) -> (std::process::ExitStatus, String) {
-        let mut cmd = Command::new(std::env::current_exe().unwrap());
+    struct ChildExe { dir: PathBuf, exe: PathBuf }
+
+    impl ChildExe {
+        fn new() -> Self {
+            let built = std::env::current_exe().expect("current_exe");
+            let dir = std::env::temp_dir().join(format!("rune-macos-callback-panic-{}", std::process::id()));
+            std::fs::create_dir_all(&dir).expect("create the child's folder");
+            let exe = dir.join(built.file_name().expect("executable name"));
+            std::fs::hard_link(&built, &exe)
+                .or_else(|_| std::fs::copy(&built, &exe).map(drop))
+                .expect("place the child executable in its own folder");
+            Self { dir, exe }
+        }
+    }
+
+    impl Drop for ChildExe {
+        fn drop(&mut self) {
+            std::fs::remove_dir_all(&self.dir).ok();
+        }
+    }
+
+    fn run_child(exe: &ChildExe, case: &str, extra_env: &[(&str, &str)]) -> (std::process::ExitStatus, String) {
+        let mut cmd = Command::new(&exe.exe);
         cmd.env_remove("RUNE_HARNESS_SUITE").env(CASE, case).env("RUST_BACKTRACE", "0").stdout(Stdio::piped()).stderr(Stdio::piped());
         for &(k, v) in extra_env {
             cmd.env(k, v);
@@ -141,6 +163,7 @@ mod mac {
                 println!(
                     "macos_callback_panic: skipped ({case}'s NSApplication waited {CHILD_DEADLINE:?} for the WindowServer to answer its first connection)\n{stack}"
                 );
+                std::fs::remove_dir_all(&exe.dir).ok();
                 std::process::exit(0);
             }
             panic!("{case}: child still running after {CHILD_DEADLINE:?}; its output:\n{log}\nsample of the child:\n{stack}");
@@ -171,25 +194,26 @@ mod mac {
             println!("macos_callback_panic: skipped, no window server session (no one is logged in to this Mac)");
             return;
         }
-        let (status, log) = run_child("probe_nested_tracking", &[]);
+        let exe = ChildExe::new();
+        let (status, log) = run_child(&exe, "probe_nested_tracking", &[]);
         assert!(status.success(), "probe_nested_tracking failed: {status:?}\n{log}");
 
-        let (status, log) = run_child("resumed_uncaught", &[]);
+        let (status, log) = run_child(&exe, "resumed_uncaught", &[]);
         assert_eq!(status.signal(), None, "resumed_uncaught must not abort with signal: {status:?}\n{log}");
         assert_eq!(status.code(), Some(101), "resumed_uncaught must exit 101: {status:?}\n{log}");
         assert!(log.contains("boom-from-resumed"), "original message missing: {log}");
         assert!(!log.contains("FAST_EXIT_RAN"), "fast_exit must not run on panic: {log}");
 
-        let (status, log) = run_child("resumed_caught", &[]);
+        let (status, log) = run_child(&exe, "resumed_caught", &[]);
         assert!(status.success(), "resumed_caught failed: {status:?}\n{log}");
 
-        let (status, log) = run_child("resumed_after_launch_caught", &[("RUNE_WINDOW_AFTER_LAUNCH", "1")]);
+        let (status, log) = run_child(&exe, "resumed_after_launch_caught", &[("RUNE_WINDOW_AFTER_LAUNCH", "1")]);
         assert!(status.success(), "resumed_after_launch_caught failed: {status:?}\n{log}");
 
-        let (status, log) = run_child("user_event_caught", &[]);
+        let (status, log) = run_child(&exe, "user_event_caught", &[]);
         assert!(status.success(), "user_event_caught failed: {status:?}\n{log}");
 
-        let (status, log) = run_child("user_event_uncaught", &[]);
+        let (status, log) = run_child(&exe, "user_event_uncaught", &[]);
         assert_eq!(status.signal(), None, "user_event_uncaught must not abort with signal: {status:?}\n{log}");
         assert_eq!(status.code(), Some(101), "user_event_uncaught must exit 101: {status:?}\n{log}");
         assert!(log.contains("boom-from-user-event"), "original message missing: {log}");
@@ -197,7 +221,7 @@ mod mac {
         assert!(!log.contains("CLOSE_RAN"), "on_close must not run on panic: {log}");
         assert!(!log.contains("FAST_EXIT_RAN"), "fast_exit must not run on panic: {log}");
 
-        let (status, log) = run_child("nested_tracking_panic", &[]);
+        let (status, log) = run_child(&exe, "nested_tracking_panic", &[]);
         assert_eq!(status.code(), Some(101), "nested_tracking_panic must still end as panic (101): {status:?}\n{log}");
         assert!(
             log.contains("panic inside macOS nested run-loop mode NSEventTrackingRunLoopMode cannot unwind out of run()"),

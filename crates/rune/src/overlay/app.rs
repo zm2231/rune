@@ -543,6 +543,8 @@ impl<T: 'static> Overlay<T> {
     }
 
     pub(super) fn wake_deadline(&self) -> Option<Instant> { self.core.wake_deadline(self.rt.core()) }
+    #[cfg(test)]
+    pub(super) fn frame_wake(&self) -> Option<Instant> { self.core.frame_wake(self.rt.core()) }
     pub(super) fn connect(&mut self, wake: Waker, frame_wake: Waker, slot_wake: Waker, gpu: Rc<RefCell<crate::render::gpu::pool::GpuPool>>) {
         with_app!(self, |core, app| core.connect(&mut app, wake, frame_wake, slot_wake, gpu))
     }

@@ -51,7 +51,9 @@ pub(crate) use pacing::{HiddenPace, TimerFrame, acquire, timer_deadline_core};
 pub(crate) use pacing::{poll_timer_deadline_core, timer_wants_frame_core};
 pub(crate) use pacing::{Missed, TIMER_FRAME};
 #[cfg(target_os = "windows")]
-pub(crate) use pacing::{motion_wake_wall_core, poll_wake_wall_core};
+pub(crate) use pacing::poll_wake_wall_core;
+#[cfg(all(any(test, target_os = "windows", target_os = "macos"), not(any(target_arch = "wasm32", target_os = "ios"))))]
+pub(crate) use pacing::motion_wake_wall_core;
 #[cfg(all(test, not(any(target_arch = "wasm32", target_os = "ios"))))]
 pub(crate) use pacing::{
     HIDDEN_REFRESH, OCCLUDED_MAX, OCCLUDED_RETRY, TIMEOUT_RETRY, TIMER_FRAME_STALL, timer_deadline,

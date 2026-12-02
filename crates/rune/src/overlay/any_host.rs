@@ -49,6 +49,11 @@ impl OverlayCore {
         frame::timer_deadline(rt, self.awaiting_layer_frame())
     }
 
+    #[cfg(any(test, target_os = "macos"))]
+    pub(super) fn frame_wake(&self, rt: &RuntimeCore) -> Option<Instant> {
+        crate::window::motion_wake_wall_core(rt).filter(|&at| self.wake_deadline(rt) == Some(at))
+    }
+
     pub(super) fn wake_deadline(&self, rt: &RuntimeCore) -> Option<Instant> {
         if self.gpu_loss_failed() { return None; }
         // A running display link consumes due runtime timers. Keep the independent
@@ -147,6 +152,11 @@ impl AnyHost for OverlayHost {
 
     fn wake_deadline(&self) -> Option<Instant> {
         self.core.wake_deadline(self.app.rt())
+    }
+
+    #[cfg(target_os = "macos")]
+    fn frame_wake(&self) -> Option<Instant> {
+        self.core.frame_wake(self.app.rt())
     }
 
     fn turn_ends(&mut self, _event_loop: &ActiveEventLoop, now: Instant) {
@@ -582,3 +592,7 @@ impl PendingOverlay for OverlayHost {
         self.core.gpu_loss_latch.clone()
     }
 }
+
+#[cfg(test)]
+#[path = "frame_wake_tests.rs"]
+mod frame_wake_tests;

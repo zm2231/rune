@@ -107,6 +107,11 @@ impl AnyHost for Host {
             .min()
     }
 
+    #[cfg(target_os = "macos")]
+    fn frame_wake(&self) -> Option<Instant> {
+        crate::window::motion_wake_wall_core(self.app.rt()).filter(|&at| self.wake_deadline() == Some(at))
+    }
+
     fn turn_ends(&mut self, event_loop: &ActiveEventLoop, now: Instant) { self.in_turn(|h| h.turn_ends_in_turn(event_loop, now)) }
 
     // What reaches the app's state runs in its turn scope (`App::turn_scope`).

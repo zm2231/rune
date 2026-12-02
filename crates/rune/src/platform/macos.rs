@@ -24,6 +24,7 @@ mod pointer;
 pub(crate) mod presence;
 mod presentation;
 mod run_loop;
+pub(crate) mod strict_wake;
 mod surface;
 pub(crate) mod traffic_lights;
 pub(crate) mod window_shape;

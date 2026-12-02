@@ -139,6 +139,8 @@ pub(crate) use surface::{
 };
 #[cfg(not(any(target_arch = "wasm32", target_os = "ios")))]
 pub(crate) use surface::HiddenPace;
+#[cfg(all(any(test, target_os = "macos"), not(any(target_arch = "wasm32", target_os = "ios"))))]
+pub(crate) use surface::motion_wake_wall_core;
 #[cfg(not(target_os = "ios"))]
 pub(crate) use surface::Presented;
 pub(crate) use surface::{Missed, TIMER_FRAME, rebuild_renderer_core};
@@ -266,6 +268,8 @@ pub(crate) enum WakeEvent {
 pub(crate) trait AnyHost {
     fn new_events(&mut self, _event_loop: &ActiveEventLoop, _cause: StartCause) {}
     fn wake_deadline(&self) -> Option<Instant> { None }
+    #[cfg(target_os = "macos")]
+    fn frame_wake(&self) -> Option<Instant> { None }
     fn resumed(&mut self, event_loop: &ActiveEventLoop);
     fn user_event(&mut self, event_loop: &ActiveEventLoop, event: WakeEvent);
     fn owns(&self, id: WindowId) -> bool;
@@ -724,6 +728,10 @@ impl ApplicationHandler<WakeEvent> for Windows {
             let deadline = this.hosts.iter().flatten().filter_map(|host| host.wake_deadline()).min();
             event_loop.set_control_flow(if animating { ControlFlow::Poll }
                 else { deadline.map_or(ControlFlow::Wait, |at| ControlFlow::WaitUntil(crate::time::for_winit(at))) });
+            #[cfg(target_os = "macos")]
+            crate::platform::macos::strict_wake::arm(deadline.filter(|&at| {
+                !animating && this.hosts.iter().flatten().any(|host| host.frame_wake() == Some(at))
+            }));
         });
     }
     fn exiting(&mut self, event_loop: &ActiveEventLoop) {

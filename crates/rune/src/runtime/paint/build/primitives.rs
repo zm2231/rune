@@ -42,6 +42,7 @@ pub(super) struct NodePaint<'a> {
     pub(super) primitive_start: usize,
     pub(super) mark: u32,
     pub(super) isolate: bool,
+    pub(super) composited: bool,
     pub(super) in_cache: bool,
     pub(super) skip_paint: bool,
     pub(super) loop_vis: bool,
@@ -95,7 +96,7 @@ impl RuntimeCore {
             i, s, now, pinh, pcold, r, r_exact, raw_edges, shape: (snaps, origin_pt, shape_size),
             radii, w, h, sc, o, effective_opacity, base_opacity, draw, m, clip, hit_clip, fade, fade_origin,
             vp, pressed, press_to, loop_value, blur_hole, effect_emitted, cover, scale_motion, scale_lands_at_one,
-            snap_rest, next, default_ring, primitive_start, mark, isolate, in_cache, skip_paint,
+            snap_rest, next, default_ring, primitive_start, mark, isolate, composited, in_cache, skip_paint,
             loop_vis, gliding, pos_gliding, unscaled, un_snapped_offset, turn_index, direct_shape_turn, caret, video_clock, sel_ranges, mark_ranges,
             video_signature, glyph_count,
         } = node;
@@ -338,7 +339,7 @@ impl RuntimeCore {
         // together as a layer at that opacity would (CSS `opacity`), not one through the other.
         let flat = layered && o < 1.0 && base[3] >= 1.0 && n.vis.gradient.is_some();
         if let Some(rune_motion::LoopKind::Dots(dots)) = n.looping.as_ref().map(|l| l.kind) {
-            let flat = !isolate && !in_cache && !skip_paint && n.vis.layer_opacity == 1.0 && n.vis.paint_alpha == 1.0 && !turned && cover.is_none() && fade == [0.0; 4];
+            let flat = !composited && !in_cache && !skip_paint && n.vis.layer_opacity == 1.0 && n.vis.paint_alpha == 1.0 && !turned && cover.is_none() && fade == [0.0; 4];
             let stepped = !isolate && !in_cache && !skip_paint && loop_vis && base_opacity >= 1.0 / 255.0 && pinh.paint_opacity > 0.0
                 && n.vis.layer_opacity == 1.0 && n.vis.paint_alpha == 1.0 && !turned && cover.is_none();
             let (id, rect) = (n.id, [r[0], r[1], w, h]);

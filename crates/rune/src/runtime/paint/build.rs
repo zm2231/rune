@@ -136,7 +136,7 @@ impl RuntimeCore {
             } else {
                 1.0
             };
-            if let Some(len) = self.keep_or_paint(i, &pinh, pcold_buf.as_ref(), &mut glyph_count) {
+            if let Some(len) = self.keep_or_paint(i, &pinh, pcold_buf.as_ref(), !layers.is_empty() || pcold_buf.as_ref().unwrap_or_else(|| self.paint.inh_cold_of(&pinh)).rounded.is_some(), &mut glyph_count) {
                 skip_to = paint_index + len;
                 if self.frame.live.visible() && !self.reduced_motion {
                     for c in 0..self.paint.keep.cycles.carried.len() {
@@ -766,7 +766,7 @@ impl RuntimeCore {
                     m, clip, hit_clip, fade, fade_origin, vp, pressed, press_to, loop_value, blur_hole,
                     effect_emitted, cover, scale_motion, scale_lands_at_one,
                     snap_rest: snap_rest.as_ref(),
-                    next, default_ring, primitive_start, mark, isolate, in_cache, skip_paint,
+                    next, default_ring, primitive_start, mark, isolate, composited: !layers.is_empty() || rounded.is_some(), in_cache, skip_paint,
                     loop_vis, gliding, pos_gliding, unscaled, un_snapped_offset, turn_index, direct_shape_turn,
                     // An inactive window's field keeps its focus and its IME area but draws no
                     // caret, as a native field and a browser's: keys go to another window.

@@ -627,7 +627,7 @@ pub(super) fn submit_and_present_window(
     #[cfg(target_os = "windows")]
     if matches!(l.native.mode, handover::SurfaceMode::Rebinding { .. })
         && idle_wait.wait_live(
-            || rune_gpu::health::poll(&gpu.device, wgpu::PollType::wait_indefinitely()),
+            || rune_gpu::health::wait_for_queue(&gpu.device, &gpu.queue),
             || gpu.is_lost(),
         )
         && let handover::SurfaceMode::Rebinding { handover } = std::mem::take(&mut l.native.mode)
@@ -640,7 +640,7 @@ pub(super) fn submit_and_present_window(
     #[cfg(target_os = "windows")]
     let drag_exit_completed = if l.native.resize_sync.is_leaving() {
         Some(idle_wait.wait_live(
-            || rune_gpu::health::poll(&gpu.device, wgpu::PollType::wait_indefinitely()),
+            || rune_gpu::health::wait_for_queue(&gpu.device, &gpu.queue),
             || gpu.is_lost(),
         ))
     } else {
@@ -668,7 +668,7 @@ pub(super) fn submit_and_present_window(
             crate::window::surface::max_surface_dim(Some(gpu)),
         )
     } && idle_wait.wait_live(
-        || rune_gpu::health::poll(&gpu.device, wgpu::PollType::wait_indefinitely()),
+        || rune_gpu::health::wait_for_queue(&gpu.device, &gpu.queue),
         || gpu.is_lost(),
     ) {
         l.native.cloak.lift(&l.window, host.native_handle.is_concealed());
@@ -705,7 +705,7 @@ pub(super) fn submit_and_present_window(
     crate::time::now()
 }
 
-/// Per-frame memo of a synchronous `PollType::wait_indefinitely()` drain after submit/present so
+/// Per-frame memo of a synchronous wait for the queue (`wait_for_queue`) after submit/present so
 /// sequential post-present gates poll the device at most once in the same frame.
 #[cfg(any(target_os = "windows", test))]
 #[derive(Default)]
@@ -717,7 +717,7 @@ pub(super) struct FrameIdleWait {
 impl FrameIdleWait {
     pub(super) fn wait_live(
         &mut self,
-        poll: impl FnOnce() -> Result<wgpu::PollStatus, rune_gpu::health::PollFailed>,
+        poll: impl FnOnce() -> Result<(), rune_gpu::health::PollFailed>,
         is_lost: impl FnOnce() -> bool,
     ) -> bool {
         let ok = *self.polled_ok.get_or_insert_with(|| should_commit_rebind(&poll(), false));
@@ -729,7 +729,7 @@ impl FrameIdleWait {
 /// may be committed over the window's previous content.
 #[cfg(any(target_os = "windows", test))]
 pub(super) fn should_commit_rebind(
-    polled: &Result<wgpu::PollStatus, rune_gpu::health::PollFailed>,
+    polled: &Result<(), rune_gpu::health::PollFailed>,
     lost: bool,
 ) -> bool {
     polled.is_ok() && !lost

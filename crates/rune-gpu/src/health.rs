@@ -37,7 +37,9 @@ impl ErrorLog {
     }
 }
 
-pub use rune_staging::health::{PollFailed, poll, removed};
+pub use rune_staging::health::{PollFailed, map_read, poll, removed};
+#[cfg(not(target_arch = "wasm32"))]
+pub use rune_staging::health::{wait_for, wait_for_queue, wait_for_submission};
 
 /// `removed` for one device, cheap enough to ask every frame: `removed` costs about 200 ns a
 /// call on D3D12 (`GetDeviceRemovedReason` is most of it), while this reads a fence of its own,

@@ -499,7 +499,7 @@ fn lost_device_during_present_keeps_retry_count_backs_off_and_gives_up_after_sur
 
 #[test]
 fn rebinding_does_not_commit_when_poll_fails_or_device_is_lost() {
-    let ok = Ok(wgpu::PollStatus::Poll);
+    let ok = Ok(());
     let lost = Err(rune_gpu::health::PollFailed::Lost);
     assert!(should_commit_rebind(&ok, false));
     assert!(!should_commit_rebind(&ok, true), "must not commit a rebinding swap chain on a lost device");

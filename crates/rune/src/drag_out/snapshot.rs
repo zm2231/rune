@@ -130,7 +130,7 @@ pub(crate) fn snapshot(gpu: &crate::render::Gpu, renderer: &crate::render::Rende
     readback.copy_from_origin(&mut enc, &texture, wgpu::Origin3d { x, y, z: 0 });
     gpu.queue.submit([enc.finish()]);
     readback.buffer().slice(..).map_async(wgpu::MapMode::Read, |_| {});
-    rune_gpu::health::poll(&gpu.device, wgpu::PollType::wait_indefinitely()).ok()?;
+    rune_gpu::health::wait_for_queue(&gpu.device, &gpu.queue).ok()?;
     let mut rgba = readback.try_take_mapped()?;
     to_straight_rgba(&mut rgba, bgra, format.is_srgb());
     let mut image = DragImage::rgba(w, h, &rgba)?.size(w as f32 / scale, h as f32 / scale);

@@ -89,7 +89,7 @@ fn frame_idle_wait_polls_device_at_most_once_across_all_four_gates() {
         wait.wait_live(
             || {
                 polls.set(polls.get() + 1);
-                Ok(wgpu::PollStatus::QueueEmpty)
+                Ok(())
             },
             || lost,
         )

@@ -328,7 +328,7 @@ pub(crate) fn park(gpu: Gpu, mut renderer: Renderer, linger: Duration) {
     if gpu.is_lost() || SLOT.is_stopped() { return; }
     renderer.clear_for_park();
     gpu.queue.submit(std::iter::empty());
-    rune_gpu::health::poll(&gpu.device, wgpu::PollType::wait_indefinitely()).ok();
+    rune_gpu::health::wait_for_queue(&gpu.device, &gpu.queue).ok();
     let Some(renderer) = renderer.into_warm() else { return };
     SLOT.park(&SLOT, Warmed::new(gpu, renderer, None), linger);
 }
@@ -394,7 +394,7 @@ fn make_owned(features: wgpu::Features, owner: Option<Arc<GpuLossLatch>>) -> Opt
         }
         return None;
     }
-    rune_gpu::health::poll(&gpu.device, wgpu::PollType::wait_indefinitely()).ok();
+    rune_gpu::health::wait_for_queue(&gpu.device, &gpu.queue).ok();
     if let Some(owner) = &owner
         && (gpu.sample_removal() || gpu.is_lost() || owner.is_failed())
     {

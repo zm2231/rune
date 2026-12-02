@@ -246,7 +246,7 @@ impl Renderer {
             // then) would abort the process. A failed map shows as `get_mapped_range`'s error.
             let slice = buffer.slice(..);
             slice.map_async(wgpu::MapMode::Read, |_| {});
-            rune_gpu::health::poll(device, wgpu::PollType::wait_indefinitely()).expect("poll");
+            rune_gpu::health::wait_for_queue(device, queue).expect("poll");
             let out = slice.get_mapped_range().expect("mapped").to_vec();
             buffer.unmap();
             out

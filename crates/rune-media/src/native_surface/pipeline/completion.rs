@@ -454,12 +454,9 @@ impl ReadWorker<(wgpu::SubmissionIndex, OnRead)> {
         timeout: Duration,
     ) -> std::io::Result<Self> {
         Self::spawn(name, move |(submission, f): (wgpu::SubmissionIndex, OnRead)| {
-            let done = rune_gpu::health::poll(
-                &device,
-                wgpu::PollType::Wait { submission_index: Some(submission), timeout: Some(timeout) },
-            );
+            let done = rune_gpu::health::wait_for_submission(&device, submission, timeout);
             let lost = matches!(done, Err(rune_gpu::health::PollFailed::Lost));
-            f(done.map(|_| ()).map_err(|e| format!("wait for the dmabuf copy: {e}")));
+            f(done.map_err(|e| format!("wait for the dmabuf copy: {e}")));
             if lost { ControlFlow::Break(()) } else { ControlFlow::Continue(()) }
         })
     }

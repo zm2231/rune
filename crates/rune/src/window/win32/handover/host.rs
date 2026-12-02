@@ -329,7 +329,7 @@ impl Host {
         // A thread waits for the GPU and wakes the loop, which commits (`hand_over_if_done`).
         let (waiting, handle) = (gpu.clone(), self.native_handle.clone());
         let spawned = std::thread::Builder::new().name("rune-gpu-wait".into()).spawn(move || {
-            rune_gpu::health::poll(&waiting.device, wgpu::PollType::wait_indefinitely()).ok();
+            rune_gpu::health::wait_for_queue(&waiting.device, &waiting.queue).ok();
             handle.send(WakeEvent::GpuReady);
         });
         if let Err(error) = spawned { eprintln!("rune: could not wait for the GPU's frame: {error}"); }

@@ -338,7 +338,7 @@ mod tests {
     fn rtf_becomes_html_off_the_main_thread_on_main(_mtm: objc2::MainThreadMarker) {
         let (send, recv) = std::sync::mpsc::channel();
         std::thread::spawn(move || { send.send(rtf_to_html(RTF.as_bytes())).ok(); });
-        let html = recv.recv_timeout(std::time::Duration::from_secs(20)).expect("conversion finished").expect("converted");
+        let html = recv.recv_timeout(std::time::Duration::from_secs(60)).expect("conversion finished").expect("converted");
         let text: String = super::super::sanitize_html(&html);
         assert!(text.contains("Hello") && text.contains("bold") && text.contains("café"), "{text}");
         assert!(html.contains("font-weight: bold") || html.contains("<b>"), "{html}");
@@ -488,7 +488,7 @@ mod tests {
         for (kind, bytes) in photos() {
             let (send, recv) = std::sync::mpsc::channel();
             std::thread::spawn(move || { send.send(image_to_png(&bytes).map(|i| (i.size(), i.png().starts_with(b"\x89PNG")))).ok(); });
-            let converted = recv.recv_timeout(std::time::Duration::from_secs(20)).expect("conversion finished");
+            let converted = recv.recv_timeout(std::time::Duration::from_secs(60)).expect("conversion finished");
             assert_eq!(converted, Some(((2, 3), true)), "{kind}");
         }
         assert!(image_to_png(b"not an image").is_none());

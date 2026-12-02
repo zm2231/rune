@@ -13,6 +13,7 @@ use crate::text::TextFlow;
 
 mod long_field;
 mod runs;
+mod unread;
 
 pub(crate) use runs::Line;
 pub(super) use runs::{byte_at, lines};
@@ -45,7 +46,8 @@ impl RuntimeCore {
             for (k, l) in lines.iter().enumerate() {
                 let id = line_id(n.id, k);
                 let mut run = AkNode::new(Role::TextRun);
-                run.set_value(content.get(l.range.clone()).unwrap_or_default());
+                let (value, lengths) = unread::read(l, &content, &spec.cold.uncopied);
+                run.set_value(value);
                 run.set_text_direction(if l.rtl { TextDirection::RightToLeft } else { TextDirection::LeftToRight });
                 if l.continues_line && k > 0 {
                     run.set_previous_on_line(line_id(n.id, k - 1));
@@ -57,7 +59,7 @@ impl RuntimeCore {
                     x0: round(l.rect[0] + w.shift[0]), y0: round(l.rect[1] + w.shift[1]),
                     x1: round(l.rect[0] + l.rect[2] + w.shift[0]), y1: round(l.rect[1] + l.rect[3] + w.shift[1]),
                 });
-                run.set_character_lengths(l.lengths.clone());
+                run.set_character_lengths(lengths);
                 run.set_character_positions(l.positions.clone());
                 run.set_character_widths(l.widths.clone());
                 run.set_word_starts(l.word_starts.clone());
@@ -252,13 +254,18 @@ impl RuntimeCore {
             return None;
         }
         let (origin, px) = self.a11y_text_origin(i, spec, layout);
-        let lines = lines(layout, &content, px, origin);
+        let mut lines = lines(layout, &content, px, origin);
         // `line_id` holds up to `LINK_BASE - 2` (`32,766`) runs per node; if a block exceeds that
         // or its runs don't cover `content`, publish its whole value/label without `TextRun`s.
         if lines.len() > (LINK_BASE as usize - 2)
             || lines.iter().map(|l| l.range.len()).sum::<usize>() != content.len()
         {
             return None;
+        }
+        if n.input.is_none() {
+            for l in &mut lines {
+                unread::fold(l, &spec.cold.uncopied);
+            }
         }
         Some((content, lines))
     }

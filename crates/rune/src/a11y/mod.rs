@@ -34,6 +34,8 @@ pub(crate) mod text;
 pub(crate) mod tree;
 #[cfg(test)]
 mod tree_tests;
+#[cfg(test)]
+mod unread_tests;
 
 #[cfg(all(feature = "accessibility", target_os = "macos"))]
 mod macos;

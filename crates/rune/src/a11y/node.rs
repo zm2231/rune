@@ -244,8 +244,8 @@ impl RuntimeCore {
         // A secret's text never reaches the tree; its label must describe it instead.
         match (text, role) {
             (Some(_), _) if secure => {}
-            (Some(t), Role::Label) => node.set_value(t.source_text()),
-            (Some(t), _) if label.is_none() => node.set_label(t.source_text()),
+            (Some(t), Role::Label) => node.set_value(t.read_text()),
+            (Some(t), _) if label.is_none() => node.set_label(t.read_text()),
             _ => {}
         }
         if label.is_none() && text.is_none() && roles::named_from_content(role) {
@@ -255,7 +255,8 @@ impl RuntimeCore {
         let described = related(more.and_then(|m| m.described_by.as_deref()));
         // A tooltip describes the element unless it only repeats its name, or shows only while
         // the text is cut short and it isn't.
-        let name = label.or(text.filter(|_| !secure).map(|t| t.source_text()));
+        let read = text.filter(|_| !secure).map(|t| t.read_text());
+        let name = label.or(read.as_deref());
         let help = n.help.as_deref()
             .filter(|_| !n.help_cut || n.text_cut(self.env.scale))
             .filter(|h| name.is_none_or(|name| !h.trim().starts_with(name.trim())))
@@ -579,7 +580,7 @@ impl RuntimeCore {
         let n = &self.tree.nodes[j];
         if n.is_secure() { return String::new(); }
         n.label.as_deref().filter(|l| !l.trim().is_empty()).map(str::to_owned)
-            .or_else(|| n.text.as_deref().filter(|_| n.input.is_none()).map(|t| t.source_text().trim().to_owned()))
+            .or_else(|| n.text.as_deref().filter(|_| n.input.is_none()).map(|t| t.read_text().trim().to_owned()))
             .unwrap_or_else(|| self.a11y_content_name(j))
     }
 
@@ -604,7 +605,7 @@ impl RuntimeCore {
                 push_words(&mut out, l);
                 skip = Some(j);
             } else if let Some(t) = n.text.as_deref().filter(|_| n.input.is_none()) {
-                push_words(&mut out, t.source_text());
+                push_words(&mut out, &t.read_text());
             }
             if out.len() >= NAME_MAX { break; }
             j += 1;

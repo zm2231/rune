@@ -470,6 +470,14 @@ impl TextSpec {
         Some(out)
     }
 
+    /// The text assistive technology reads, as copying takes it.
+    pub(crate) fn read_text(&self) -> std::borrow::Cow<'_, str> {
+        if self.redacted || self.cold.uncopied.is_empty() {
+            return std::borrow::Cow::Borrowed(self.source_text());
+        }
+        self.copy_slice(0, self.content.len() as u32).map_or(std::borrow::Cow::Borrowed(self.source_text()), std::borrow::Cow::Owned)
+    }
+
     /// Masks `self.content` in place and zeroizes the plain string (for layout of a hidden
     /// secure label or an exiting revealed one).
     pub(crate) fn conceal(&mut self) {

@@ -114,10 +114,7 @@ impl PointerState {
     /// rects replace it. The arrow once the pointer is off the hit area.
     fn reapply_cursor(&self, panel: &NSPanel) {
         let Some(cursor) = self.cursor.get() else { return };
-        let pointer = NSEvent::mouseLocation();
-        let frame = panel.frame();
-        let (x, y) = ((pointer.x - frame.origin.x) as f32, (frame.origin.y + frame.size.height - pointer.y) as f32);
-        let inside = x >= 0.0 && y >= 0.0 && x < frame.size.width as f32 && y < frame.size.height as f32;
+        let ((x, y), inside) = local(panel, NSEvent::mouseLocation());
         if inside && self.hit(x, y) { set_ns_cursor(cursor); }
         else { self.cursor.set(None); set_ns_cursor(crate::el::Cursor::Default); }
     }
@@ -160,9 +157,7 @@ impl PointerState {
         let pointer = NSEvent::mouseLocation();
         // SAFETY: class property read on `NSEvent` on AppKit's main thread; returns a bitmask (`usize`).
         let buttons: usize = unsafe { msg_send![NSEvent::class(), pressedMouseButtons] };
-        let frame = panel.frame();
-        let (x, y) = ((pointer.x - frame.origin.x) as f32, (frame.origin.y + frame.size.height - pointer.y) as f32);
-        let inside = x >= 0.0 && y >= 0.0 && x < frame.size.width as f32 && y < frame.size.height as f32;
+        let ((x, y), inside) = local(panel, pointer);
         let display_changed = self.follow.get() && MainThreadMarker::new().is_some_and(|mtm| {
             NSScreen::screens(mtm).iter().find(|s| contains_pointer(s, pointer))
                 .is_some_and(|s| self.display.replace(Some(screen_id(&s))) != Some(screen_id(&s)))
@@ -175,6 +170,12 @@ impl PointerState {
         }
         if moved && let Some(wake) = wake { wake(); }
     }
+}
+
+fn local(panel: &NSPanel, pointer: NSPoint) -> ((f32, f32), bool) {
+    let frame = panel.frame();
+    let (x, y) = ((pointer.x - frame.origin.x) as f32, (frame.origin.y + frame.size.height - pointer.y) as f32);
+    ((x, y), x >= 0.0 && y >= 0.0 && x < frame.size.width as f32 && y < frame.size.height as f32)
 }
 
 pub(super) struct MouseMonitors { tokens: Vec<Retained<NSObject>> }
@@ -221,6 +222,10 @@ impl Panel {
         if visible && self.pointer.wanted() && !(poll && self.poll_pointer(now)) { self.pointer.observe(&self.panel, None); }
         self.pointer.sync_poll(visible, now);
     }
+    /// Whether the pointer is over the panel now. AppKit reports the pointer leaving a window
+    /// after the fact, so a leave can arrive once the pointer is already back; the pointer
+    /// samples, not that leave, then say where it is.
+    pub fn pointer_over(&self) -> bool { local(&self.panel, NSEvent::mouseLocation()).1 }
     pub fn set_input(&self, input: OverlayInput) {
         self.pointer.input.set(input);
         self.refresh_monitors();

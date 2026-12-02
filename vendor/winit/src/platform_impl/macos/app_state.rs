@@ -176,9 +176,9 @@ impl ApplicationDelegate {
         // leaves its windows as they were ordered in, behind the active app's key window.
         if self.ivars().activate_ignoring_other_apps {
             window_activation_hack(&app);
+            #[allow(deprecated)]
+            app.activateIgnoringOtherApps(true);
         }
-        #[allow(deprecated)]
-        app.activateIgnoringOtherApps(self.ivars().activate_ignoring_other_apps);
 
         // `will_finish_launching` did the rest already.
         if !self.ivars().init_dispatched.get() {

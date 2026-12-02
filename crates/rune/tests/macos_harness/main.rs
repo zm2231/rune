@@ -185,5 +185,6 @@ fn main() {
         },
     ];
 
-    harness_support::dispatch("macos_harness", SUITES);
+    // Each suite starts from the binary's own folder, not `deps` (`ChildExe`).
+    harness_support::dispatch("macos_harness", SUITES, || macos_support::child_exe::ChildExe::new().command());
 }

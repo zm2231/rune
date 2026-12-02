@@ -71,7 +71,9 @@ fn matches_pattern(name: &str, pat: &str, exact: bool) -> bool {
     if exact { name == pat } else { name.contains(pat) }
 }
 
-pub fn dispatch(harness_name: &str, suites: &[Suite]) {
+/// Runs the suites `RUNE_HARNESS_SUITE` or the command line select, each in a child process that
+/// `child` starts this binary as.
+pub fn dispatch(harness_name: &str, suites: &[Suite], child: impl Fn() -> Command) {
     if let Some(requested) = rune::env::var(SUITE_ENV).filter(|s| !s.is_empty()) {
         if let Some(suite) = suites.iter().find(|s| s.name == requested) {
             (suite.run)();
@@ -102,7 +104,6 @@ pub fn dispatch(harness_name: &str, suites: &[Suite]) {
     }
 
     let gui_enabled = std::env::var_os("RUNE_GUI_TESTS").is_some();
-    let exe = std::env::current_exe().expect("current test executable");
     let mut failed = Vec::new();
 
     for suite in selected {
@@ -112,7 +113,7 @@ pub fn dispatch(harness_name: &str, suites: &[Suite]) {
             }
             continue;
         }
-        let status = Command::new(&exe)
+        let status = child()
             .env(SUITE_ENV, suite.name)
             .status()
             .unwrap_or_else(|e| panic!("{harness_name}: failed to spawn suite {}: {e}", suite.name));

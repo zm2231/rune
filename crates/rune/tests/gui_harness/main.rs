@@ -95,5 +95,7 @@ fn main() {
         },
     ];
 
-    harness_support::dispatch("gui_harness", SUITES);
+    harness_support::dispatch("gui_harness", SUITES, || {
+        std::process::Command::new(std::env::current_exe().expect("current test executable"))
+    });
 }

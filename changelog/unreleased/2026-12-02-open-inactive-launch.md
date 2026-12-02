@@ -1,0 +1,1 @@
+- **`rune_mac::launch()` returns whether the app was launched quietly.** It no longer switches the app's activation policy while a quiet launch (`MAC_APP_QUIET`) starts, which didn't keep the app from activating; pass its answer to `App::open_inactive`, which does.

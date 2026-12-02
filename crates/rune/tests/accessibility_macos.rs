@@ -6,6 +6,8 @@
 
 #![allow(unsafe_code)]
 
+mod gui_checks;
+
 #[cfg(not(target_os = "macos"))]
 fn main() {}
 
@@ -144,7 +146,7 @@ mod mac {
                 let tree = read(false);
                 assert_eq!(find(&tree, "count").map(|c| c.value.as_str()), Some("Pressed 1 times"));
             });
-            if run.is_err() { eprintln!("accessibility_macos: failed"); std::process::exit(1); }
+            if let Err(panic) = &run { crate::gui_checks::failed("accessibility_macos", panic.as_ref()) }
             *out.lock().unwrap() = Some(run.is_ok());
             handle.quit();
         });

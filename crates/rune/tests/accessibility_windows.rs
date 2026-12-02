@@ -7,6 +7,8 @@
 
 #![allow(unsafe_code)]
 
+mod gui_checks;
+
 #[cfg(not(target_os = "windows"))]
 fn main() {}
 
@@ -118,7 +120,7 @@ mod win {
                 let count = wait("the label to follow", || all(&uia, hwnd).ok()?.into_iter().find(|f| f.id == "count" && f.name == "Pressed 1 times"));
                 println!("accessibility_windows: {:?}", count.name);
             });
-            if run.is_err() { eprintln!("accessibility_windows: failed"); std::process::exit(1); }
+            if let Err(panic) = &run { crate::gui_checks::failed("accessibility_windows", panic.as_ref()) }
             *out.lock().unwrap() = Some(run.is_ok());
             handle.quit();
         });

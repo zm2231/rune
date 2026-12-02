@@ -3,6 +3,8 @@
 //! running once the main window closes, closing with it. Opens native windows, so it only runs with
 //! RUNE_GUI_TESTS=1 in a logged-in GUI session.
 
+mod gui_checks;
+
 use std::sync::{Mutex, atomic::{AtomicUsize, Ordering}};
 use std::time::Duration;
 use rune::*;
@@ -72,7 +74,7 @@ fn main() {
             assert_eq!(state(&settings, |s| s.label.clone()), "opened", "reopening keeps the state");
             wait("settings ready", || window.is_ready());
         });
-        if run.is_err() { eprintln!("secondary_window: failed"); std::process::exit(1); }
+        if let Err(panic) = &run { crate::gui_checks::failed("secondary_window", panic.as_ref()) }
         *out.lock().unwrap() = Some(run.is_ok());
         // The settings window is open and retained, yet the app ends with its main window.
         main.close();

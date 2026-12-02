@@ -8,6 +8,8 @@
 //! counted Rust heap and the rest, with threads and open files, and `RUNE_SOAK_CENSUS=1` prints
 //! `vmmap -summary` and the `heap` tool's largest classes after the warm-up and at the end.
 
+mod gui_checks;
+
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
@@ -178,7 +180,7 @@ fn main() {
             assert_eq!(starts, 1, "every show draws on the first show's device");
             assert!(end - baseline < ALLOWED_GROWTH_MB, "memory grew {:.0} MB over {} cycles", end - baseline, cycles - WARM_UP);
         });
-        if run.is_err() { eprintln!("overlay_soak: failed"); std::process::exit(1); }
+        if let Err(panic) = &run { crate::gui_checks::failed("overlay_soak", panic.as_ref()) }
         *out.lock().unwrap() = Some(run.is_ok());
         handle.quit();
     });

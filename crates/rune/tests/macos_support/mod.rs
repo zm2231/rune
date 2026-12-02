@@ -43,6 +43,20 @@ pub fn wait(what: &str, f: impl Fn() -> bool) {
     }
 }
 
+/// For a helper app a test starts through [`child_exe::ChildExe`]: ends this process once the
+/// test that started it is gone, however the test ended, including before this runs.
+pub fn exit_with_parent() {
+    let parent: u32 = rune::env::var(child_exe::PARENT)
+        .and_then(|pid| pid.parse().ok())
+        .expect("a helper started through ChildExe::command");
+    std::thread::spawn(move || {
+        while std::os::unix::process::parent_id() == parent {
+            std::thread::sleep(Duration::from_millis(100));
+        }
+        std::process::exit(0)
+    });
+}
+
 pub fn warp((x, y): (f64, f64)) {
     // SAFETY: `CGWarpMouseCursorPosition` takes a plain `NSPoint` by value.
     unsafe {

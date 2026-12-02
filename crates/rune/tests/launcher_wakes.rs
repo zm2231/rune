@@ -4,6 +4,8 @@
 //! latency of both paths. Opens a native panel, so it only runs with RUNE_GUI_TESTS=1 in a
 //! logged-in macOS GUI session.
 
+mod gui_checks;
+
 #[cfg(not(target_os = "macos"))]
 fn main() {}
 
@@ -84,7 +86,7 @@ mod mac {
                 hidden_and_shown_wakes(&handle);
                 reveal_after_update(&handle);
             });
-            if run.is_err() { eprintln!("launcher_wakes: failed"); std::process::exit(1); }
+            if let Err(panic) = &run { crate::gui_checks::failed("launcher_wakes", panic.as_ref()) }
             *out.lock().unwrap() = Some(run.is_ok());
             handle.quit();
         });

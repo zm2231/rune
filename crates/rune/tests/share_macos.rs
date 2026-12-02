@@ -10,6 +10,8 @@
 
 #![allow(unsafe_code)]
 
+mod gui_checks;
+
 #[cfg(not(target_os = "macos"))]
 fn main() {}
 
@@ -273,7 +275,7 @@ mod mac {
                 std::thread::sleep(Duration::from_millis(300));
                 run(&handle);
             });
-            if run.is_err() { eprintln!("share_macos: failed"); std::process::exit(1); }
+            if let Err(panic) = &run { crate::gui_checks::failed("share_macos", panic.as_ref()) }
             handle.quit();
             run.is_ok()
         });

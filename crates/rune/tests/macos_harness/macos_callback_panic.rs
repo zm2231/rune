@@ -112,6 +112,7 @@ mod mac {
         fn new() -> Self {
             let built = std::env::current_exe().expect("current_exe");
             let dir = std::env::temp_dir().join(format!("rune-macos-callback-panic-{}", std::process::id()));
+            std::fs::remove_dir_all(&dir).ok();
             std::fs::create_dir_all(&dir).expect("create the child's folder");
             let exe = dir.join(built.file_name().expect("executable name"));
             std::fs::hard_link(&built, &exe)

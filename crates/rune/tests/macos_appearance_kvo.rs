@@ -8,15 +8,19 @@
 fn main() {}
 
 #[cfg(target_os = "macos")]
+mod macos_support;
+
+#[cfg(target_os = "macos")]
 fn main() { mac::main() }
 
 #[cfg(target_os = "macos")]
 mod mac {
-    use std::{os::unix::process::ExitStatusExt, process::Command, sync::atomic::{AtomicBool, Ordering}, time::Duration};
+    use std::{os::unix::process::ExitStatusExt, sync::atomic::{AtomicBool, Ordering}, time::Duration};
     use objc2::{class, msg_send, runtime::AnyObject};
     use objc2_foundation::{NSString, ns_string};
     use winit::{application::ApplicationHandler, event::WindowEvent, event_loop::{ActiveEventLoop, ControlFlow, EventLoop}, window::{Theme, Window, WindowId}};
     use winit::raw_window_handle::{HasWindowHandle, RawWindowHandle};
+    use crate::macos_support::child_exe::ChildExe;
 
     const CASE: &str = "RUNE_APPEARANCE_CASE";
     const SIGABRT: i32 = 6;
@@ -44,8 +48,9 @@ mod mac {
             println!("macos_appearance_kvo: skipped (set RUNE_GUI_TESTS=1 in a GUI session)");
             return;
         }
+        let exe = ChildExe::new();
         let run = |case: &str| {
-            let out = Command::new(std::env::current_exe().unwrap()).env(CASE, case).env("RUST_BACKTRACE", "0").output().unwrap();
+            let out = exe.command().env(CASE, case).env("RUST_BACKTRACE", "0").output().unwrap();
             let log = format!("{}{}", String::from_utf8_lossy(&out.stdout), String::from_utf8_lossy(&out.stderr));
             let lines: Vec<&str> = log.lines().filter(|l| !l.starts_with(' ')).collect();
             println!("--- {case}: {:?}\n{}", out.status, lines[lines.len().saturating_sub(4)..].join("\n"));

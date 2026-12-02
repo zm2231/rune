@@ -283,3 +283,16 @@ fn regions_poll_holds_through_capture_and_cursor_then_disarms_once_cleared() {
     pointer.sync_poll(true, recovered);
     assert_eq!(pointer.poll_deadline(false), None);
 }
+
+#[test]
+fn a_pointer_back_over_the_panel_after_a_leave_is_reported_though_no_sample_saw_it_go() {
+    let pointer = PointerState { input: Cell::new(OverlayInput::Regions), ..Default::default() };
+    let now = crate::time::now();
+    assert!(pointer.read(0, now, (60.0, 50.0), true, false));
+    assert_eq!(pointer.take_position(), Some((60.0, 50.0)));
+    assert!(!pointer.read(0, now, (60.0, 50.0), true, false), "an unchanged position is read once");
+    pointer.left();
+    assert!(pointer.read(0, now, (60.0, 50.0), true, false), "the runtime dropped the pointer when it heard the leave");
+    assert_eq!(pointer.take_position(), Some((60.0, 50.0)));
+    assert!(!pointer.read(0, now, (60.0, 50.0), true, false));
+}

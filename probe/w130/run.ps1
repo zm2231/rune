@@ -2,6 +2,7 @@
 # Put observe.cs next to this script. Usage: .\run.ps1 -Out C:\w130\<label> [-Runs 2]
 param([Parameter(Mandatory)][string]$Out, [int]$Runs = 2, [string[]]$Only = @())
 $ErrorActionPreference = 'Stop'
+$Only = @($Only | ForEach-Object { $_ -split ',' } | Where-Object { $_ })
 New-Item -ItemType Directory -Force $Out | Out-Null
 Add-Type -Path "$PSScriptRoot\observe.cs" -ReferencedAssemblies System.Drawing
 git rev-parse HEAD | Out-File "$Out\commit.txt"

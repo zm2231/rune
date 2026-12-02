@@ -13,8 +13,10 @@ blinking or taking focus.
 | `busy(on)` | Holds `scripts/mac-app`'s relaunch while on, for work a relaunch would lose. |
 | `notify` | `rune-notify`, re-exported: system notifications on macOS (`UNUserNotificationCenter`), Windows (toasts) and Linux (`org.freedesktop.Notifications`). See its README. |
 
-Off macOS every helper is a no-op: `remember_frame` returns true, `saved_size` returns `None`,
-`is_full_screen` returns false, and the rest do nothing.
+Off macOS the window helpers are no-ops: `remember_frame` returns true, `saved_size` returns
+`None`, `is_full_screen` returns false, and `toggle_full_screen` and `busy` do nothing. `launch`
+reads and clears `MAC_APP_QUIET` on every platform; what `App::open_inactive` does with it is
+macOS's.
 
 ```rust
 fn main() {

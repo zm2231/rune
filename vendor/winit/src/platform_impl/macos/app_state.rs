@@ -172,7 +172,11 @@ impl ApplicationDelegate {
             }
         }
 
-        window_activation_hack(&app);
+        // A launch that leaves the app inactive (`with_activate_ignoring_other_apps(false)`)
+        // leaves its windows as they were ordered in, behind the active app's key window.
+        if self.ivars().activate_ignoring_other_apps {
+            window_activation_hack(&app);
+        }
         #[allow(deprecated)]
         app.activateIgnoringOtherApps(self.ivars().activate_ignoring_other_apps);
 

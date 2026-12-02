@@ -388,7 +388,7 @@ impl AnyHost for OverlayHost {
             }
             WindowEvent::CursorLeft { .. } if input_enabled => {
                 #[cfg(target_os = "macos")]
-                if core.panel.as_ref().is_some_and(|panel| panel.pointer_over()) { return; }
+                if core.panel.as_ref().is_some_and(|panel| !panel.leave_holds()) { return; }
                 core.native_pointer_leave(app);
             }
             WindowEvent::MouseWheel { delta, phase, .. } if input_enabled => {

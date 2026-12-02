@@ -26,6 +26,9 @@ pub(crate) struct PointerState {
     /// The cursor the overlay shows while the pointer is over its hit area.
     cursor: Cell<Option<crate::el::Cursor>>,
     poll: Cell<Option<Instant>>,
+    /// The runtime heard the pointer leave while the samples last saw it over the panel: the
+    /// next sample over the panel reports its position even if it is the last one read.
+    left: Cell<bool>,
 }
 
 impl PointerState {
@@ -97,11 +100,15 @@ impl PointerState {
     pub(crate) fn read(&self, buttons: usize, now: Instant, at: Point, inside: bool, display_changed: bool) -> bool {
         self.observe_release(buttons, now, at);
         let was_inside = self.inside.replace(inside);
-        if !(inside || was_inside || self.captured() || display_changed) || self.last.replace(Some(at)) == Some(at) { return false; }
+        if !(inside || was_inside || self.captured() || display_changed) { return false; }
+        let repeat = self.last.replace(Some(at)) == Some(at);
+        if repeat && !(inside && self.left.get()) { return false; }
+        self.left.set(false);
         self.pending.set(Some(at));
         true
     }
     pub(crate) fn released(&self) { self.step(Event::Released); }
+    fn left(&self) { self.left.set(true); }
     /// Whether the button is known to be up for the press the runtime holds. Not for a press the
     /// hold didn't match: a stale Up ahead of it in the queue belongs to an earlier press.
     pub(crate) fn button_up(&self) -> bool { self.matched.get() && self.hold.borrow().button_up() }
@@ -222,10 +229,22 @@ impl Panel {
         if visible && self.pointer.wanted() && !(poll && self.poll_pointer(now)) { self.pointer.observe(&self.panel, None); }
         self.pointer.sync_poll(visible, now);
     }
-    /// Whether the pointer is over the panel now. AppKit reports the pointer leaving a window
-    /// after the fact, so a leave can arrive once the pointer is already back; the pointer
-    /// samples, not that leave, then say where it is.
-    pub fn pointer_over(&self) -> bool { local(&self.panel, NSEvent::mouseLocation()).1 }
+    /// Whether a leave AppKit reported still holds. AppKit reports it after the fact, so the
+    /// pointer can be back over the panel (and the panel the window under it) by then; the
+    /// samples say where it is. A leave that holds while the pointer is off the panel makes the
+    /// next sample over it report its position, even one the samples read before it left.
+    #[allow(unsafe_code)]
+    pub fn leave_holds(&self) -> bool {
+        let pointer = NSEvent::mouseLocation();
+        if !local(&self.panel, pointer).1 {
+            self.pointer.left();
+            return true;
+        }
+        // SAFETY: class method on `NSWindow` on AppKit's main thread, taking an `NSPoint` in screen
+        // coordinates and a window number (0: all windows), returning a window number (`NSInteger`).
+        let top: isize = unsafe { msg_send![NSWindow::class(), windowNumberAtPoint: pointer, belowWindowWithWindowNumber: 0isize] };
+        top != self.panel.windowNumber()
+    }
     pub fn set_input(&self, input: OverlayInput) {
         self.pointer.input.set(input);
         self.refresh_monitors();
@@ -315,6 +334,7 @@ impl Panel {
         self.pointer.pending.set(None);
         self.pointer.last.set(None);
         self.pointer.inside.set(false);
+        self.pointer.left.set(false);
         self.pointer.recovered_release.set(None);
         self.set_cursor(None);
     }

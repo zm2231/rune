@@ -22,6 +22,7 @@ public static class W130Observer {
   [DllImport("user32.dll")] static extern bool GetWindowRect(IntPtr h, out RECT r);
   [DllImport("user32.dll")] static extern int GetSystemMetrics(int i);
   [DllImport("user32.dll")] static extern bool SetProcessDPIAware();
+  [DllImport("user32.dll")] static extern IntPtr SendMessageTimeout(IntPtr h, uint msg, IntPtr w, IntPtr l, uint flags, uint timeout, out IntPtr result);
   [DllImport("dwmapi.dll")] static extern int DwmGetWindowAttribute(IntPtr h, int a, out int v, int n);
 
   const uint NOSIZE = 0x1, NOZORDER = 0x4, NOACTIVATE = 0x10, ASYNC = 0x4000;
@@ -66,6 +67,28 @@ public static class W130Observer {
     }
   }
 
+  // Times a WM_NULL round trip to each window every ~10 ms on a thread of its own: the window's
+  // UI thread answers only between its event-loop turns, so a long answer is a blocked UI thread,
+  // not one with nothing to log. Logs every answer over 50 ms and, at the end, the longest.
+  static void Ping(IntPtr[] handles, string[] titles, DateTime start, StreamWriter o, Func<bool> stop) {
+    var sw = Stopwatch.StartNew();
+    double longest = 0, longestAt = 0; int pings = 0;
+    while (!stop()) {
+      for (int k = 0; k < 2; k++) {
+        IntPtr h = handles[k];
+        if (h == IntPtr.Zero) continue;
+        double at = (DateTime.Now - start).TotalSeconds, t0 = sw.Elapsed.TotalMilliseconds;
+        IntPtr r; IntPtr ok = SendMessageTimeout(h, 0, IntPtr.Zero, IntPtr.Zero, 0, 15000, out r);
+        double ms = sw.Elapsed.TotalMilliseconds - t0;
+        pings++;
+        if (ms > longest) { longest = ms; longestAt = at; }
+        if (ms > 50 || ok == IntPtr.Zero) lock (o) o.WriteLine("{0:F3}s [{1}] ui thread answered after {2:F0} ms{3}", at, titles[k], ms, ok == IntPtr.Zero ? " (no answer)" : "");
+      }
+      System.Threading.Thread.Sleep(10);
+    }
+    lock (o) o.WriteLine("ui thread: {0} pings, longest answer {1:F0} ms, asked at {2:F3}s", pings, longest, longestAt);
+  }
+
   static string Key(string cls) { int i = cls.IndexOf(" ("); return i < 0 ? cls : cls.Substring(0, i); }
 
   // Samples windows "Rune Lab" and "Rune Lab 2" of process `pid` until `seconds` after the
@@ -82,16 +105,20 @@ public static class W130Observer {
     bool resized = resizeAt <= 0;
     using (var o = new StreamWriter(outPath)) {
       o.AutoFlush = true;
+      bool done = false;
+      var pinger = new System.Threading.Thread(() => Ping(handles, titles, start, o, () => System.Threading.Volatile.Read(ref done)));
+      pinger.IsBackground = true;
+      pinger.Start();
       while (true) {
         double t = (DateTime.Now - start).TotalSeconds;
         if (t > seconds) break;
         for (int k = 0; k < 2; k++) {
-          if (handles[k] != IntPtr.Zero && !IsWindow(handles[k])) { o.WriteLine("{0:F3}s [{1}] destroyed", t, titles[k]); handles[k] = IntPtr.Zero; last[k] = null; }
+          if (handles[k] != IntPtr.Zero && !IsWindow(handles[k])) { lock (o) o.WriteLine("{0:F3}s [{1}] destroyed", t, titles[k]); handles[k] = IntPtr.Zero; last[k] = null; }
           if (handles[k] == IntPtr.Zero) {
             handles[k] = Find(pid, titles[k]);
             if (handles[k] == IntPtr.Zero) continue;
             SetWindowPos(handles[k], IntPtr.Zero, k == 0 ? MAIN_X : SECOND_X, k == 0 ? MAIN_Y : SECOND_Y, 0, 0, NOSIZE | NOZORDER | NOACTIVATE);
-            o.WriteLine("{0:F3}s [{1}] found 0x{2:x}, placed", t, titles[k], handles[k].ToInt64());
+            lock (o) o.WriteLine("{0:F3}s [{1}] found 0x{2:x}, placed", t, titles[k], handles[k].ToInt64());
           }
           IntPtr hw = handles[k];
           int cloaked; DwmGetWindowAttribute(hw, 14, out cloaked, 4);
@@ -107,17 +134,19 @@ public static class W130Observer {
           }
           string line = string.Format("visible={0} cloaked={1} {2}{3}", vis ? 1 : 0, cloaked, cls, corner);
           string key = string.Format("{0}{1}{2}|{3}", vis ? 1 : 0, cloaked, Key(cls), Key(corner));
-          if (key != last[k]) { o.WriteLine("{0:F3}s [{1}] {2}", t, titles[k], line); last[k] = key; }
+          if (key != last[k]) { lock (o) o.WriteLine("{0:F3}s [{1}] {2}", t, titles[k], line); last[k] = key; }
         }
         if (!resized && t >= resizeAt && handles[1] != IntPtr.Zero) {
           RECT wr; GetWindowRect(handles[1], out wr);
           SetWindowPos(handles[1], IntPtr.Zero, GROWN_X, GROWN_Y, wr.R - wr.L + (wr.L - GROWN_X), wr.B - wr.T + (wr.T - GROWN_Y), NOZORDER | NOACTIVATE | ASYNC);
-          o.WriteLine("{0:F3}s resize posted to [Rune Lab 2], up and left by ({1},{2})", (DateTime.Now - start).TotalSeconds, wr.L - GROWN_X, wr.T - GROWN_Y);
+          lock (o) o.WriteLine("{0:F3}s resize posted to [Rune Lab 2], up and left by ({1},{2})", (DateTime.Now - start).TotalSeconds, wr.L - GROWN_X, wr.T - GROWN_Y);
           resized = true;
           last[1] = null;
         }
         System.Threading.Thread.Sleep(5);
       }
+      System.Threading.Volatile.Write(ref done, true);
+      pinger.Join(20000);
     }
   }
 }

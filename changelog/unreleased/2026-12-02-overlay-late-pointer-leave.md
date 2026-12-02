@@ -1,0 +1,1 @@
+- macOS: an overlay no longer forgets the pointer when it leaves the panel and comes straight back. AppKit's late report of the leave cleared the hover, and the overlay's cursor (`Cursor::Grab` and the like) turned back into the arrow until the mouse moved again.

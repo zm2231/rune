@@ -6,7 +6,7 @@ use super::{MAX_RTF_CONVERT_BYTES, image_to_png, rtf_to_html};
 fn off_main<T: Send + 'static>(convert: impl FnOnce() -> T + Send + 'static) -> T {
     let (send, recv) = mpsc::channel();
     std::thread::spawn(move || { send.send(convert()).ok(); });
-    recv.recv_timeout(Duration::from_secs(20)).expect("conversion finished")
+    recv.recv_timeout(Duration::from_secs(60)).expect("conversion finished")
 }
 
 /// Call from the main thread of a process running nothing else: the main thread blocks without

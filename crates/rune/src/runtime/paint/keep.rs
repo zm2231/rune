@@ -418,7 +418,7 @@ impl RuntimeCore {
 
     /// Node `i` inherits `pinh`: copies its subtree from the last paint when that's what it would
     /// paint, and returns how many nodes it holds.
-    pub(in crate::runtime) fn keep_or_paint(&mut self, i: usize, pinh: &Inh, pcold: &InhCold, is_default_cold: bool, glyph_count: &mut usize) -> Option<usize> {
+    pub(in crate::runtime) fn keep_or_paint(&mut self, i: usize, (pinh, pcold, is_default_cold): (&Inh, &InhCold, bool), composited: bool, glyph_count: &mut usize) -> Option<usize> {
         // Only a node that can be copied needs what it inherits.
         if !self.paint.keep.recording || !self.paint.keep.recs[i].keep { return None; }
         let (inh, inh_base) = inh_keys_for(&self.tree.nodes, self.tree.has_sticky, &self.scroll.sticky_frame, i, pinh, pcold, is_default_cold);
@@ -440,7 +440,7 @@ impl RuntimeCore {
         let force_copy = k.force_copy;
         #[cfg(not(test))]
         let force_copy = false;
-        if r.inh == inh {
+        if r.inh == inh && !(composited && self.paint.dots.holds_in(o, end - i)) {
             if cfg!(debug_assertions) && !force_copy {
                 // Checked as one: what it holds paints as it does, inside it.
                 let (a, b) = self.paint.keep.verify_span;

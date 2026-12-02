@@ -40,6 +40,7 @@ impl RuntimeCore {
         primitive_start: usize,
         mark: u32,
         isolate: bool,
+        composited: bool,
         in_cache: bool,
         skip_paint: bool,
         loop_vis: bool,
@@ -285,7 +286,7 @@ impl RuntimeCore {
         // together as a layer at that opacity would (CSS `opacity`), not one through the other.
         let flat = layered && o < 1.0 && base[3] >= 1.0 && n.vis.gradient.is_some();
         if let Some(rune_motion::LoopKind::Dots(dots)) = n.looping.as_ref().map(|l| l.kind) {
-            let flat = !isolate && !in_cache && !skip_paint && n.vis.layer_opacity == 1.0 && n.vis.paint_alpha == 1.0 && !turned && cover.is_none() && fade == [0.0; 4];
+            let flat = !composited && !in_cache && !skip_paint && n.vis.layer_opacity == 1.0 && n.vis.paint_alpha == 1.0 && !turned && cover.is_none() && fade == [0.0; 4];
             let stepped = !isolate && !in_cache && !skip_paint && loop_vis && base_opacity >= 1.0 / 255.0 && pinh.paint_opacity > 0.0
                 && n.vis.layer_opacity == 1.0 && n.vis.paint_alpha == 1.0 && !turned && cover.is_none();
             let (id, rect) = (n.id, [r[0], r[1], w, h]);

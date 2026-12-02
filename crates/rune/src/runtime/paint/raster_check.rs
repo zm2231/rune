@@ -20,6 +20,7 @@ impl RuntimeCore {
         self.text.forget_raster_state();
         self.paint.keep.off_once = true;
         self.build();
+        self.settle_compositor_dots();
         let fresh = glyphs(&self.instances);
         let differ: Vec<_> = settled.iter().zip(&fresh).filter(|(a, b)| a != b).collect();
         if !differ.is_empty() || settled.len() != fresh.len() {

@@ -921,7 +921,7 @@ impl OverlayCore {
             let _prewarm = panel.prewarm();
             self.dirty = true;
             self.draw_frame(app, None, true);
-            if let Some(gpu) = &self.gpu { rune_gpu::health::poll(&gpu.device, wgpu::PollType::wait_indefinitely()).ok(); }
+            if let Some(gpu) = &self.gpu { rune_gpu::health::wait_for_queue(&gpu.device, &gpu.queue).ok(); }
             let _ = self.poll_terminal_gpu_loss(app);
             return;
         }
@@ -952,7 +952,7 @@ impl OverlayCore {
         if self.poll_device_for_terminal_loss(app) { return; }
         if let (Some(renderer), Some(gpu)) = (&mut self.renderer, &self.gpu) {
             renderer.submit(&gpu.queue, enc);
-            rune_gpu::health::poll(&gpu.device, wgpu::PollType::wait_indefinitely()).ok();
+            rune_gpu::health::wait_for_queue(&gpu.device, &gpu.queue).ok();
         }
         let _ = self.poll_terminal_gpu_loss(app);
     }

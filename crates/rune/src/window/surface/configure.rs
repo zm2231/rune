@@ -82,6 +82,7 @@ pub(crate) fn configure_window_checked(surface: &wgpu::Surface, gpu: &Gpu, confi
     let lost = || ConfigureError { kind: ConfigureErrorKind::DeviceLost, message: lost_device(config) };
     if gpu.is_lost() { return Err(lost()); }
     let attempt = || {
+        rune_gpu::health::wait_for_queue(&gpu.device, &gpu.queue).ok();
         let ((), errors) = rune_gpu::health::with_error_scopes(&gpu.device, || {
             // wgpu waits for the queue to empty, and refuses the configuration if a submission
             // lands inside the wait. Rune's media threads stay out (`rune_gpu::configure`); a

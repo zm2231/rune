@@ -538,7 +538,7 @@ pub(super) fn submit_and_present_window(
     // A swap chain made again on a handed-over window's visual takes over now (`cpu_frame`).
     #[cfg(target_os = "windows")]
     if matches!(l.native.mode, handover::SurfaceMode::Rebinding { .. }) {
-        let polled = rune_gpu::health::poll(&gpu.device, wgpu::PollType::wait_indefinitely());
+        let polled = rune_gpu::health::wait_for_queue(&gpu.device, &gpu.queue);
         if should_commit_rebind(&polled, gpu.is_lost())
             && let handover::SurfaceMode::Rebinding { handover } = std::mem::take(&mut l.native.mode)
         {
@@ -550,7 +550,7 @@ pub(super) fn submit_and_present_window(
     // finishes on the GPU, re-attach DirectComposition and free drag resources.
     #[cfg(target_os = "windows")]
     let drag_exit_completed = if l.native.resize_sync.is_leaving() {
-        let polled = rune_gpu::health::poll(&gpu.device, wgpu::PollType::wait_indefinitely());
+        let polled = rune_gpu::health::wait_for_queue(&gpu.device, &gpu.queue);
         Some(should_commit_rebind(&polled, gpu.is_lost()))
     } else {
         None
@@ -610,7 +610,7 @@ pub(super) fn submit_and_present_window(
 /// may be committed over the window's previous content.
 #[cfg(any(test, target_os = "windows"))]
 pub(super) fn should_commit_rebind(
-    polled: &Result<wgpu::PollStatus, rune_gpu::health::PollFailed>,
+    polled: &Result<(), rune_gpu::health::PollFailed>,
     lost: bool,
 ) -> bool {
     polled.is_ok() && !lost

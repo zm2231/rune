@@ -640,7 +640,7 @@ impl Host {
         // A thread waits for the GPU and wakes the loop, which commits (`hand_over_if_done`).
         let (waiting, handle) = (gpu.clone(), self.native_handle.clone());
         let spawned = std::thread::Builder::new().name("rune-gpu-wait".into()).spawn(move || {
-            rune_gpu::health::poll(&waiting.device, wgpu::PollType::wait_indefinitely()).ok();
+            rune_gpu::health::wait_for_queue(&waiting.device, &waiting.queue).ok();
             crate::platform::win32::gpu_step(|| hwnd, || "hand-over frame finished on the GPU".to_owned());
             handle.send(WakeEvent::GpuReady);
         });
@@ -815,7 +815,7 @@ fn count_drift(gpu: Arc<Gpu>, readback: Readback, mut dib: Dib) {
     let spawned = std::thread::Builder::new().name("rune-drift".into()).spawn(move || {
         let slice = readback.buffer.slice(..);
         slice.map_async(wgpu::MapMode::Read, |_| {});
-        if rune_gpu::health::poll(&gpu.device, wgpu::PollType::wait_indefinitely()).is_err() { return; }
+        if rune_gpu::health::wait_for_queue(&gpu.device, &gpu.queue).is_err() { return; }
         let (width, height) = readback.size;
         let stride = dib.stride();
         let Ok(gpu_px) = slice.get_mapped_range() else { return };

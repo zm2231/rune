@@ -53,3 +53,14 @@ fn first_window_creation_failure_finishes_a_normal_host_only() {
     assert!(!reopened.fail_create(false, true), "a window that already showed stays alive when reopening fails");
     assert_eq!(reopened, Life::Hidden { at: 1 });
 }
+
+#[test]
+fn a_window_that_gives_up_its_gpu_closes_unless_the_app_keeps_running() {
+    let mut ordinary = Life::Hidden { at: 1 };
+    assert!(ordinary.give_up(false), "an ordinary app's window closes, so the app quits with its last one");
+    assert!(ordinary.finished() && !ordinary.closes(false, false));
+
+    let mut kept = Life::Hidden { at: 1 };
+    assert!(!kept.give_up(true), "a keep_running app's window stays hidden to be opened again");
+    assert_eq!(kept.hidden_at(), Some(1));
+}

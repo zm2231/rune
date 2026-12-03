@@ -83,6 +83,13 @@ impl Life {
         }
     }
 
+    #[cfg(not(any(target_arch = "wasm32", target_os = "ios")))]
+    pub(crate) fn give_up(&mut self, keep_running: bool) -> bool {
+        if keep_running { return false; }
+        self.finish();
+        true
+    }
+
     /// Whether a close runs `App::on_close`: the window is shown, or it isn't and
     /// `keep_running` doesn't keep it. A window hidden without its native window closes as
     /// one that kept it does; one never created (`exists`) has nothing to close.

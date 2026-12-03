@@ -480,9 +480,9 @@ impl Host {
     /// `DeviceType::Cpu`) before giving up after 3 software losses. A pinned adapter
     /// (`WGPU_ADAPTER_NAME`) or a platform without a software adapter gives up immediately.
     ///
-    /// Giving the window up leaves it hidden (`Life::Hidden`, as `hide` does), gives back its
-    /// device and surface, and records why (`AppHandle::window_error`); opening it again makes a
-    /// window, a device and a surface. False when there is nothing to draw with this frame.
+    /// Giving the window up (`give_up_surface`) gives back its device and surface and records why
+    /// (`AppHandle::window_error`); a `keep_running` app can open it again, any other window
+    /// closes. False when there is nothing to draw with this frame.
     pub(in crate::window) fn replace_lost_surface(&mut self) -> bool {
         let lost = self.gpu.as_ref().is_none_or(|(gpu, _)| gpu.is_lost());
         let surface_missing = self.win.as_ref().is_some_and(|w| !w.surface_ok || w.surface.is_none());
@@ -558,13 +558,15 @@ impl Host {
     /// Gives up the window and the device and surface it drew with, as `hide` does for an app
     /// that releases its GPU when closed: it leaves the screen as `hide` leaves it, stops input
     /// and hides the native window (`stop_showing`, `wind_down`), then the window, device and
-    /// surface go. An app sees `window_error` and can `open` the window again.
+    /// surface go. A `keep_running` app sees `window_error` and can `open` the window again; any
+    /// other window closes (`Life::give_up`).
     pub(in crate::window) fn give_up_surface(&mut self, reason: String) -> bool {
         self.assert_no_live_frame_texture();
         eprintln!("rune: {reason}");
         self.record_live_window_state();
         self.stop_showing();
         self.wind_down();
+        if self.life.give_up(self.keep_running) { self.close_hook(); }
         self.release();
         self.idle = true;
         self.shared.set_window_error(Some(reason));

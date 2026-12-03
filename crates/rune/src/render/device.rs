@@ -275,7 +275,7 @@ impl Gpu {
             report_gpu_allocations(device.clone());
         }
         #[cfg(target_os = "windows")]
-        if let Ok((device, _)) = &made { crate::render::gpu::drill::arm(device); }
+        if let Ok((device, _)) = &made { super::gpu::drill::arm(device); }
         made
     }
 
@@ -637,9 +637,7 @@ impl Gpu {
     ) -> Result<wgpu::Adapter, super::SurfaceSetupError> {
         let _serial = GPU_INIT.lock().unwrap_or_else(|e| e.into_inner());
         crate::native_surface::release_removed_device();
-        let pick = crate::gpu::pick::pick_software(instance, surface)
-            .map_err(|message| super::SurfaceSetupError::unsupported(message))?;
-        Ok(pick.adapter)
+        Ok(crate::gpu::pick::pick_software(instance, surface).map_err(super::SurfaceSetupError::from)?.adapter)
     }
 
     #[cfg(not(target_arch = "wasm32"))]

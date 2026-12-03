@@ -19,6 +19,16 @@ pub(crate) struct SurfaceSetupError {
     pub message: String,
 }
 
+#[cfg(not(any(target_arch = "wasm32", target_os = "ios")))]
+impl From<rune_gpu::pick::NoSoftware> for SurfaceSetupError {
+    fn from(error: rune_gpu::pick::NoSoftware) -> Self {
+        match error {
+            rune_gpu::pick::NoSoftware::Missing(message) => Self::unsupported(message),
+            rune_gpu::pick::NoSoftware::Unavailable(message) => Self { kind: rune_gpu::fallback::Failure::DeviceCreate, message },
+        }
+    }
+}
+
 impl SurfaceSetupError {
     #[cfg(not(any(target_arch = "wasm32", target_os = "ios")))]
     pub(crate) fn unsupported(message: impl Into<String>) -> Self {

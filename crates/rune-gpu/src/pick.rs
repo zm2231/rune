@@ -157,18 +157,38 @@ pub fn pick(instance: &wgpu::Instance, surface: Option<&wgpu::Surface<'_>>, pres
     Ok(log(Pick { adapter, reason: Reason::LowPower, compositor }, enumerated))
 }
 
+/// Why [`pick_software`] returned no adapter.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum NoSoftware {
+    /// There is none to use: none is listed, or `WGPU_ADAPTER_NAME` pins an adapter.
+    Missing(String),
+    /// DXGI lists one, but it can't serve this surface now: D3D12 keeps one device per adapter
+    /// in a process, so while a removed device on it is still held, opening it gives that one
+    /// back. Trying again once it's let go can succeed.
+    Unavailable(String),
+}
+
+impl NoSoftware {
+    /// What went wrong, for a log line.
+    pub fn message(&self) -> &str {
+        match self {
+            NoSoftware::Missing(message) | NoSoftware::Unavailable(message) => message,
+        }
+    }
+}
+
 /// Picks a software GPU adapter (`DeviceType::Cpu`: DX12 WARP on Windows, `force_fallback_adapter`
 /// elsewhere) for repeated device-loss fallback. Refuses when `WGPU_ADAPTER_NAME` pins an adapter,
 /// and never returns a hardware adapter.
-pub fn pick_software(instance: &wgpu::Instance, surface: Option<&wgpu::Surface<'_>>) -> Result<Pick, String> {
+pub fn pick_software(instance: &wgpu::Instance, surface: Option<&wgpu::Surface<'_>>) -> Result<Pick, NoSoftware> {
     if env_policy() == crate::fallback::Policy::Pinned {
         let error = "software fallback is disabled while WGPU_ADAPTER_NAME is set".to_owned();
         log_failure(&error);
-        return Err(error);
+        return Err(NoSoftware::Missing(error));
     }
     #[cfg(target_os = "windows")]
     if let Some(picked) = dxgi::pick_software(instance, surface) {
-        let pick = picked.inspect_err(|error| log_failure(error))?;
+        let pick = picked.inspect_err(|error| log_failure(error.message()))?;
         return Ok(log(pick, None));
     }
     let adapter = pollster::block_on(instance.request_adapter(&wgpu::RequestAdapterOptions {
@@ -177,12 +197,12 @@ pub fn pick_software(instance: &wgpu::Instance, surface: Option<&wgpu::Surface<'
         compatible_surface: surface,
         apply_limit_buckets: false,
     }))
-    .map_err(|error| format!("no software GPU adapter: {error}"))?;
+    .map_err(|error| NoSoftware::Missing(format!("no software GPU adapter: {error}")))?;
     if adapter.get_info().device_type != wgpu::DeviceType::Cpu {
-        return Err(format!(
+        return Err(NoSoftware::Missing(format!(
             "no software GPU adapter is available (fallback request returned {:?})",
             adapter.get_info().device_type
-        ));
+        )));
     }
     Ok(log(Pick { adapter, reason: Reason::SoftwareFallback, compositor: None }, None))
 }
@@ -388,7 +408,7 @@ mod dxgi {
     /// Picks a DXGI software adapter (`DXGI_ADAPTER_FLAG_SOFTWARE`, i.e. WARP) without creating a
     /// device on any hardware adapter. Returns `None` when the instance is not DX12 or `wgpu-hal`
     /// is unpatched so the caller falls through to wgpu's `force_fallback_adapter`.
-    pub(super) fn pick_software(instance: &wgpu::Instance, surface: Option<&wgpu::Surface<'_>>) -> Option<Result<Pick, String>> {
+    pub(super) fn pick_software(instance: &wgpu::Instance, surface: Option<&wgpu::Surface<'_>>) -> Option<Result<Pick, super::NoSoftware>> {
         // SAFETY: wgpu's DX12 instance, borrowed for this call.
         let hal = unsafe { instance.as_hal::<wgpu::hal::api::Dx12>() }?;
         // SAFETY: a DXGI factory and its adapters, asked for their descriptions.
@@ -420,7 +440,10 @@ mod dxgi {
             }
             return Some(Ok(Pick { adapter, reason: Reason::SoftwareFallback, compositor: None }));
         }
-        Some(Err("no usable DXGI software adapter (WARP) is available".to_owned()))
+        if software.is_empty() {
+            return Some(Err(super::NoSoftware::Missing("DXGI lists no software adapter (WARP)".to_owned())));
+        }
+        Some(Err(super::NoSoftware::Unavailable("the DXGI software adapter (WARP) can't make a device for this surface now".to_owned())))
     }
 }
 

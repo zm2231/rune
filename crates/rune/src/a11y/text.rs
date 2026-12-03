@@ -369,7 +369,8 @@ impl RuntimeCore {
                 [r[0], r[1], r[0] + r[2], r[1] + r[3]],
                 z,
             );
-            let lines = positioned::positioned_lines(pt, tf)?;
+            let mut lines = positioned::positioned_lines(pt, tf)?;
+            unread::spoken_lines(&mut lines, pt.text(), spec);
             return Some((Cow::Borrowed(pt.text()), lines));
         }
         let tl = n.text_layout.as_ref()?;
@@ -403,10 +404,8 @@ impl RuntimeCore {
         {
             return None;
         }
-        if n.input.is_none() && !spec.cold.uncopied.is_empty() {
-            for l in &mut lines {
-                unread::drop_uncopied(l, &content, &spec.cold.uncopied);
-            }
+        if n.input.is_none() {
+            unread::spoken_lines(&mut lines, &content, spec);
         }
         Some((content, lines))
     }

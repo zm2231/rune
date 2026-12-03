@@ -52,7 +52,14 @@ fn texts_without_uncopied_bytes_read_as_on_dev() {
     }
 }
 
-fn runs_of(el: fn() -> crate::El) -> (Option<String>, Vec<(String, Vec<u8>)>, Vec<super::Line>, String) {
+struct Read {
+    value: Option<String>,
+    runs: Vec<(String, Vec<u8>)>,
+    lines: Vec<super::Line>,
+    content: String,
+}
+
+fn runs_of(el: fn() -> crate::El) -> Read {
     fn view(make: &fn() -> crate::El, _: &mut crate::Cx<fn() -> crate::El>) -> crate::El {
         crate::col().child(make().selectable(true).key("t").w(300.0))
     }
@@ -67,7 +74,7 @@ fn runs_of(el: fn() -> crate::El) -> (Option<String>, Vec<(String, Vec<u8>)>, Ve
         .collect();
     let i = rt.tree.nodes.iter().position(|n| n.key.as_deref() == Some("t")).unwrap();
     let (content, lines) = rt.core().a11y_lines(i).expect("runs");
-    (value, runs, lines, content.into_owned())
+    Read { value, runs, lines, content: content.into_owned() }
 }
 
 fn assert_reads_clean(runs: &[(String, Vec<u8>)], lines: &[super::Line], content: &str) {
@@ -95,7 +102,7 @@ fn code_pad() -> (usize, usize, usize) {
 
 #[test]
 fn a_selectable_texts_runs_leave_out_uncopied_padding_and_isolates() {
-    let (value, runs, lines, content) = runs_of(|| {
+    let Read { value, runs, lines, content } = runs_of(|| {
         let (open, close, pad) = code_pad();
         text(CODE).uncopied(open..open + pad).uncopied(close - pad..close)
     });
@@ -110,7 +117,7 @@ fn a_selectable_texts_runs_leave_out_uncopied_padding_and_isolates() {
 
 #[test]
 fn overlapping_and_leading_uncopied_ranges_count_once() {
-    let (_, runs, lines, content) = runs_of(|| {
+    let Read { runs, lines, content, .. } = runs_of(|| {
         let (open, close, pad) = code_pad();
         text(CODE).uncopied(open..open + pad).uncopied(open + 3..open + pad).uncopied(close - pad..close).uncopied(0..1)
     });
@@ -121,7 +128,7 @@ fn overlapping_and_leading_uncopied_ranges_count_once() {
 
 #[test]
 fn a_long_uncopied_stretch_and_a_labelled_image_read_beside_each_other() {
-    let (_, runs, lines, content) = runs_of(|| {
+    let Read { runs, lines, content, .. } = runs_of(|| {
         let s: &'static str = Box::leak(format!("so $x$ {} ok", "\u{202f}".repeat(120)).into_boxed_str());
         let pad = "so $x$ ".len();
         text(s).inline_image(3..6, InlineImage::new(Pixels::new(), 8.0, 9.0, 0.5).label("ex"))
@@ -134,7 +141,33 @@ fn a_long_uncopied_stretch_and_a_labelled_image_read_beside_each_other() {
 
 #[test]
 fn texts_without_uncopied_bytes_keep_their_drawn_runs() {
-    let (_, runs, lines, _) = runs_of(|| text("plain words here"));
+    let Read { runs, lines, .. } = runs_of(|| text("plain words here"));
     assert_eq!(runs.iter().map(|(v, _)| v.as_str()).collect::<String>(), "plain words here");
     assert!(lines.iter().all(|l| l.text.is_none() && l.raw_offsets.is_none()));
+}
+
+#[test]
+fn a_labelled_image_keeps_its_label_where_its_bytes_are_uncopied() {
+    let Read { value, runs, lines, content } = runs_of(|| {
+        text("x ok y").inline_image(0..1, InlineImage::new(Pixels::new(), 8.0, 9.0, 0.5).label("x"))
+            .inline_image(5..6, InlineImage::new(Pixels::new(), 8.0, 9.0, 0.5).label("ay"))
+            .uncopied(0..1).uncopied(5..6)
+    });
+    let said: String = runs.iter().map(|(v, _)| v.as_str()).collect();
+    assert_eq!(said, "x ok ay");
+    assert_eq!(value.as_deref(), Some("x ok ay"), "runs read as the value");
+    assert_reads_clean(&runs, &lines, &content);
+}
+
+#[test]
+fn a_positioned_texts_runs_leave_out_uncopied_bytes() {
+    let Read { value, runs, lines, content } = runs_of(|| {
+        let rects: Vec<[f32; 4]> = CODE.chars().enumerate().map(|(k, _)| [k as f32 * 7.0, 0.0, 7.0, 14.0]).collect();
+        let (open, close, pad) = code_pad();
+        crate::positioned_text(&crate::PositionedText::new(CODE.to_owned(), rects).view_box(300.0, 20.0))
+            .uncopied(open..open + pad).uncopied(close - pad..close)
+    });
+    assert_eq!(value.as_deref(), Some("run ls now"));
+    assert_eq!(runs.iter().map(|(v, _)| v.as_str()).collect::<String>(), "run ls now");
+    assert_reads_clean(&runs, &lines, &content);
 }

@@ -1288,6 +1288,10 @@ Staying fast afterwards is "Fast apps" (`site/src/FastApps.tsx`) and "Smooth scr
   surface configured, the renderer built), timed from the setup's start, and the surface
   configuration of each window and overlay (format, view formats, alpha mode, present mode), and
   how long warming the text fill took on a software adapter.
+  On Windows, `RUNE_LOSE_GPU_AFTER=<seconds>` removes each D3D12 device Rune makes that many seconds
+  after making it (`ID3D12Device5::RemoveDevice`, as a driver reset or a removed adapter does), for
+  the first `RUNE_LOSE_GPU_TIMES` devices (1 when unset), so the way an app recovers from a lost
+  GPU and closes after one can be checked on any machine.
   On Linux under `CpuFirst::Auto` with `WGPU_ADAPTER_NAME` unset, an opaque window whose background
   GPU turns out to be a software one (lavapipe, llvmpipe) stays on `CpuPainter` instead of handing
   over; a frame that later needs a GPU-only feature hands over to it, keeping the previous frame

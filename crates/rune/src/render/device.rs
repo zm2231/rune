@@ -274,6 +274,8 @@ impl Gpu {
         if let Ok((device, _)) = &made {
             report_gpu_allocations(device.clone());
         }
+        #[cfg(target_os = "windows")]
+        if let Ok((device, _)) = &made { crate::render::gpu::drill::arm(device); }
         made
     }
 

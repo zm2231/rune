@@ -1,0 +1,110 @@
+diff --git a/crates/rune/src/overlay/any_host.rs b/crates/rune/src/overlay/any_host.rs
+index 524e15295..1662881d5 100644
+--- a/crates/rune/src/overlay/any_host.rs
++++ b/crates/rune/src/overlay/any_host.rs
+@@ -388,7 +388,10 @@ impl AnyHost for OverlayHost {
+             }
+             WindowEvent::CursorLeft { .. } if input_enabled => {
+                 #[cfg(target_os = "macos")]
+-                if core.panel.as_ref().is_some_and(|panel| !panel.leave_holds()) { return; }
++                if let Some(panel) = &core.panel {
++                    let holds = panel.leave_holds();
++                    if !holds && std::env::var_os("RUNE_W180_OLD").is_none() { return; }
++                }
+                 core.native_pointer_leave(app);
+             }
+             WindowEvent::MouseWheel { delta, phase, .. } if input_enabled => {
+diff --git a/crates/rune/src/platform/macos/pointer.rs b/crates/rune/src/platform/macos/pointer.rs
+index d7c06723b..4f702f6a6 100644
+--- a/crates/rune/src/platform/macos/pointer.rs
++++ b/crates/rune/src/platform/macos/pointer.rs
+@@ -249,6 +249,7 @@ impl Panel {
+     pub fn leave_holds(&self) -> bool {
+         let pointer = NSEvent::mouseLocation();
+         if !local(&self.panel, pointer).1 {
++            eprintln!("w180 winit leave off the panel");
+             self.pointer.left();
+             return true;
+         }
+@@ -256,7 +257,10 @@ impl Panel {
+         // coordinates and a window number (0: all windows), returning a window number (`NSInteger`).
+         let top: isize = unsafe { msg_send![NSWindow::class(), windowNumberAtPoint: pointer, belowWindowWithWindowNumber: 0isize] };
+         let panel = self.panel.windowNumber();
+-        top != panel && above(panel, top)
++        let holds = top != panel && above(panel, top);
++        eprintln!("w180 winit leave over the panel's frame: holds {holds}, window under the pointer {top} (panel {panel}, above it {}), panel ignores mouse events {}, samples last read {:?}",
++            above(panel, top), self.panel.ignoresMouseEvents(), self.pointer.last.get());
++        holds
+     }
+     pub fn set_input(&self, input: OverlayInput) {
+         self.pointer.input.set(input);
+diff --git a/crates/rune/tests/macos_overlay_cursor.rs b/crates/rune/tests/macos_overlay_cursor.rs
+index b95918d6b..7cb64c186 100644
+--- a/crates/rune/tests/macos_overlay_cursor.rs
++++ b/crates/rune/tests/macos_overlay_cursor.rs
+@@ -90,16 +90,54 @@ mod mac {
+ 
+     /// Waits for the window server's cursor to take `want`'s shape.
+     fn expect_cursor(handle: &AppHandle<()>, what: &str, want: impl Fn(Shape, Shape) -> Shape + Send + Copy + 'static) {
++        if let Err((current, appkit, at)) = cursor_within(handle, want, Duration::from_secs(3)) {
++            let (_, hand, arrow) = on_main(handle, shapes);
++            panic!("{what}: the cursor is {current:?}, want {:?} (open hand {hand:?}, arrow {arrow:?}); AppKit's current cursor {appkit:?}, pointer {at:?}", want(hand, arrow));
++        }
++    }
++
++    fn appkit_cursor() -> (Option<Shape>, (f64, f64)) {
++        // SAFETY: probe-only AppKit reads on the main thread (`on_main`).
++        unsafe {
++            let current: *mut AnyObject = msg_send![class!(NSCursor), currentCursor];
++            let at: NSPoint = msg_send![class!(NSEvent), mouseLocation];
++            (shape(current), (at.x, at.y))
++        }
++    }
++
++    fn cursor_within(handle: &AppHandle<()>, want: impl Fn(Shape, Shape) -> Shape + Send + Copy + 'static, limit: Duration) -> Result<(), (Option<Shape>, Option<Shape>, (f64, f64))> {
+         let start = rune::time::now();
+         loop {
+             let (current, hand, arrow) = on_main(handle, shapes);
+-            let want = want(hand, arrow);
+-            if current == Some(want) { return }
+-            assert!(start.elapsed() < Duration::from_secs(3), "{what}: the cursor is {current:?}, want {want:?} (open hand {hand:?}, arrow {arrow:?})");
++            if current == Some(want(hand, arrow)) { return Ok(()) }
++            if start.elapsed() >= limit {
++                let (appkit, at) = on_main(handle, appkit_cursor);
++                return Err((current, appkit, at));
++            }
+             std::thread::sleep(Duration::from_millis(20));
+         }
+     }
+ 
++    fn stress(handle: &AppHandle<()>, card: (f64, f64), away: (f64, f64), rounds: u32) {
++        for gap in [0u64, 150] {
++            let mut missed = 0;
++            for i in 0..rounds {
++                on_main(handle, move || warp(card));
++                if cursor_within(handle, |hand, _| hand, Duration::from_secs(1)).is_err() { eprintln!("w180 gap {gap} #{i}: no hand before leaving"); }
++                on_main(handle, move || warp(away));
++                if gap > 0 { std::thread::sleep(Duration::from_millis(gap)); }
++                on_main(handle, move || warp(card));
++                if let Err((current, appkit, at)) = cursor_within(handle, |hand, _| hand, Duration::from_secs(1)) {
++                    missed += 1;
++                    eprintln!("w180 gap {gap} #{i}: system {current:?} appkit {appkit:?} pointer {at:?}");
++                    on_main(handle, move || warp(away));
++                    std::thread::sleep(Duration::from_millis(300));
++                }
++            }
++            eprintln!("w180 gap {gap} ms: {missed}/{rounds} never showed the hand again within 1 s");
++        }
++    }
++
+     fn drive(handle: &AppHandle<()>, overlay: &OverlayHandle<()>, pid: i32) {
+         let (_, hand, arrow) = on_main(handle, shapes);
+         assert_ne!(hand, arrow, "the open hand and the arrow need different shapes to tell them apart");
+@@ -133,6 +171,7 @@ mod mac {
+         on_main(handle, move || warp(away));
+         expect_cursor(handle, "off the overlay", |_, arrow| arrow);
+         assert_eq!(on_main(handle, frontmost_pid), pid, "the helper kept the front throughout");
++        if let Some(rounds) = std::env::var_os("RUNE_W180_STRESS").and_then(|v| v.to_str()?.parse().ok()) { stress(handle, card, away, rounds); }
+ 
+         // Fading out, the panel stops taking clicks at once, though it's still on screen.
+         on_main(handle, move || warp(card));

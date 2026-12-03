@@ -17,9 +17,10 @@ use super::Factory;
 #[cfg_attr(any(target_os = "android", target_os = "ios"), allow(dead_code))]
 pub fn run<S: 'static>(app: App<S>, args: Args) -> Result<(), String> {
     let accessory = app.accessory;
+    let open_inactive = app.open_inactive;
     let single_instance_dbus = app.single_instance_dbus;
     let prewarm = app.gpu.is_none();
-    run_configured(Box::new(move |_| vec![WindowSpec::from_app("main", app).into()]), args, accessory, single_instance_dbus, prewarm)
+    run_configured(Box::new(move |_| vec![WindowSpec::from_app("main", app).into()]), args, accessory, open_inactive, single_instance_dbus, prewarm)
 }
 
 pub(crate) fn run_windows(factory: Factory, args: Args, options: crate::RunOptions) -> Result<(), String> {
@@ -29,7 +30,7 @@ pub(crate) fn run_windows(factory: Factory, args: Args, options: crate::RunOptio
         return crate::platform::android::run_windows(factory);
     }
     #[cfg(not(target_os = "android"))]
-    run_configured(factory, args, options.accessory, true, true)
+    run_configured(factory, args, options.accessory, false, true, true)
 }
 
 /// Without a display (no `WAYLAND_DISPLAY` or `DISPLAY`, a refused X11 connection) the event
@@ -116,14 +117,14 @@ pub(crate) fn exit_action(
 }
 
 #[cfg(target_arch = "wasm32")]
-fn run_configured(_: Factory, _: Args, _: bool, _: bool, _: bool) -> Result<(), String> {
+fn run_configured(_: Factory, _: Args, _: bool, _: bool, _: bool, _: bool) -> Result<(), String> {
     Err("native window factories are unsupported on web; use App::run for one canvas".into())
 }
 
 #[cfg(not(target_arch = "wasm32"))]
 #[allow(unsafe_code)]
-fn run_configured(factory: Factory, args: Args, accessory: bool, single_instance_dbus: bool, prewarm: bool) -> Result<(), String> {
-    let _ = (accessory, single_instance_dbus);
+fn run_configured(factory: Factory, args: Args, accessory: bool, open_inactive: bool, single_instance_dbus: bool, prewarm: bool) -> Result<(), String> {
+    let _ = (accessory, open_inactive, single_instance_dbus);
     // A relaunch goes on once the app it restarts has exited.
     crate::render::reopen_prewarm();
     crate::relaunch::wait_for_previous();
@@ -131,9 +132,10 @@ fn run_configured(factory: Factory, args: Args, accessory: bool, single_instance
     super::display_queue::reset_closed();
     crate::tooling::perf_warn::launch::run_starts();
     crate::platform::ready_signal::run_starts();
-    // `RUNE_OPEN_INACTIVE` (a tool's launch): the app doesn't take activation at launch either.
+    // `App::open_inactive` or `RUNE_OPEN_INACTIVE` (a tool's launch): the app doesn't take
+    // activation at launch either.
     #[cfg(target_os = "macos")]
-    let inactive = accessory || std::env::var_os("RUNE_OPEN_INACTIVE").is_some();
+    let inactive = accessory || open_inactive || std::env::var_os("RUNE_OPEN_INACTIVE").is_some();
     // AppKit's saved window state would hold the first window off the screen until the app has
     // launched.
     #[cfg(target_os = "macos")]

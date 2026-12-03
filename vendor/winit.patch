@@ -25,7 +25,16 @@ diff --git a/src/platform_impl/linux/wayland/seat/pointer/mod.rs b/src/platform_
 diff --git a/src/platform/macos.rs b/src/platform/macos.rs
 --- a/src/platform/macos.rs
 +++ b/src/platform/macos.rs
-@@ -435,2 +435,10 @@ pub trait EventLoopBuilderExtMacOS {
+@@ -430,7 +430,16 @@ pub trait EventLoopBuilderExtMacOS {
+ 
+-    /// Used to prevent the application from automatically activating when launched if
+-    /// another application is already active.
++    /// Used to prevent the application from automatically activating when launched.
+     ///
+-    /// The default behavior is to ignore other applications and activate when launched.
++    /// The default behavior is to ignore other applications and activate when launched. With
++    /// `false` the application doesn't ask for activation at launch at all, and windows stay
++    /// where they were ordered in instead of being made key.
      fn with_activate_ignoring_other_apps(&mut self, ignore: bool) -> &mut Self;
 +
 +    /// Whether a bundled app with no activation policy of its own gets `NewEvents(Init)` and
@@ -36,7 +45,7 @@ diff --git a/src/platform/macos.rs b/src/platform/macos.rs
 +    /// Off by default.
 +    fn with_init_before_finish_launching(&mut self, early: bool) -> &mut Self;
  }
-@@ -438,2 +446,8 @@ pub trait EventLoopBuilderExtMacOS {
+@@ -438,2 +447,8 @@ pub trait EventLoopBuilderExtMacOS {
  impl<T> EventLoopBuilderExtMacOS for EventLoopBuilder<T> {
 +    #[inline]
 +    fn with_init_before_finish_launching(&mut self, early: bool) -> &mut Self {
@@ -45,7 +54,7 @@ diff --git a/src/platform/macos.rs b/src/platform/macos.rs
 +    }
 +
      #[inline]
-@@ -531 +545,32 @@ pub enum OptionAsAlt {
+@@ -531 +546,32 @@ pub enum OptionAsAlt {
  }
 +
 +/// Rune: the default menu `with_default_menu` installs before the init events, for an app that
@@ -1554,13 +1563,23 @@ diff --git a/src/platform_impl/macos/app_state.rs b/src/platform_impl/macos/app_
 +    }
 +
      // NOTE: This will, globally, only be run once, no matter how many
-@@ -138,12 +178,15 @@ impl ApplicationDelegate {
+@@ -134,16 +174,21 @@ impl ApplicationDelegate {
  
+-        window_activation_hack(&app);
+-        #[allow(deprecated)]
+-        app.activateIgnoringOtherApps(self.ivars().activate_ignoring_other_apps);
+-
 -        if self.ivars().default_menu {
 -            // The menubar initialization should be before the `NewEvents` event, to allow
 -            // overriding of the default menu even if it's created
 -            menu::initialize(&app);
--        }
++        if self.ivars().activate_ignoring_other_apps {
++            window_activation_hack(&app);
++            #[allow(deprecated)]
++            app.activateIgnoringOtherApps(true);
+         }
+ 
+-        self.ivars().waker.borrow_mut().start();
 +        // `will_finish_launching` did the rest already.
 +        if !self.ivars().init_dispatched.get() {
 +            if self.ivars().default_menu {
@@ -1569,11 +1588,10 @@ diff --git a/src/platform_impl/macos/app_state.rs b/src/platform_impl/macos/app_
 +                menu::initialize(&app);
 +            }
  
--        self.ivars().waker.borrow_mut().start();
-+            self.ivars().waker.borrow_mut().start();
- 
 -        self.set_is_running(true);
 -        self.dispatch_init_events();
++            self.ivars().waker.borrow_mut().start();
++
 +            self.set_is_running(true);
 +            self.dispatch_init_events();
 +        }

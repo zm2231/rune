@@ -57,6 +57,8 @@ mod menu_key_equivalent_macos;
 #[cfg(target_os = "macos")]
 mod open_activates;
 #[cfg(target_os = "macos")]
+mod open_inactive_launch;
+#[cfg(target_os = "macos")]
 mod popup_menu_macos;
 #[cfg(target_os = "macos")]
 mod shortcut_layout_macos;
@@ -85,6 +87,10 @@ fn main() {
     }
     if std::env::var_os("RUNE_OPEN_ACTIVATES_HELPER").is_some() {
         open_activates::main();
+        return;
+    }
+    if std::env::var_os("RUNE_OPEN_INACTIVE_LAUNCH_HELPER").is_some() {
+        open_inactive_launch::main();
         return;
     }
     #[cfg(feature = "macos-background-cursor")]
@@ -137,6 +143,12 @@ fn main() {
             gui_only: true,
             skip_message: "open_activates: skipped (set RUNE_GUI_TESTS=1 in a GUI session)",
             run: open_activates::main,
+        },
+        Suite {
+            name: "open_inactive_launch",
+            gui_only: true,
+            skip_message: "open_inactive_launch: skipped (set RUNE_GUI_TESTS=1 in a GUI session)",
+            run: open_inactive_launch::main,
         },
         Suite {
             name: "macos_drag_out",

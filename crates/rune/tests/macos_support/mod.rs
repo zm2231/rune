@@ -50,11 +50,43 @@ pub fn exit_with_parent() {
         .and_then(|pid| pid.parse().ok())
         .expect("a helper started through ChildExe::command");
     std::thread::spawn(move || {
-        while std::os::unix::process::parent_id() == parent {
-            std::thread::sleep(Duration::from_millis(100));
+        if let Err(error) = wait_for_exit(parent) {
+            eprintln!("helper: can't watch the test that started it: {error}");
+            std::process::exit(1)
         }
         std::process::exit(0)
     });
+}
+
+fn wait_for_exit(parent: u32) -> std::io::Result<()> {
+    // SAFETY: `kqueue` takes no arguments; `kevent` gets a zeroed, filled-in change for the queue
+    // it returned and a single-entry output buffer, both live for each call.
+    unsafe {
+        let queue = libc::kqueue();
+        if queue < 0 { return Err(std::io::Error::last_os_error()) }
+        let mut watch: libc::kevent = std::mem::zeroed();
+        watch.ident = parent as libc::uintptr_t;
+        watch.filter = libc::EVFILT_PROC;
+        watch.flags = libc::EV_ADD | libc::EV_ONESHOT;
+        watch.fflags = libc::NOTE_EXIT;
+        if libc::kevent(queue, &watch, 1, std::ptr::null_mut(), 0, std::ptr::null()) < 0 {
+            let error = std::io::Error::last_os_error();
+            libc::close(queue);
+            return if error.raw_os_error() == Some(libc::ESRCH) { Ok(()) } else { Err(error) };
+        }
+        let mut event: libc::kevent = std::mem::zeroed();
+        while std::os::unix::process::parent_id() == parent
+            && libc::kevent(queue, std::ptr::null(), 0, &mut event, 1, std::ptr::null()) < 0
+        {
+            let error = std::io::Error::last_os_error();
+            if error.kind() != std::io::ErrorKind::Interrupted {
+                libc::close(queue);
+                return Err(error);
+            }
+        }
+        libc::close(queue);
+        Ok(())
+    }
 }
 
 pub fn warp((x, y): (f64, f64)) {

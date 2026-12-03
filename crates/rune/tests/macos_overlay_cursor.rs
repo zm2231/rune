@@ -3,7 +3,8 @@
 //! takes input only on its hit regions (`OverlayInput::Regions`); a helper app holds the focus
 //! (handed to it with CuaDriver when nothing yields). The overlay polls the real pointer, so the
 //! test warps it (which moves the cursor but posts no events) and reads the window server's
-//! cursor with `[NSCursor currentSystemCursor]`. Off the hit region it is the arrow again.
+//! cursor with `[NSCursor currentSystemCursor]`. Off the hit region it is the arrow again, and
+//! so is it over a window above the overlay that covers part of the hit region.
 //! Fading out, the panel clicks through at once, for the whole fade.
 //! Opens windows, so it only runs with RUNE_GUI_TESTS=1 in a logged-in GUI session:
 //! `RUNE_GUI_TESTS=1 cargo test -p rune --features macos-background-cursor --test macos_overlay_cursor`.
@@ -25,7 +26,7 @@ mod mac {
     use std::sync::Mutex;
     use std::time::Duration;
     use objc2::{class, msg_send, rc::Retained, runtime::{AnyObject, Bool}};
-    use objc2_foundation::{NSArray, NSPoint, NSSize};
+    use objc2_foundation::{NSArray, NSPoint, NSRect, NSSize};
     use rune::*;
     use crate::macos_support::child_exe::ChildExe;
     use crate::macos_support::{activate_helper, app_active, frontmost_pid, on_main, wait, warp};
@@ -134,6 +135,26 @@ mod mac {
         expect_cursor(handle, "off the overlay", |_, arrow| arrow);
         assert_eq!(on_main(handle, frontmost_pid), pid, "the helper kept the front throughout");
 
+        // A window above the overlay covers the card's right end and takes the pointer there.
+        let exposed = (f64::from(PANEL[0] + CARD[0] + 20.0), card.1);
+        let covered = (f64::from(PANEL[0] + CARD[0] + CARD[2] - 20.0), card.1);
+        on_main(handle, move || warp(exposed));
+        expect_cursor(handle, "over the card", |hand, _| hand);
+        let cover = on_main(handle, || cover_window([f64::from(PANEL[0] + CARD[0] + CARD[2] - 40.0), f64::from(PANEL[1]), 120.0, f64::from(PANEL[3])]));
+        on_main(handle, move || warp(covered));
+        expect_cursor(handle, "over a window covering the card", |_, arrow| arrow);
+        let further = (covered.0 + 10.0, covered.1 + 10.0);
+        on_main(handle, move || warp(further));
+        std::thread::sleep(Duration::from_millis(300));
+        expect_cursor(handle, "moving over the window covering the card", |_, arrow| arrow);
+        on_main(handle, move || warp(exposed));
+        expect_cursor(handle, "over the card beside the covering window", |hand, _| hand);
+        on_main(handle, move || warp(covered));
+        expect_cursor(handle, "back over the covering window", |_, arrow| arrow);
+        on_main(handle, move || close_window(cover));
+        expect_cursor(handle, "over the card once the covering window closes", |hand, _| hand);
+        assert_eq!(on_main(handle, frontmost_pid), pid, "the covering window took no focus");
+
         // Fading out, the panel stops taking clicks at once, though it's still on screen.
         on_main(handle, move || warp(card));
         expect_cursor(handle, "over the card before the fade", |hand, _| hand);
@@ -142,6 +163,34 @@ mod mac {
         assert!(on_main(handle, move || ordered_in(number)), "checked while the fade runs, before the panel orders out");
         overlay.show();
         wait("the shown panel to take the pointer again", || on_main(handle, move || panel(number).is_some_and(|(_, ignores)| !ignores)));
+    }
+
+    /// A borderless window above the overlay at `[x, y, width, height]` (points from the primary
+    /// display's top-left), shown without activating the app. Returns it for [`close_window`].
+    fn cover_window([x, y, width, height]: [f64; 4]) -> usize {
+        // SAFETY: invoked on the AppKit main thread (`on_main`); makes, places and orders in a new
+        // `NSWindow`, whose ownership passes to the caller as a retained pointer.
+        unsafe {
+            let screens: Retained<NSArray<AnyObject>> = msg_send![class!(NSScreen), screens];
+            let primary: NSRect = msg_send![&*screens.objectAtIndex(0), frame];
+            let rect = NSRect::new(NSPoint::new(x, primary.size.height - y - height), NSSize::new(width, height));
+            let window: *mut AnyObject = msg_send![class!(NSWindow), alloc];
+            let window: *mut AnyObject = msg_send![window, initWithContentRect: rect, styleMask: 0usize, backing: 2usize, defer: false];
+            let _: () = msg_send![window, setReleasedWhenClosed: false];
+            let _: () = msg_send![window, setLevel: 5isize];
+            let _: () = msg_send![window, orderFrontRegardless];
+            window as usize
+        }
+    }
+
+    fn close_window(window: usize) {
+        // SAFETY: invoked on the AppKit main thread (`on_main`); `window` is the retained `NSWindow`
+        // `cover_window` returned, closed and released exactly once here.
+        unsafe {
+            let window = window as *mut AnyObject;
+            let _: () = msg_send![window, close];
+            let _: () = msg_send![window, release];
+        }
     }
 
     /// Whether the panel with CGWindowID `number` is still ordered in (a fade-out orders it out

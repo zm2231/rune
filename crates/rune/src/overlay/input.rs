@@ -329,7 +329,7 @@ impl OverlayCore {
 
     /// A turn's pointer work once the panel has sampled: the position to report, if any.
     #[cfg(target_os = "macos")]
-    pub(super) fn turn_position(&mut self, app: &mut dyn OverlayApp, pointer: &crate::platform::macos::PointerState) -> Option<(f32, f32)> {
+    pub(super) fn turn_position(&mut self, app: &mut dyn OverlayApp, pointer: &crate::platform::macos::PointerState) -> Option<crate::platform::macos::Reading> {
         self.before_position(app, pointer);
         pointer.take_position()
     }

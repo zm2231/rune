@@ -674,7 +674,7 @@ impl<T: 'static> Overlay<T> {
         with_app!(self, |core, app| core.native_moved(&mut app, pointer, x, y))
     }
     #[cfg(target_os = "macos")]
-    pub(super) fn turn_position(&mut self, pointer: &crate::platform::macos::PointerState) -> Option<(f32, f32)> {
+    pub(super) fn turn_position(&mut self, pointer: &crate::platform::macos::PointerState) -> Option<crate::platform::macos::Reading> {
         with_app!(self, |core, app| core.turn_position(&mut app, pointer))
     }
     #[cfg(target_os = "macos")]

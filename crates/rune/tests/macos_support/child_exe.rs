@@ -83,3 +83,16 @@ fn remove(path: &Path) {
         Err(_) => None,
     };
 }
+
+/// For a harness-free test whose checks use AppKit in-process: in the process cargo started,
+/// runs this binary again from its [`ChildExe`] folder and exits with the child's result; in
+/// that child, returns so the checks run on its main thread.
+pub fn rerun_alone() {
+    const CHILD: &str = "RUNE_TEST_RERUN_ALONE";
+    if std::env::var_os(CHILD).is_some() {
+        return;
+    }
+    let status = ChildExe::new().command().env(CHILD, "1").status().expect("start the test's own child");
+    assert!(status.success(), "the test's checks failed in its child ({status})");
+    std::process::exit(0);
+}

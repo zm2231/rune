@@ -23,6 +23,7 @@ use crate::render::gpu::pool::Coming;
 use crate::render::{Gpu, Renderer};
 use crate::window::CpuFirst;
 use crate::time::Instant;
+pub(in crate::window) use rebind::presented as rebind_presented;
 pub(super) use crate::window::warm_frame::{warm_frame, warm_instances};
 use crate::window::WakeEvent;
 use crate::window::host::{CompositorFrame, Host};
@@ -30,6 +31,7 @@ use crate::window::surface::{Win, acquire, reblend_core, rebuild_renderer_core};
 use thread::{Share, lower_priority, prepare, share_on};
 pub(crate) use thread::warm_gpu_cache;
 
+mod rebind;
 mod thread;
 
 /// Where a window's frames go. Windows that need the GPU from their first frame (a compositor,
@@ -53,8 +55,8 @@ pub(in crate::window) enum SurfaceMode {
     /// The GPU draws through the committed visual, which lives as long as the window's surface.
     Handed { handover: Handover },
     /// The GPU's swap chain was made again (a lost device) on the same visual: committed once its
-    /// first frame has presented and finished (`Host::draw`).
-    Rebinding { handover: Handover },
+    /// first frame has presented and finished (`Host::rebind_if_done`).
+    Rebinding { handover: Handover, done: Option<Arc<AtomicBool>> },
 }
 
 /// A GPU frame copied into a buffer the CPU can read: rows `row` bytes apart, `size` pixels.
@@ -249,7 +251,7 @@ impl SurfaceMode {
     /// The visual a handed-over window's swap chain goes on.
     pub(in crate::window) fn visual(&self) -> Option<*mut std::ffi::c_void> {
         match self {
-            SurfaceMode::Handed { handover } | SurfaceMode::Rebinding { handover } => Some(handover.visual()),
+            SurfaceMode::Handed { handover } | SurfaceMode::Rebinding { handover, .. } => Some(handover.visual()),
             SurfaceMode::Gpu | SurfaceMode::Cpu { .. } | SurfaceMode::HandingOver { .. } => None,
         }
     }
@@ -258,7 +260,7 @@ impl SurfaceMode {
     /// (`video_layer`).
     pub(in crate::window) fn handover(&self) -> Option<&Handover> {
         match self {
-            SurfaceMode::Handed { handover } | SurfaceMode::Rebinding { handover } => Some(handover),
+            SurfaceMode::Handed { handover } | SurfaceMode::Rebinding { handover, .. } => Some(handover),
             SurfaceMode::Gpu | SurfaceMode::Cpu { .. } | SurfaceMode::HandingOver { .. } => None,
         }
     }
@@ -266,7 +268,7 @@ impl SurfaceMode {
     #[cfg(feature = "windows-system-material")]
     pub(in crate::window) fn handover_mut(&mut self) -> Option<&mut Handover> {
         match self {
-            SurfaceMode::Handed { handover } | SurfaceMode::Rebinding { handover } => Some(handover),
+            SurfaceMode::Handed { handover } | SurfaceMode::Rebinding { handover, .. } => Some(handover),
             SurfaceMode::Gpu | SurfaceMode::Cpu { .. } | SurfaceMode::HandingOver { .. } => None,
         }
     }
@@ -275,7 +277,7 @@ impl SurfaceMode {
     pub(in crate::window) fn rebind(&mut self) {
         if let SurfaceMode::Handed { .. } = self {
             let SurfaceMode::Handed { handover } = std::mem::take(self) else { unreachable!() };
-            *self = SurfaceMode::Rebinding { handover };
+            *self = SurfaceMode::Rebinding { handover, done: None };
         }
     }
 }
@@ -432,7 +434,7 @@ impl Host {
     /// finished a frame.
     pub(in crate::window) fn gpu_ready(&mut self) {
         if self.poll_gpu_loss() { return; }
-        if self.win.as_ref().is_some_and(|w| matches!(w.native.mode, SurfaceMode::HandingOver { .. })) { return self.hand_over_if_done(); }
+        if self.win.as_ref().is_some_and(|w| matches!(w.native.mode, SurfaceMode::HandingOver { .. } | SurfaceMode::Rebinding { .. })) { return self.hand_over_if_done(); }
         let Some(w) = self.win.as_mut() else { return };
         let SurfaceMode::Cpu { job: GpuJob::Building { slot, tries, animating, ready, urgent, _making: making, .. }, .. } = &mut w.native.mode else { return };
         let (tries, urgent) = (*tries, *urgent);
@@ -655,6 +657,7 @@ impl Host {
     /// buffer goes on a worker after counting the frame's drift.
     pub(in crate::window) fn hand_over_if_done(&mut self) {
         if self.poll_gpu_loss() { return; }
+        self.rebind_if_done();
         let (Some(w), Some((gpu, renderer))) = (self.win.as_mut(), self.gpu.as_mut()) else { return };
         match &mut w.native.mode {
             SurfaceMode::HandingOver { done: Some((done, _)), tries, .. } => {

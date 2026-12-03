@@ -401,7 +401,7 @@ impl Host {
         #[cfg(target_os = "windows")]
         let native = {
             let mode = match dcomp_handover {
-                Some(handover) => handover::SurfaceMode::Rebinding { handover },
+                Some(handover) => handover::SurfaceMode::Rebinding { handover, done: None },
                 None => handover::SurfaceMode::Gpu,
             };
             let last_maximized = window.is_maximized();

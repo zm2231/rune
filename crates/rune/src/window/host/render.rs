@@ -535,17 +535,8 @@ pub(super) fn submit_and_present_window(
     crate::window::linux::handover::handed(l, gpu, readback);
     #[cfg(target_os = "windows")]
     l.native.slot.presented_on(&gpu.queue);
-    // A swap chain made again on a handed-over window's visual takes over now (`cpu_frame`).
     #[cfg(target_os = "windows")]
-    if matches!(l.native.mode, handover::SurfaceMode::Rebinding { .. }) {
-        let polled = rune_gpu::health::wait_for_queue(&gpu.device, &gpu.queue);
-        if should_commit_rebind(&polled, gpu.is_lost())
-            && let handover::SurfaceMode::Rebinding { handover } = std::mem::take(&mut l.native.mode)
-        {
-            if let Err(error) = handover.commit() { eprintln!("rune: the window's new swap chain couldn't take over: {error}"); }
-            l.native.mode = handover::SurfaceMode::Handed { handover };
-        }
-    }
+    if !gpu.is_lost() { handover::rebind_presented(l, gpu, &host.native_handle); }
     // Synchronized drag resize exit (`RUNE_RESIZE_SYNC=1`): once this normal flip-model frame
     // finishes on the GPU, re-attach DirectComposition and free drag resources.
     #[cfg(target_os = "windows")]
@@ -568,7 +559,7 @@ pub(super) fn submit_and_present_window(
         l.first_frame.presented(crate::time::now(), gpu, &mut l.first_finished, move || handle.send(crate::window::WakeEvent::FirstFrameDone));
     }
     #[cfg(target_os = "windows")]
-    if !gpu.is_lost() {
+    if !gpu.is_lost() && !matches!(l.native.mode, handover::SurfaceMode::Rebinding { .. }) {
         let present = if l.native.cloak.traces() { l.surface.as_ref().and_then(crate::window::win32::on_screen::last_present) } else { None };
         if let Some(finish) = l.native.cloak.presented(&l.window, crate::time::now(), present) {
             gpu.queue.on_submitted_work_done(move || finish.signal());

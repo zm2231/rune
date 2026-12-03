@@ -120,6 +120,7 @@ impl Host {
             self.look();
             self.hand_over_if_done();
             if self.win.as_ref().is_some_and(|w| w.native.mode.cpu_draws()) { return self.draw_cpu(resizing); }
+            if self.rebind_waits() { return; }
             if self.try_draw_drag_resize() { return; }
         }
         // Linux: so does one there (`linux::cpu_frame`).

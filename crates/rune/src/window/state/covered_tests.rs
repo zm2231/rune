@@ -144,6 +144,7 @@ fn a_covered_window_with_a11y_keeps_its_tree_within_an_interval_of_its_state() {
     let mut rt = Runtime::new(Chat::default(), view, (200.0, 50.0), Env { system_dark: true, scale: 1.0 });
     rt.poll = Some(|chat, _, _| { let unread = chat.read < chat.messages; chat.read = chat.messages; unread });
     rt.wall_start = Some(crate::time::now());
+    rt.frame.set_test_clock(crate::ManualClock::new(60.0));
     rt.frame(0.0);
     rt.a11y_activate("Chat");
     assert!(rt.a11y_update().is_some(), "initial tree sent");
@@ -152,7 +153,7 @@ fn a_covered_window_with_a11y_keeps_its_tree_within_an_interval_of_its_state() {
     let mut builds: Vec<(f64, u32)> = Vec::new();
     let step = |rt: &mut Runtime<Chat>, t: f64, builds: &mut Vec<(f64, u32)>| {
         let before = BUILDS.get();
-        rt.wall_start = Some(crate::time::now() - Duration::from_secs_f64(t));
+        rt.frame.test_clock_mut().expect("test clock installed").seek(t);
         covered_step(rt);
         assert!(BUILDS.get() - before <= 1);
         if BUILDS.get() > before {

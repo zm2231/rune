@@ -185,6 +185,16 @@ fn local(panel: &NSPanel, pointer: NSPoint) -> ((f32, f32), bool) {
     ((x, y), x >= 0.0 && y >= 0.0 && x < frame.size.width as f32 && y < frame.size.height as f32)
 }
 
+#[allow(unsafe_code)]
+fn above(panel: isize, window: isize) -> bool {
+    use objc2_core_graphics::{CGWindowListCreate, CGWindowListOption};
+    let Ok(panel) = u32::try_from(panel) else { return false };
+    let Some(windows) = CGWindowListCreate(CGWindowListOption::OptionOnScreenAboveWindow, panel) else { return false };
+    // SAFETY: `CGWindowListCreate` returns an array whose values are `CGWindowID`s stored in the
+    // pointer-sized slots, not objects; each index is below the array's count.
+    (0..windows.count()).any(|i| unsafe { windows.value_at_index(i) } as usize == window as usize)
+}
+
 pub(super) struct MouseMonitors { tokens: Vec<Retained<NSObject>> }
 
 impl Drop for MouseMonitors {
@@ -230,9 +240,11 @@ impl Panel {
         self.pointer.sync_poll(visible, now);
     }
     /// Whether a leave AppKit reported still holds. AppKit reports it after the fact, so the
-    /// pointer can be back over the panel (and the panel the window under it) by then; the
-    /// samples say where it is. A leave that holds while the pointer is off the panel makes the
-    /// next sample over it report its position, even one the samples read before it left.
+    /// pointer can be back over the panel by then; the samples say where it is. Over the panel,
+    /// it holds only where a window above the panel takes the pointer: right after the pointer
+    /// comes back, the window server can name a window below the panel there. A leave that holds
+    /// while the pointer is off the panel makes the next sample over it report its position, even
+    /// one the samples read before it left.
     #[allow(unsafe_code)]
     pub fn leave_holds(&self) -> bool {
         let pointer = NSEvent::mouseLocation();
@@ -243,7 +255,8 @@ impl Panel {
         // SAFETY: class method on `NSWindow` on AppKit's main thread, taking an `NSPoint` in screen
         // coordinates and a window number (0: all windows), returning a window number (`NSInteger`).
         let top: isize = unsafe { msg_send![NSWindow::class(), windowNumberAtPoint: pointer, belowWindowWithWindowNumber: 0isize] };
-        top != self.panel.windowNumber()
+        let panel = self.panel.windowNumber();
+        top != panel && above(panel, top)
     }
     pub fn set_input(&self, input: OverlayInput) {
         self.pointer.input.set(input);

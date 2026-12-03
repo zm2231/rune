@@ -1,8 +1,12 @@
 //! Off-screen AVFoundation verification of `Player::step` after exact seeks (CFR and VFR).
-//! Runs on the main thread without opening a window, activating AppKit, or touching a GPU.
+//! Runs on the main thread without opening a window or activating AppKit.
 
 #[cfg(not(target_os = "macos"))]
 fn main() {}
+
+#[cfg(target_os = "macos")]
+#[path = "../../rune/tests/macos_support/child_exe.rs"]
+mod child_exe;
 
 #[cfg(target_os = "macos")]
 #[allow(unsafe_code)]
@@ -137,6 +141,8 @@ fn main() {
         assert!((pts - expected_pts).abs() < 1e-3, "seek({target}) landed on {pts}, expected {expected_pts}");
     }
 
+    child_exe::rerun_alone();
+    drop(objc2_metal::MTLCreateSystemDefaultDevice());
     enable_playback();
 
     let cfr_path = Path::new(env!("CARGO_MANIFEST_DIR")).join("../rune/tests/fixtures/rgbw.mp4");

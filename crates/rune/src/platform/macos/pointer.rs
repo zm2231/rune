@@ -7,11 +7,30 @@ use objc2_foundation::{NSObject, NSPoint};
 use crate::{OverlayInput, OverlaySupport};
 use super::{Panel, cursor::set_ns_cursor, geometry::{contains_pointer, screen_id}, hold::{self, Effect, Event, Hold, Point}};
 
+/// What a pointer sample tells the runtime.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub(crate) enum Reading {
+    /// The pointer is at this point, in the panel's top-left points.
+    At(Point),
+    /// The pointer is over the panel's hit area, but a window above the panel takes it there.
+    Covered,
+}
+
+/// A window found under the pointer that wasn't the panel, and whether it was above the panel
+/// then. Windows can be raised or lowered with the pointer still, so it is asked again after
+/// [`Under::FRESH`].
+#[derive(Clone, Copy)]
+struct Under { panel: isize, window: isize, above: bool, at: Instant }
+
+impl Under {
+    const FRESH: Duration = Duration::from_millis(250);
+}
+
 #[derive(Default)]
 pub(crate) struct PointerState {
     input: Cell<OverlayInput>,
     regions: RefCell<Vec<[f32; 4]>>,
-    pending: Cell<Option<(f32, f32)>>,
+    pending: Cell<Option<Reading>>,
     hold: RefCell<Hold>,
     /// The last press winit dispatched was the only click the hold had queued, so what the hold
     /// learns about the button after it is about the press the runtime holds. With anything else
@@ -29,6 +48,7 @@ pub(crate) struct PointerState {
     /// The runtime heard the pointer leave while the samples last saw it over the panel: the
     /// next sample over the panel reports its position even if it is the last one read.
     left: Cell<bool>,
+    under: Cell<Option<Under>>,
 }
 
 impl PointerState {
@@ -93,7 +113,7 @@ impl PointerState {
         self.recovered_release.take()
     }
     /// The sampled position to report, unless a click it's newer than is still on its way.
-    pub(crate) fn take_position(&self) -> Option<Point> {
+    pub(crate) fn take_position(&self) -> Option<Reading> {
         if self.hold.borrow().ahead_of_clicks() { None } else { self.pending.take() }
     }
     /// One reading of the button and pointer. True if the position is new.
@@ -104,7 +124,17 @@ impl PointerState {
         let repeat = self.last.replace(Some(at)) == Some(at);
         if repeat && !(inside && self.left.get()) { return false; }
         self.left.set(false);
-        self.pending.set(Some(at));
+        self.pending.set(Some(Reading::At(at)));
+        true
+    }
+    /// A reading over the panel's hit area where a window above the panel takes the pointer: the
+    /// runtime hears it leave, and hears its position again once the panel has it back.
+    pub(crate) fn read_covered(&self, buttons: usize, now: Instant, at: Point) -> bool {
+        self.observe_release(buttons, now, at);
+        self.last.set(Some(at));
+        self.left();
+        if !self.inside.replace(false) { return false; }
+        self.pending.set(Some(Reading::Covered));
         true
     }
     pub(crate) fn released(&self) { self.step(Event::Released); }
@@ -121,8 +151,9 @@ impl PointerState {
     /// rects replace it. The arrow once the pointer is off the hit area.
     fn reapply_cursor(&self, panel: &NSPanel) {
         let Some(cursor) = self.cursor.get() else { return };
-        let ((x, y), inside) = local(panel, NSEvent::mouseLocation());
-        if inside && self.hit(x, y) { set_ns_cursor(cursor); }
+        let pointer = NSEvent::mouseLocation();
+        let ((x, y), inside) = local(panel, pointer);
+        if inside && self.hit(x, y) && !self.covered(panel, pointer) { set_ns_cursor(cursor); }
         else { self.cursor.set(None); set_ns_cursor(crate::el::Cursor::Default); }
     }
     /// Whether a sample can tell the overlay anything: one passing every click through, holding
@@ -169,13 +200,39 @@ impl PointerState {
             NSScreen::screens(mtm).iter().find(|s| contains_pointer(s, pointer))
                 .is_some_and(|s| self.display.replace(Some(screen_id(&s))) != Some(screen_id(&s)))
         });
-        let moved = self.read(buttons, crate::time::now(), (x, y), inside, display_changed);
+        let now = crate::time::now();
+        let covered = inside && !self.captured() && self.over(x, y) && self.covered(panel, pointer);
+        let moved = if covered { self.read_covered(buttons, now, (x, y)) } else { self.read(buttons, now, (x, y), inside, display_changed) };
         let ignore = !self.hit(x, y);
         if panel.ignoresMouseEvents() != ignore {
             panel.setIgnoresMouseEvents(ignore);
             self.trace(panel, "flip", None);
         }
         if moved && let Some(wake) = wake { wake(); }
+    }
+}
+
+impl PointerState {
+    /// Whether a window above the panel takes the pointer at `pointer` (screen coordinates), over
+    /// the panel. The window server can name a window below the panel there too, right after the
+    /// pointer comes back; that one doesn't cover it.
+    #[allow(unsafe_code)]
+    fn covered(&self, panel: &NSPanel, pointer: NSPoint) -> bool {
+        // SAFETY: class method on `NSWindow` on AppKit's main thread, taking an `NSPoint` in screen
+        // coordinates and a window number (0: all windows), returning a window number (`NSInteger`).
+        let top: isize = unsafe { msg_send![NSWindow::class(), windowNumberAtPoint: pointer, belowWindowWithWindowNumber: 0isize] };
+        let number = panel.windowNumber();
+        if top == number {
+            self.under.set(None);
+            return false;
+        }
+        let now = crate::time::now();
+        if let Some(under) = self.under.get() && under.panel == number && under.window == top && now.duration_since(under.at) < Under::FRESH {
+            return under.above;
+        }
+        let covers = above(number, top);
+        self.under.set(Some(Under { panel: number, window: top, above: covers, at: now }));
+        covers
     }
 }
 
@@ -245,18 +302,13 @@ impl Panel {
     /// comes back, the window server can name a window below the panel there. A leave that holds
     /// while the pointer is off the panel makes the next sample over it report its position, even
     /// one the samples read before it left.
-    #[allow(unsafe_code)]
     pub fn leave_holds(&self) -> bool {
         let pointer = NSEvent::mouseLocation();
         if !local(&self.panel, pointer).1 {
             self.pointer.left();
             return true;
         }
-        // SAFETY: class method on `NSWindow` on AppKit's main thread, taking an `NSPoint` in screen
-        // coordinates and a window number (0: all windows), returning a window number (`NSInteger`).
-        let top: isize = unsafe { msg_send![NSWindow::class(), windowNumberAtPoint: pointer, belowWindowWithWindowNumber: 0isize] };
-        let panel = self.panel.windowNumber();
-        top != panel && above(panel, top)
+        self.pointer.covered(&self.panel, pointer)
     }
     pub fn set_input(&self, input: OverlayInput) {
         self.pointer.input.set(input);
@@ -348,6 +400,7 @@ impl Panel {
         self.pointer.last.set(None);
         self.pointer.inside.set(false);
         self.pointer.left.set(false);
+        self.pointer.under.set(None);
         self.pointer.recovered_release.set(None);
         self.set_cursor(None);
     }

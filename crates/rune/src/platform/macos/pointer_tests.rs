@@ -289,10 +289,34 @@ fn a_pointer_back_over_the_panel_after_a_leave_is_reported_though_no_sample_saw_
     let pointer = PointerState { input: Cell::new(OverlayInput::Regions), ..Default::default() };
     let now = crate::time::now();
     assert!(pointer.read(0, now, (60.0, 50.0), true, false));
-    assert_eq!(pointer.take_position(), Some((60.0, 50.0)));
+    assert_eq!(pointer.take_position(), Some(Reading::At((60.0, 50.0))));
     assert!(!pointer.read(0, now, (60.0, 50.0), true, false), "an unchanged position is read once");
     pointer.left();
     assert!(pointer.read(0, now, (60.0, 50.0), true, false), "the runtime dropped the pointer when it heard the leave");
-    assert_eq!(pointer.take_position(), Some((60.0, 50.0)));
+    assert_eq!(pointer.take_position(), Some(Reading::At((60.0, 50.0))));
+    assert!(!pointer.read(0, now, (60.0, 50.0), true, false));
+}
+
+#[test]
+fn a_window_above_the_panel_takes_the_pointer_from_the_overlay_until_it_moves_away() {
+    let pointer = PointerState { input: Cell::new(OverlayInput::Regions), ..Default::default() };
+    let now = crate::time::now();
+    assert!(pointer.read(0, now, (60.0, 50.0), true, false));
+    assert_eq!(pointer.take_position(), Some(Reading::At((60.0, 50.0))));
+    assert!(pointer.read_covered(0, now, (70.0, 50.0)), "moving under the covering window is a leave");
+    assert_eq!(pointer.take_position(), Some(Reading::Covered));
+    assert!(!pointer.read_covered(0, now, (80.0, 50.0)), "the runtime already heard it leave");
+    assert!(pointer.read(0, now, (80.0, 50.0), true, false), "the covering window went away from under a still pointer");
+    assert_eq!(pointer.take_position(), Some(Reading::At((80.0, 50.0))));
+    assert!(!pointer.read(0, now, (80.0, 50.0), true, false));
+}
+
+#[test]
+fn a_pointer_first_read_under_a_covering_window_is_reported_once_the_window_goes() {
+    let pointer = PointerState { input: Cell::new(OverlayInput::Regions), ..Default::default() };
+    let now = crate::time::now();
+    assert!(!pointer.read_covered(0, now, (60.0, 50.0)), "the runtime never had the pointer");
+    assert!(pointer.read(0, now, (60.0, 50.0), true, false));
+    assert_eq!(pointer.take_position(), Some(Reading::At((60.0, 50.0))));
     assert!(!pointer.read(0, now, (60.0, 50.0), true, false));
 }

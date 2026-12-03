@@ -518,7 +518,9 @@ impl AnyHost for OverlayHost {
             // Covered or asleep, the 120 Hz regions poll rests; input events still sample.
             panel.observe_pointer(crate::time::now(), !core.presence.occluded());
             let pointer = panel.pointer_state();
-            if let Some((x, y)) = core.turn_position(app, &pointer) && app.rt().pointer() != Some((x, y)) {
+            let reading = core.turn_position(app, &pointer);
+            if reading == Some(crate::platform::macos::Reading::Covered) { core.native_pointer_leave(app); }
+            if let Some(crate::platform::macos::Reading::At((x, y))) = reading && app.rt().pointer() != Some((x, y)) {
                 core.observe_pointer(app, x, y);
                 if core.position_owner.is_managed() && core.options.follow_pointer && core.options.display == DisplayTarget::UnderPointer {
                     let size = core.at.size;

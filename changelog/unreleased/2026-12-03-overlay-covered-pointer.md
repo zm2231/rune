@@ -1,0 +1,1 @@
+- macOS: where another window above an overlay covers its hit area, the overlay drops its hover and sets the arrow instead of keeping its own cursor (`Cursor::Grab` and the like), and takes the pointer back once that window moves away.

@@ -343,7 +343,7 @@ fn drive(overlay: &mut Overlay<u32>, pointer: &PointerState, letter: Letter, pla
         }
         Letter::Turn => {
             read(pointer);
-            if let Some((x, y)) = overlay.turn_position(pointer) && overlay.rt.pointer() != Some((x, y)) { overlay.observe_pointer(x, y); }
+            if let Some(crate::platform::macos::Reading::At((x, y))) = overlay.turn_position(pointer) && overlay.rt.pointer() != Some((x, y)) { overlay.observe_pointer(x, y); }
         }
         Letter::Occlude => {}
         Letter::ViewLost => pointer.view_lost(),

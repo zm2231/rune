@@ -29,7 +29,7 @@ pub(crate) mod traffic_lights;
 pub(crate) mod window_shape;
 
 pub(crate) use geometry::{backing_scale, content_origin, display_bounds, outer_size, overlay_rect, overlay_screen_area, place_window, pointer_display, set_window_frame, window_geometry};
-pub(crate) use pointer::PointerState;
+pub(crate) use pointer::{PointerState, Reading};
 pub(crate) use presentation::Prewarm;
 pub(crate) use run_loop::run_later;
 #[cfg(test)]

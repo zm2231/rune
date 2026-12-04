@@ -44,6 +44,7 @@ mod on_live {
 
     #[test]
     fn a_hand_over_started_while_another_makes_the_device_builds_on_that_device() {
+        let _prewarm = crate::render::lock_prewarm_for_test();
         let mut pool = GpuPool::default();
         let making = pool.making();
         let (made, finished) = job(&pool);
@@ -59,6 +60,7 @@ mod on_live {
 
     #[test]
     fn a_hand_over_whose_device_never_came_reports_with_none() {
+        let _prewarm = crate::render::lock_prewarm_for_test();
         let mut pool = GpuPool::default();
         let making = pool.making();
         let (made, finished) = job(&pool);

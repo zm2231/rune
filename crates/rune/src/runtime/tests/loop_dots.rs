@@ -60,7 +60,7 @@ impl Host {
         self.start + std::time::Duration::from_secs_f64(secs)
     }
 
-    #[cfg(not(any(target_arch = "wasm32", target_os = "ios")))]
+    #[cfg(not(target_arch = "wasm32"))]
     fn seek(&mut self, secs: f64) -> crate::time::Instant {
         self.rt.frame.test_clock_mut().unwrap().seek(secs);
         self.start + std::time::Duration::from_secs_f64(secs)

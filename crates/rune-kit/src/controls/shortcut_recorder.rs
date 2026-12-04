@@ -259,7 +259,7 @@ impl RecorderCore {
                 .key(&self.key)
                 .role("button")
                 .w(self.width)
-                .h(32.0)
+                .h(k.text_size(32.0))
                 .px(8.0)
                 .center_y()
                 .radius(k.radius.md)

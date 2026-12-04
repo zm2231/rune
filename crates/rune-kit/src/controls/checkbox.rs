@@ -101,9 +101,9 @@ impl Checkbox {
                 "content",
                 0.0,
                 LabelSpec {
-                    label: Some((l, k.ty.text_small.lh(24.0), c.std_text)),
+                    label: Some((l, k.ty.text_small.lh(k.text_size(24.0)), c.std_text)),
                     hide_label: self.hide_label,
-                    desc: self.description.as_deref().map(|d| (d, k.ty.text_xsmall.lh(15.6), c.std_text)),
+                    desc: self.description.as_deref().map(|d| (d, k.ty.text_xsmall.lh(k.text_size(15.6)), c.std_text)),
                 },
             );
             root = r.child(content);

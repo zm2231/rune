@@ -30,7 +30,7 @@ type Pick = Box<dyn Fn(usize) -> Box<dyn FnOnce(El) -> El>>;
 
 /// The type segment labels are set in.
 fn label_font(k: &Kit) -> TextStyle {
-    TextStyle { line_height: 13.0, ..k.ty.ui }
+    TextStyle { line_height: k.text_size(13.0), ..k.ty.ui }
 }
 
 /// A horizontal row of mutually exclusive segments with a sliding raised indicator.
@@ -55,7 +55,7 @@ fn label_font(k: &Kit) -> TextStyle {
 pub struct SegmentedControl {
     labels: Vec<String>,
     selected: Option<usize>,
-    width: Width,
+    width: Option<Width>,
     states: Vec<State>,
     segments: Vec<Segment>,
     as_tabs: bool,
@@ -68,7 +68,7 @@ impl SegmentedControl {
         SegmentedControl {
             labels: labels.iter().map(|l| l.as_ref().to_owned()).collect(),
             selected,
-            width: Width::Points(232.0),
+            width: None,
             states: Vec::new(),
             segments: Vec::new(),
             as_tabs: false,
@@ -92,18 +92,19 @@ impl SegmentedControl {
         self.label = Some(l.into());
         self
     }
-    /// Width in points (default 232); `None` fills the parent. The segments share a width in
-    /// points equally. With the kit's [`Kit::segments_fit_labels`] on, when a share would cut a
-    /// label that the width still holds, each segment is as wide as its label needs, plus an equal
-    /// share of what is left (a long translation beside short ones). Whether the labels read whole
-    /// is [`Self::labels_fit`].
+    /// Width in points (default 232 times the [`Kit::text_scale`], or above a scale of 1 only as
+    /// wide as the labels need, and no less than 232); `None` fills the parent. The segments share a
+    /// width in points equally. With the kit's [`Kit::segments_fit_labels`] on, when a share
+    /// would cut a label that the width still holds, each segment is as wide as its label needs,
+    /// plus an equal share of what is left (a long translation beside short ones). Whether the
+    /// labels read whole is [`Self::labels_fit`].
     pub fn width(mut self, w: Option<f32>) -> Self {
-        self.width = w.map_or(Width::Fill, Width::Points);
+        self.width = Some(w.map_or(Width::Fill, Width::Points));
         self
     }
     /// Equal segments, each as wide as the widest segment needs (any language, any font).
     pub fn fit(mut self) -> Self {
-        self.width = Width::Fit;
+        self.width = Some(Width::Fit);
         self
     }
     /// Force a segment's visual state (hover, focus, disabled).
@@ -292,7 +293,7 @@ impl SegmentedControl {
     /// a width that fills the parent, and when a segment has a trailing element (its width isn't
     /// known before layout).
     pub fn labels_fit(&self, k: &Kit) -> bool {
-        match self.width {
+        match self.resolved_width(k) {
             Width::Points(w) => self.needs(k).is_none_or(|need| {
                 let room = self.room(k, w);
                 if k.segments_fit_labels {
@@ -304,6 +305,21 @@ impl SegmentedControl {
             }),
             Width::Fill | Width::Fit => true,
         }
+    }
+
+    fn resolved_width(&self, k: &Kit) -> Width {
+        self.width.unwrap_or_else(|| {
+            let scaled = k.text_size(232.0);
+            if scaled <= 232.0 {
+                return Width::Points(scaled);
+            }
+            let fit = self.needs(k).map(|need| {
+                let m = k.segmented_metrics();
+                let n = need.len().max(1) as f32;
+                need.iter().copied().fold(0.0, f32::max) * n + 2.0 * m.inset + m.gap * (n - 1.0)
+            });
+            Width::Points(fit.map_or(scaled, |fit| scaled.min(fit.max(232.0))))
+        })
     }
 
     /// The room a width in points leaves the segments, inside the groove and between the gaps.
@@ -323,7 +339,7 @@ impl SegmentedControl {
         Some(self.labels.iter().enumerate().map(|(i, l)| {
             let glyph = self.segments.get(i).is_some_and(|s| s.icon.is_some());
             let label = if l.is_empty() { 0.0 } else { rune::text::measure(l, &[], font, None).0 };
-            2.0 * m.padding_x + if glyph { 14.0 } else { 0.0 } + if glyph && !l.is_empty() { 6.0 } else { 0.0 } + label
+            2.0 * m.padding_x + if glyph { k.text_size(14.0) } else { 0.0 } + if glyph && !l.is_empty() { 6.0 } else { 0.0 } + label
         }).collect())
     }
 
@@ -345,7 +361,8 @@ impl SegmentedControl {
     }
 
     pub fn build(self, k: &Kit) -> El {
-        let sized = match self.width {
+        let width = self.resolved_width(k);
+        let sized = match width {
             Width::Points(w) => self.sized(k, w),
             _ => None,
         };
@@ -377,7 +394,7 @@ impl SegmentedControl {
         if let Some(l) = self.label {
             root = root.label(l);
         }
-        root = match self.width {
+        root = match width {
             Width::Points(w) => root.w(w),
             Width::Fill => root.w_full(),
             Width::Fit => root.equal_columns(n),
@@ -391,7 +408,7 @@ impl SegmentedControl {
                 .token_motion(k.motion.control)
                 .a11y_hidden()
         };
-        match (self.selected, self.width) {
+        match (self.selected, width) {
             (Some(sel), Width::Points(w)) => {
                 let (x, seg) = match &sized {
                     Some(ws) if sel < ws.len() => (inset + ws[..sel].iter().sum::<f32>() + gap * sel as f32, ws[sel]),
@@ -467,7 +484,7 @@ impl SegmentedControl {
                 seg = seg.controls(ctrl);
             }
             if let Some(ic) = extra.icon {
-                let mut glyph = icon(ic, 14.0).key("icon").color(ink).a11y_hidden();
+                let mut glyph = icon(ic, k.text_size(14.0)).key("icon").color(ink).a11y_hidden();
                 if hovers {
                     glyph = glyph.group_color(c.text_base);
                 }
@@ -484,10 +501,10 @@ impl SegmentedControl {
                 seg = seg.child(trailing);
             }
             let mut seg = k.focus_ring_state(seg, 2.0, -2.0, st == State::Focus);
-            if self.width == Width::Fit {
+            if self.width == Some(Width::Fit) {
                 seg = seg.grid_cell(i);
             }
-            if self.width == Width::Fill && on {
+            if self.width == Some(Width::Fill) && on {
                 seg = seg.fill(c.bg_base).box_shadow(rune::Shadow {
                     spread: 0.5,
                     color: c.border_strong,

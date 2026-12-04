@@ -193,7 +193,8 @@ pub struct Type {
 impl Type {
     /// Secondary text under a control or row (a setting's explanation, a file's size): `small`
     /// on a 16 line, so 11 / 16 in the built-in themes. A method rather than a field, so a
-    /// theme's own `Type` gets it from its `small`.
+    /// theme's own `Type` gets it from its `small`. [`Kit::caption`] puts it on a line at the
+    /// kit's text scale.
     pub fn caption(&self) -> TextStyle {
         self.small.lh(16.0)
     }
@@ -393,6 +394,10 @@ pub struct Kit {
     /// Component metrics a theme sets in place of the built-in ones (button and switch sizes,
     /// field box, text area type, checkbox colours). `Metrics::default()` keeps them all.
     pub metrics: crate::Metrics,
+    /// How many times the theme's own size the type is: `1.0` as a theme builds it, and the
+    /// scale given to [`Kit::with_text_scale`] after. [`Kit::text`] and [`Kit::text_size`]
+    /// scale an app's own styles and sizes by it.
+    pub text_scale: f32,
 }
 
 impl Kit {

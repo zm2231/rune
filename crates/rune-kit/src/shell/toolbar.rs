@@ -9,6 +9,13 @@ use crate::Kit;
 pub const TOOLBAR_HEIGHT: f32 = 48.0;
 /// Padding at the band's ends.
 const PAD: f32 = 12.0;
+const CONTROL: f32 = 28.0;
+
+/// The toolbar band's height under `k`: [`TOOLBAR_HEIGHT`] at the theme's text size, growing
+/// by as much as a regular control grows with [`Kit::text_scale`].
+pub fn toolbar_height(k: &Kit) -> f32 {
+    TOOLBAR_HEIGHT + k.text_size(CONTROL) - CONTROL
+}
 
 /// A toolbar: `Toolbar::new().leading(..).title("..").trailing(..).build(&kit)`. The band is a
 /// window drag region (buttons in it keep their presses) and its centre slot sits in the
@@ -63,7 +70,7 @@ impl Toolbar {
         let c = &k.c;
         let pl = self.pad.unwrap_or(PAD);
         let mut band =
-            row().key("toolbar").role("toolbar").w_full().h(TOOLBAR_HEIGHT).pl(pl).pr(PAD).gap(8.0).center_y().window_drag();
+            row().key("toolbar").role("toolbar").w_full().h(toolbar_height(k)).pl(pl).pr(PAD).gap(8.0).center_y().window_drag();
         if let Some(t) = &self.title {
             band = band.label(t.clone());
         }

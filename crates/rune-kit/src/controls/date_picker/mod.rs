@@ -37,7 +37,10 @@ use crate::{DateValue, Kit, State, Weekday, glyphs};
 const CELL_W: f32 = 32.0;
 const CELL_H: f32 = 28.0;
 const CELL_GAP: f32 = 2.0;
-const GRID_W: f32 = CELL_W * 7.0 + CELL_GAP * 6.0;
+
+fn grid_w(k: &Kit) -> f32 {
+    k.text_size(CELL_W) * 7.0 + CELL_GAP * 6.0
+}
 
 /// Standalone month-grid calendar widget (`role="grid"` with `role="gridcell"` day cells).
 ///
@@ -259,7 +262,7 @@ impl DatePicker {
                     .label(wd.full_name())
                     .row_index(1)
                     .column_index(col_idx + 1)
-                    .size(CELL_W, 22.0)
+                    .size(k.text_size(CELL_W), k.text_size(22.0))
                     .center()
                     .child(text(wd.short_name()).font(k.ty.small_medium).color(k.c.text_muted).unselectable().a11y_hidden()),
             );
@@ -283,7 +286,7 @@ impl DatePicker {
                 .gap(CELL_GAP);
             for (col_idx, cell) in week.into_iter().enumerate() {
                 let Some(day) = cell else {
-                    week_row = week_row.child(el().size(CELL_W, CELL_H).a11y_hidden());
+                    week_row = week_row.child(el().size(k.text_size(CELL_W), k.text_size(CELL_H)).a11y_hidden());
                     continue;
                 };
                 let is_selected = self.state.selected() == Some(day.date);
@@ -312,7 +315,7 @@ impl DatePicker {
 
         let mut root = col()
             .key(prefix)
-            .w(GRID_W)
+            .w(grid_w(k))
             .gap(6.0)
             .disabled(disabled)
             .child(header)
@@ -339,11 +342,11 @@ fn build_header(
             .key(format!("{prefix}-{suffix}"))
             .role("button")
             .label(label)
-            .size(24.0, 24.0)
+            .size(k.text_size(24.0), k.text_size(24.0))
             .center()
             .radius(k.radius.sm)
             .disabled(!active)
-            .child(icon(glyph, 14.0).color(color));
+            .child(icon(glyph, k.text_size(14.0)).color(color));
         if active {
             btn = k.interactive(btn.focusable(true).hit());
             if let Some(w) = wire {
@@ -426,7 +429,7 @@ fn build_day_cell(
         .row_index(a11y_row)
         .column_index(a11y_col)
         .focus_selected(is_selected)
-        .size(CELL_W, CELL_H)
+        .size(k.text_size(CELL_W), k.text_size(CELL_H))
         .center()
         .radius(k.radius.sm);
 

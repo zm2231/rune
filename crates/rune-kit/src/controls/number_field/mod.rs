@@ -655,8 +655,8 @@ impl NumberField {
         }
 
         if self.stepper {
-            let btn_side = (height - 8.0).clamp(18.0, 24.0);
-            let icon_side = (btn_side - 6.0).clamp(12.0, 16.0);
+            let btn_side = (height - 8.0).clamp(k.text_size(18.0), k.text_size(24.0));
+            let icon_side = (btn_side - 6.0).clamp(k.text_size(12.0), k.text_size(16.0));
             let dec_disabled = disabled || self.read_only || spec.at_min(&self.state);
             let inc_disabled = disabled || self.read_only || spec.at_max(&self.state);
             let dec = step_button(

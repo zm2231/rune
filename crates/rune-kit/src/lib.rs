@@ -267,6 +267,7 @@ pub use tokens::metrics::SwitchMetrics;
 pub use tokens::metrics::TextAreaMetrics;
 pub use tokens::palette::PaletteFocus;
 pub use tokens::palette::PaletteSeed;
+pub use tokens::text_scale::TEXT_SCALES;
 pub use tree::FileNode;
 pub use tree::FileTree;
 pub use tree::Tree;

@@ -406,7 +406,7 @@ impl DateField {
         box_el = box_el.child(seg_row);
 
         if self.show_picker {
-            let btn_side = (height - 6.0).clamp(18.0, 24.0);
+            let btn_side = (height - 6.0).clamp(k.text_size(18.0), k.text_size(24.0));
             let picker_disabled = disabled || self.read_only;
             let icon_color = if picker_disabled { k.c.icon_faint } else { k.c.icon_muted };
             let mut btn = row()
@@ -419,7 +419,7 @@ impl DateField {
                 .size(btn_side, btn_side)
                 .center()
                 .radius(k.radius.sm)
-                .child(icon(&glyphs::CALENDAR, 14.0).color(icon_color))
+                .child(icon(&glyphs::CALENDAR, k.text_size(14.0)).color(icon_color))
                 .disabled(picker_disabled);
             if !picker_disabled {
                 btn = k.interactive(btn.focusable(true).hit());

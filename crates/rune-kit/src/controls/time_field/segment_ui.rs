@@ -55,7 +55,7 @@ pub(crate) fn build_segment(k: &Kit, props: SegmentProps) -> El {
         .role("spinbutton")
         .label(props.label)
         .a11y_value(props.a11y_value)
-        .min_w(props.min_width)
+        .min_w(k.text_size(props.min_width))
         .px(3.0)
         .py(1.0)
         .center()
@@ -93,12 +93,12 @@ pub(crate) fn separator(k: &Kit, glyph: &'static str, style: TextStyle, disabled
 
 /// Builds a subtle vertical divider between the date and time sections of `DateTimeField`.
 pub(crate) fn section_divider(k: &Kit) -> El {
-    el().key("divider").w(1.0).h(14.0).mx(4.0).fill(k.c.border_muted).self_center().a11y_hidden()
+    el().key("divider").w(1.0).h(k.text_size(14.0)).mx(4.0).fill(k.c.border_muted).self_center().a11y_hidden()
 }
 
 /// Builds a decorative leading icon inside the field box.
 pub(crate) fn leading_icon(k: &Kit, glyph: &'static Icon, size: f32) -> El {
-    el().key("leading").center().child(icon(glyph, size).color(k.c.icon_muted)).a11y_hidden()
+    el().key("leading").center().child(icon(glyph, k.text_size(size)).color(k.c.icon_muted)).a11y_hidden()
 }
 
 /// Computes resolved field height and text ink/hint colors matching `TextInput` and `NumberField`.

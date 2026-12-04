@@ -103,16 +103,16 @@ impl Switch {
         let control = k.focus_ring_state(control, 2.0, 2.0, self.state == State::Focus);
         // The switch's label, description and on state say what its text and track show.
         let (lf, lc) = if self.standard {
-            (k.ty.text_small.lh(16.0), c.std_text)
+            (k.ty.text_small.lh(k.text_size(16.0)), c.std_text)
         } else {
-            (TextStyle { line_height: 16.0, ..k.ty.small }, c.text_faint)
+            (TextStyle { line_height: k.text_size(16.0), ..k.ty.small }, c.text_faint)
         };
         let (mut root, label_el, desc_el) = label_texts(
             row().role("switch").checked(self.checked).gap(8.0).center_y(),
             LabelSpec {
                 label: self.label.as_deref().map(|l| (l, lf, lc)),
                 hide_label: self.hide_label,
-                desc: self.description.as_deref().map(|d| (d, k.ty.text_xsmall.lh(15.6), c.std_text)),
+                desc: self.description.as_deref().map(|d| (d, k.ty.text_xsmall.lh(k.text_size(15.6)), c.std_text)),
             },
         );
         if let Some(l) = label_el {

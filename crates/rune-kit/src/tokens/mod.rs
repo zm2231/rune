@@ -6,3 +6,4 @@ pub mod kit;
 pub mod metrics;
 mod neutral;
 pub(crate) mod palette;
+pub(crate) mod text_scale;
